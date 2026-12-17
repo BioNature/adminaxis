@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # AdminAxis – instalator pojedynczego węzła (k3s + Control Plane).
 #
-# Uruchamiany jako root WEWNĄTRZ kontenera LXC albo maszyny wirtualnej:
+# Uruchamiany jako root WEWNĄTRZ przygotowanego kontenera LXC (Proxmox)
+# albo maszyny wirtualnej. Wymagania wobec LXC: docs/INSTALACJA.md, punkt 2.
 #
 #   curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
 #
 # Co robi:
-#   1. sprawdza system (dystrybucja, architektura, RAM, dysk, porty, LXC),
+#   1. sprawdza system (dystrybucja, architektura, RAM, dysk, porty)
+#      i ustawienia kontenera LXC wymagane przez k3s,
 #   2. instaluje brakujące pakiety,
 #   3. instaluje k3s (jeden węzeł) i czeka, aż będzie gotowy,
 #   4. pobiera binarkę adminaxis z GitHub Releases i sprawdza sumę SHA-256,
@@ -73,7 +75,7 @@ Użycie: install.sh [opcje]
   -h, --help          ta pomoc
 
 Zmienne środowiskowe:
-  GITHUB_TOKEN               token GitHub – potrzebny, gdy repozytorium jest prywatne
+  GITHUB_TOKEN               token GitHub (tylko gdyby repozytorium było prywatne)
   ADMINAXIS_ADMIN_PASSWORD   własne hasło konta 0 (domyślnie losowe)
 EOF
 }
@@ -162,17 +164,56 @@ VIRT="$(systemd-detect-virt 2>/dev/null || true)"
 IN_LXC=0
 if [[ "$VIRT" == "lxc" ]] || grep -qa 'container=lxc' /proc/1/environ 2>/dev/null; then
 	IN_LXC=1
+	# Kontener przygotowuje administrator w Proxmoxie. Sprawdzamy ustawienia,
+	# bez których k3s nie wystartuje, i zbieramy wszystkie braki naraz.
+	LXC_PROBLEMS=()
 	# Kontener nieuprzywilejowany mapuje root (0) na inny UID hosta.
 	if awk '$1 == 0 && $2 != 0 { found = 1 } END { exit !found }' /proc/self/uid_map; then
-		die "to jest NIEuprzywilejowany kontener LXC – k3s w nim nie zadziała. Utwórz kontener uprzywilejowany (scripts/proxmox-create-lxc.sh albo docs/INSTALACJA.md, krok 2)."
+		die "to jest NIEuprzywilejowany kontener LXC – k3s w nim nie zadziała. Utwórz kontener z odznaczoną opcją 'Unprivileged container' (docs/INSTALACJA.md, punkt 2)."
 	fi
-	ok "środowisko: uprzywilejowany kontener LXC"
+	# Domyślny profil Proxmoxa to "lxc-container-default-cgns (enforce)".
+	for aa in /proc/self/attr/apparmor/current /proc/self/attr/current; do
+		[[ -r $aa ]] || continue
+		aa_label="$(tr -d '\0' <"$aa" 2>/dev/null)" || aa_label=""
+		if [[ "$aa_label" == *"(enforce)"* ]]; then
+			LXC_PROBLEMS+=("AppArmor ogranicza kontener ($aa_label) – brak: lxc.apparmor.profile: unconfined")
+		fi
+		break
+	done
+	ipf="$(cat /proc/sys/net/ipv4/ip_forward)"
+	if ! (echo "$ipf" >/proc/sys/net/ipv4/ip_forward) 2>/dev/null; then
+		LXC_PROBLEMS+=("/proc/sys jest tylko do odczytu – brak: lxc.mount.auto: proc:rw sys:rw")
+	fi
+	if [[ ! -d /sys/module/br_netfilter ]]; then
+		LXC_PROBLEMS+=("moduł jądra br_netfilter nie jest załadowany na hoście")
+	fi
+	if ! grep -qw overlay /proc/filesystems; then
+		LXC_PROBLEMS+=("moduł jądra overlay nie jest załadowany na hoście")
+	fi
+	if [[ ${#LXC_PROBLEMS[@]} -gt 0 ]]; then
+		printf '\n%sKontener LXC nie jest gotowy dla k3s:%s\n' "$C_R$C_B" "$C_0"
+		printf '  - %s\n' "${LXC_PROBLEMS[@]}"
+		cat <<'EOF'
+
+  Popraw to na HOŚCIE Proxmox (Shell węzła), zamień 105 na numer kontenera:
+
+    printf 'overlay\nbr_netfilter\n' > /etc/modules-load.d/adminaxis-k3s.conf
+    modprobe overlay; modprobe br_netfilter
+    pct set 105 --features nesting=1,keyctl=1
+    printf '%s\n' 'lxc.apparmor.profile: unconfined' 'lxc.cgroup2.devices.allow: a' 'lxc.cap.drop:' 'lxc.mount.auto: proc:rw sys:rw' 'lxc.mount.entry: /dev/kmsg dev/kmsg none defaults,bind,create=file' >> /etc/pve/lxc/105.conf
+    pct reboot 105
+
+  Potem uruchom instalator ponownie. Szczegóły: docs/INSTALACJA.md, punkt 2.
+EOF
+		die "kontener LXC wymaga zmian w konfiguracji (powyżej)"
+	fi
 	if [[ ! -e /dev/kmsg ]]; then
 		warn "brak /dev/kmsg – tworzę dowiązanie do /dev/console (lepiej dodać lxc.mount.entry w konfiguracji kontenera)"
 		printf 'L /dev/kmsg - - - - /dev/console\n' >/etc/tmpfiles.d/adminaxis-kmsg.conf
 		systemd-tmpfiles --create /etc/tmpfiles.d/adminaxis-kmsg.conf
 	fi
 	[[ -e /dev/kmsg ]] || die "/dev/kmsg nadal nie istnieje – k3s (kubelet) nie wystartuje"
+	ok "środowisko: uprzywilejowany kontener LXC z ustawieniami dla k3s"
 elif [[ -n "$VIRT" && "$VIRT" != "none" ]]; then
 	ok "środowisko: maszyna wirtualna ($VIRT)"
 else
@@ -330,7 +371,7 @@ else
 			base="https://github.com/${REPO}/releases/download/${ADMINAXIS_VERSION}"
 		fi
 		curl -fsSL --retry 3 "$base/$ASSET" -o "$tmp/$ASSET" ||
-			die "nie mogę pobrać $base/$ASSET. Jeśli repozytorium jest prywatne, ustaw GITHUB_TOKEN (docs/INSTALACJA.md)."
+			die "nie mogę pobrać $base/$ASSET – sprawdź połączenie z internetem i czy wersja $ADMINAXIS_VERSION istnieje (github.com/$REPO/releases)"
 		curl -fsSL --retry 3 "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
 	fi
 	(cd "$tmp" && grep " ${ASSET}\$" SHA256SUMS | sha256sum -c --quiet -) ||
