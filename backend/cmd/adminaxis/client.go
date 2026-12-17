@@ -138,6 +138,10 @@ func explain(err error) error {
 	case connect.CodePermissionDenied:
 		return errors.New("brak uprawnień (wymagane konto administratora)")
 	case connect.CodeUnavailable:
+		var ce *connect.Error
+		if errors.As(err, &ce) && ce.Message() == "user directory unavailable" {
+			return errors.New("katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+		}
 		return fmt.Errorf("serwer niedostępny: %w", err)
 	}
 	return err

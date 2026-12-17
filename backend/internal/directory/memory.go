@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/BioNature/adminaxis/backend/internal/password"
 )
 
 // Memory is an in-memory Directory. Its contents are lost on restart; it is
@@ -26,6 +28,20 @@ func NewMemory(seed ...User) *Memory {
 	return m
 }
 
+func (m *Memory) Authenticate(_ context.Context, username, pw string) (User, error) {
+	m.mu.RLock()
+	u, ok := m.users[username]
+	m.mu.RUnlock()
+	if !ok || pw == "" {
+		password.VerifyDummy(pw) // same timing as a real check
+		return User{}, ErrInvalidCredentials
+	}
+	if ok, err := password.Verify(pw, u.PasswordHash); err != nil || !ok {
+		return User{}, ErrInvalidCredentials
+	}
+	return withoutHash(u), nil
+}
+
 func (m *Memory) GetUser(_ context.Context, username string) (User, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -33,7 +49,12 @@ func (m *Memory) GetUser(_ context.Context, username string) (User, error) {
 	if !ok {
 		return User{}, ErrNotFound
 	}
-	return u, nil
+	return withoutHash(u), nil
+}
+
+func withoutHash(u User) User {
+	u.PasswordHash = ""
+	return u
 }
 
 func (m *Memory) ListUsers(_ context.Context) ([]User, error) {
@@ -41,7 +62,7 @@ func (m *Memory) ListUsers(_ context.Context) ([]User, error) {
 	defer m.mu.RUnlock()
 	out := make([]User, 0, len(m.users))
 	for _, u := range m.users {
-		out = append(out, u)
+		out = append(out, withoutHash(u))
 	}
 	slices.SortFunc(out, func(a, b User) int { return strings.Compare(a.Username, b.Username) })
 	return out, nil

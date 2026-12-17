@@ -2,7 +2,7 @@
 
 Platforma dla małych firm: administrator po podaniu minimum informacji tworzy całe środowisko (k3s, OpenLDAP z „kontem 0”, step-ca, moduły). Działa tylko w sieci lokalnej.
 
-Ten etap to **pierwszy przekrój pionowy: logowanie + użytkownicy** – kontrakt API, serwer (Control Plane), autoryzacja i CLI.
+Obecny etap: **logowanie + użytkownicy** – kontrakt API, serwer (Control Plane), autoryzacja, CLI z konsolą oraz **wewnętrzny OpenLDAP w k3s z kontem 0** (decyzje: `plan-backendu.md`, sekcja 7, w dokumentach projektu).
 
 ## Struktura
 
@@ -12,14 +12,17 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   user.proto            UserService: ListUsers, GetUser, CreateUser
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
 backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
-  cmd/adminaxis/        komendy: serve, login, logout, whoami, users list, konsola
+  cmd/adminaxis/        komendy: serve, login, logout, whoami, users list, ldap …, konsola
   internal/server/      HTTPS (HTTP/2 + TLS), rejestracja usług, certyfikat deweloperski
   internal/auth/        AuthService, sesje, interceptor autoryzacji
   internal/users/       UserService
-  internal/directory/   interfejs katalogu użytkowników + implementacja w pamięci
+  internal/directory/   interfejs katalogu użytkowników: OpenLDAP (produkcja) i w pamięci (testy)
+  internal/ldapsys/     wdrażanie i naprawa OpenLDAP w k3s (manifesty, konfiguracja)
+  internal/pki/         tymczasowe wewnętrzne CA (do czasu step-ca)
   internal/password/    hashowanie haseł (argon2id)
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
+images/openldap/      obraz OpenLDAP (Alpine), budowany przy każdym wydaniu
 scripts/install.sh    instalator: k3s + AdminAxis w VM albo na serwerze
 docs/INSTALACJA.md    instrukcja instalacji
 ```
@@ -35,10 +38,10 @@ curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/in
 ## Wydanie nowej wersji
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
-GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`.
+GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki i obrazy OpenLDAP (`adminaxis-openldap-linux-*.tar`) dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`; obraz trafia bezpośrednio do k3s, bez rejestru kontenerów.
 
 ## Rozwój: wymagania
 
@@ -55,6 +58,13 @@ go build -o adminaxis ./cmd/adminaxis
 go test ./...
 ```
 
+Testy katalogu na prawdziwym OpenLDAP (potrzebny podman albo docker; w CI uruchamiane zawsze):
+
+```bash
+podman build -t localhost/adminaxis-openldap:dev images/openldap
+cd backend && ADMINAXIS_TEST_LDAP_IMAGE=localhost/adminaxis-openldap:dev go test -run LDAP ./internal/directory/
+```
+
 Po każdej zmianie plików `.proto`: `buf lint`, `buf breaking --against '.git#branch=main'`, `buf generate`.
 
 ## Uruchomienie serwera
@@ -65,7 +75,8 @@ ADMINAXIS_ADMIN_PASSWORD='twoje-haslo' ./adminaxis serve
 
 - Nasłuchuje na `:8443` (HTTPS). Zmiana: `--addr`.
 - Bez `--tls-cert`/`--tls-key` tworzy przy pierwszym uruchomieniu **certyfikat deweloperski** w `~/.config/adminaxis/dev-tls/` (docelowo certyfikat wyda step-ca).
-- Użytkownicy są na razie **w pamięci** i znikają po restarcie. Konto 0 ma login `admin` (zmiana: `--admin-user`). Bez zmiennej `ADMINAXIS_ADMIN_PASSWORD` hasło jest losowane i wypisywane raz w terminalu.
+- Na serwerze (po `scripts/install.sh`) użytkownicy są w **wewnętrznym OpenLDAP w k3s** – `serve` czyta połączenie z `/etc/adminaxis/ldap.json` (`--ldap-config`), które tworzy `sudo adminaxis ldap deploy`.
+- Bez tej konfiguracji (praca deweloperska) użytkownicy są **w pamięci** i znikają po restarcie. Konto 0 ma login `admin` (zmiana: `--admin-user`). Bez zmiennej `ADMINAXIS_ADMIN_PASSWORD` hasło jest losowane i wypisywane raz w terminalu.
 - `--debug` loguje każde wywołanie API.
 - `GET /healthz` zwraca `ok` – sprawdzenie, czy proces działa (dla systemd/monitoringu; to nie jest część API).
 

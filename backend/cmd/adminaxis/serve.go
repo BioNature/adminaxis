@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 )
@@ -29,6 +32,7 @@ func newServeCmd() *cobra.Command {
 		adminUser  string
 		sessionTTL time.Duration
 		debug      bool
+		ldapConfig string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -38,9 +42,12 @@ func newServeCmd() *cobra.Command {
 Bez --tls-cert/--tls-key używany jest certyfikat deweloperski z katalogu
 --dev-cert-dir (tworzony przy pierwszym uruchomieniu).
 
-Użytkownicy są na razie trzymani w pamięci (znikają po restarcie). Konto 0
-dostaje hasło ze zmiennej ` + envAdminPassword + `; jeśli jej nie ma, hasło jest
-losowane i wypisywane raz w logu.`,
+Użytkownicy są w wewnętrznym OpenLDAP w k3s, jeśli istnieje jego
+konfiguracja (--ldap-config, tworzy ją "adminaxis ldap deploy").
+
+Bez niej (praca deweloperska) użytkownicy są trzymani w pamięci i znikają po
+restarcie; konto 0 dostaje wtedy hasło ze zmiennej ` + envAdminPassword + `,
+a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			level := slog.LevelInfo
@@ -53,7 +60,7 @@ losowane i wypisywane raz w logu.`,
 			if err != nil {
 				return err
 			}
-			dir, err := seedDirectory(adminUser, log)
+			dir, err := openDirectory(ldapConfig, adminUser, log)
 			if err != nil {
 				return err
 			}
@@ -66,7 +73,8 @@ losowane i wypisywane raz w logu.`,
 	f.StringVar(&certFile, "tls-cert", "", "plik certyfikatu TLS (PEM)")
 	f.StringVar(&keyFile, "tls-key", "", "plik klucza TLS (PEM)")
 	f.StringVar(&devCertDir, "dev-cert-dir", defaultDevCertDir(), "katalog certyfikatu deweloperskiego")
-	f.StringVar(&adminUser, "admin-user", "admin", "login konta 0")
+	f.StringVar(&adminUser, "admin-user", "admin", "login konta 0 (tylko katalog w pamięci)")
+	f.StringVar(&ldapConfig, "ldap-config", ldapsys.DefaultConfigPath, "konfiguracja wewnętrznego OpenLDAP")
 	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
 	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
 	return cmd
@@ -100,6 +108,31 @@ func loadCert(certFile, keyFile, devCertDir string, log *slog.Logger) (tls.Certi
 	}
 	log.Warn("using development TLS certificate", "cert", path)
 	return cert, nil
+}
+
+// openDirectory uses the internal OpenLDAP when it has been deployed on this
+// machine, and the in-memory directory otherwise (development).
+func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Directory, error) {
+	cfg, err := ldapsys.LoadConfig(ldapConfig)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Warn("no OpenLDAP configuration, using the in-memory directory (development only)", "path", ldapConfig)
+		return seedDirectory(adminUser, log)
+	}
+	if err != nil {
+		return nil, err
+	}
+	dir, err := cfg.Directory()
+	if err != nil {
+		return nil, err
+	}
+	// Do not refuse to start when LDAP is down: the API answers
+	// "unavailable" and the server can be repaired with "adminaxis ldap repair".
+	if err := dir.Ping(context.Background()); err != nil {
+		log.Error("OpenLDAP is not reachable yet", "addr", cfg.Addr, "err", err)
+	} else {
+		log.Info("using internal OpenLDAP", "addr", cfg.Addr, "base", cfg.BaseDN)
+	}
+	return dir, nil
 }
 
 func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error) {

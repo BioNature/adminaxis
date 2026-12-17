@@ -14,12 +14,14 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 Serwer Proxmox (host) – bez zmian
 └── VM „adminaxis” (Rocky Linux 9)
     ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie)
-    │   └── tu w przyszłości: OpenLDAP, step-ca, moduły
+    │   ├── OpenLDAP – wewnętrzny katalog użytkowników z kontem 0 (tylko wewnątrz VM)
+    │   └── w przyszłości: step-ca, moduły
     └── usługa systemd „adminaxis” – Control Plane (API na porcie 8443, HTTPS)
 ```
 
 - **k3s** to lekki Kubernetes. AdminAxis od początku działa na nim, żeby później nie przenosić usług pod działającą firmą.
 - **Control Plane** to jeden plik `adminaxis` uruchamiany przez systemd **obok** k3s, nie w nim – bo to on będzie instalował i naprawiał k3s.
+- **Wewnętrzny OpenLDAP** powstaje przy każdej instalacji. Są w nim konta użytkowników i **konto 0** (`admin`) – pierwszy administrator. Później będzie można dołączyć Active Directory albo zewnętrzny LDAP, ale konto 0 zawsze zostaje w wewnętrznym katalogu, więc awaria AD nie odetnie dostępu do AdminAxis.
 
 > Kontenery LXC nie są obsługiwane – k3s wymagałby w nich zmian w jądrze i konfiguracji hosta Proxmox. Instalator uruchomiony w kontenerze zatrzyma się z komunikatem.
 
@@ -178,7 +180,10 @@ Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np.
 | Co | Gdzie |
 |---|---|
 | Polecenie `adminaxis` (serwer + CLI) | `/usr/local/bin/adminaxis` |
-| Konfiguracja i hasło konta 0 | `/etc/adminaxis/adminaxis.env` (tylko root) |
+| Konfiguracja i hasło **początkowe** konta 0 | `/etc/adminaxis/adminaxis.env` (tylko root) |
+| Konta użytkowników | wewnętrzny OpenLDAP w k3s (przestrzeń nazw `adminaxis-system`), dane w `/var/lib/rancher/k3s/storage/` |
+| Połączenie z OpenLDAP (hasło konta serwisowego) | `/etc/adminaxis/ldap.json` (tylko root) |
+| Tymczasowe wewnętrzne CA (do czasu step-ca) | `/var/lib/adminaxis/ca/` (tylko root) |
 | Certyfikat HTTPS (tymczasowy, samopodpisany) | `/var/lib/adminaxis/tls/` |
 | Usługa | `adminaxis.service` (systemd) |
 | k3s | usługa `k3s.service`, dane w `/var/lib/rancher/k3s/` |
@@ -199,16 +204,32 @@ Co wymaga `sudo`, a co nie:
 
 | Bez `sudo` | Z `sudo` |
 |---|---|
-| konsola `adminaxis` i polecenia `adminaxis login`, `users list`, `whoami`, `version` – rozmawiają z API jak każdy inny klient | zarządzanie usługami (`systemctl`, `journalctl`), klaster (`k3s kubectl`), konfiguracja w `/etc/adminaxis/`, instalator |
+| konsola `adminaxis` i polecenia `adminaxis login`, `users list`, `whoami`, `version` – rozmawiają z API jak każdy inny klient | `adminaxis ldap …` (stan i naprawa katalogu), zarządzanie usługami (`systemctl`, `journalctl`), klaster (`k3s kubectl`), konfiguracja w `/etc/adminaxis/`, instalator |
 
 Sesja `adminaxis login` jest zapisywana osobno dla każdego konta systemowego (`~/.config/adminaxis/cli.json`).
 
 ### Zmiana hasła konta 0
 
+Hasło konta 0 jest w OpenLDAP. Zmienisz je na serwerze, bez logowania do AdminAxis (działa też, gdy hasło zginęło):
+
 ```bash
-sudo vi /etc/adminaxis/adminaxis.env      # zmień ADMINAXIS_ADMIN_PASSWORD=…  (wygodniejszy edytor: sudo dnf -y install nano, potem sudo nano …)
-sudo systemctl restart adminaxis
+sudo adminaxis ldap reset-admin-password
 ```
+
+Polecenie dwa razy zapyta o nowe hasło (co najmniej 12 znaków). Hasło w `/etc/adminaxis/adminaxis.env` to tylko hasło **początkowe** z instalacji – po zmianie jest nieaktualne.
+
+### Katalog użytkowników (OpenLDAP) – stan i naprawa
+
+Te polecenia działają lokalnie na serwerze, także gdy logowanie nie działa. Można je wpisać w powłoce albo w konsoli otwartej przez `sudo adminaxis`.
+
+| Polecenie | Co robi |
+|---|---|
+| `sudo adminaxis ldap status` | stan kontenera i dysku, test połączenia, liczba kont, czy istnieje konto 0 |
+| `sudo adminaxis ldap logs` | ostatnie logi OpenLDAP (`--tail 300` – więcej) |
+| `sudo adminaxis ldap repair` | ponownie wdraża OpenLDAP, odnawia certyfikat, restartuje kontener; **konta i hasła zostają** |
+| `sudo adminaxis ldap reset-admin-password` | nowe hasło konta 0; jeśli konta 0 brakuje – tworzy je |
+
+OpenLDAP nie jest wystawiony na zewnątrz VM: przyjmuje tylko szyfrowane połączenia (LDAPS) z wnętrza serwera.
 
 ### Dostęp z innego komputera w sieci
 
@@ -221,7 +242,7 @@ adminaxis login --server https://<adres-VM>:8443 --ca-cert adminaxis-ca.pem
 
 ### Kopia zapasowa
 
-Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zaplanowane zadanie w **Datacenter → Backup**).
+Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zaplanowane zadanie w **Datacenter → Backup**). Kopia VM obejmuje też konta z OpenLDAP.
 
 ## 5. Aktualizacja i odinstalowanie
 
@@ -231,12 +252,12 @@ Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zapla
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
-Pobierze najnowszą wersję, zrestartuje usługę i **zachowa hasło konta 0**. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
+Pobierze najnowszą wersję, zrestartuje usługę, zaktualizuje OpenLDAP i **zachowa konta i hasła**. Przy aktualizacji z wersji bez OpenLDAP (do v0.2.0) konto 0 zostanie utworzone w OpenLDAP z dotychczasowym hasłem. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
 
 **Odinstalowanie** (w VM):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall       # tylko AdminAxis
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall       # AdminAxis razem z OpenLDAP i kontami (k3s zostaje)
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall-all   # AdminAxis + k3s
 ```
 
@@ -260,6 +281,9 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | `adminaxis login`: błąd certyfikatu (`x509: certificate signed by unknown authority`) | instalacja starszą wersją instalatora | uruchom instalator ponownie (aktualizacja poprawi uprawnienia certyfikatu) |
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
+| logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `sudo adminaxis ldap status`, potem `sudo adminaxis ldap repair`; szczegóły: `sudo adminaxis ldap logs` |
+| zapomniane hasło konta 0 | – | `sudo adminaxis ldap reset-admin-password` |
+| „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `sudo adminaxis ldap status` i `sudo adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
 | brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
 
 ## 7. Co zostało przetestowane
@@ -272,4 +296,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | Instalator w kontenerze (LXC, Podman) | ✅ zatrzymuje się z komunikatem „użyj VM” |
 | Konsola `adminaxis` w prawdziwym terminalu (pty) | ✅ logowanie na starcie (hasło niewidoczne), Tab, dwa razy Tab, historia strzałkami, Ctrl+C czyści linię i przerywa pytanie o hasło, Ctrl+D zamyka, historia bez haseł z prawami 600 |
 | VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
+| VM KVM, **Rocky Linux 9.9**, SELinux włączony – **wewnętrzny OpenLDAP** | ✅ instalacja z OpenLDAP w k3s; logowanie konta 0 przez LDAP; nowe konto przez API; konto bez roli administratora nie może zakładać kont; LDAP niewidoczny z zewnątrz; awaria (usunięty kontener) → `ldap status` wykrywa, `ldap repair` naprawia w kilka sekund, konta zostają; `reset-admin-password`; restart VM (logowanie ok. 12 s po starcie, konta zostają); odinstalowanie i czysta reinstalacja |
 | VM na **Proxmoxie** utworzona według punktu 2 | ⚠️ jeszcze nie przetestowane na prawdziwym Proxmoxie (testy były na KVM, z którego korzysta Proxmox) |

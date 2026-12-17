@@ -39,6 +39,7 @@ ADMINAXIS_VERSION="${ADMINAXIS_VERSION:-latest}"
 K3S_VERSION="${K3S_VERSION:-}"
 BINARY_FILE=""
 BINARY_URL=""
+LDAP_IMAGE_FILE=""
 UNINSTALL=0
 UNINSTALL_K3S=0
 SKIP_K3S=0
@@ -70,6 +71,7 @@ Użycie: install.sh [opcje]
   --skip-k3s          nie instaluj k3s (tylko Control Plane)
   --binary PLIK       użyj lokalnej binarki zamiast pobierać z GitHuba
   --binary-url URL    pobierz binarkę z podanego adresu (testy)
+  --openldap-image PLIK  lokalny obraz OpenLDAP (wymagany z --binary/--binary-url)
   --force             kontynuuj mimo ostrzeżeń o nieobsługiwanym systemie
   --uninstall         usuń AdminAxis (k3s zostaje)
   --uninstall-all     usuń AdminAxis i k3s ze wszystkimi danymi klastra
@@ -102,6 +104,7 @@ while [[ $# -gt 0 ]]; do
 		--skip-k3s) SKIP_K3S=1; shift ;;
 		--binary) BINARY_FILE="${2:?brak wartości dla --binary}"; shift 2 ;;
 		--binary-url) BINARY_URL="${2:?brak wartości dla --binary-url}"; shift 2 ;;
+		--openldap-image) LDAP_IMAGE_FILE="${2:?brak wartości dla --openldap-image}"; shift 2 ;;
 		--force) FORCE=1; shift ;;
 		--uninstall) UNINSTALL=1; shift ;;
 		--uninstall-all) UNINSTALL=1; UNINSTALL_K3S=1; shift ;;
@@ -125,6 +128,15 @@ printf '\n===== %s: install.sh %s =====\n' "$(date -Is)" "$*" >>"$LOG_FILE"
 if [[ $UNINSTALL -eq 1 ]]; then
 	step "Usuwanie AdminAxis"
 	systemctl disable --now adminaxis.service 2>/dev/null || true
+	if [[ -x /usr/local/bin/k3s ]] && systemctl is-active --quiet k3s 2>/dev/null; then
+		# Wewnętrzny OpenLDAP razem z danymi (konta, grupy) – bez konfiguracji
+		# z /etc/adminaxis i tak nie dałoby się ich użyć.
+		/usr/local/bin/k3s kubectl delete namespace adminaxis-system --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 ||
+			warn "nie udało się usunąć przestrzeni nazw adminaxis-system z k3s"
+		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep '^localhost/adminaxis-openldap:' |
+			xargs -r /usr/local/bin/k3s ctr -n k8s.io images rm >/dev/null 2>&1 || true
+		ok "usunięto wewnętrzny OpenLDAP z k3s (razem z kontami)"
+	fi
 	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh
 	remove_link adminaxis
 	systemctl daemon-reload
@@ -319,19 +331,26 @@ tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 ASSET="adminaxis-linux-${ARCH}"
+LDAP_ASSET="adminaxis-openldap-linux-${ARCH}.tar"
 
 gh_api() { # gh_api ŚCIEŻKA [nagłówek Accept] -> stdout
 	curl -fsSL --retry 3 -H "Authorization: Bearer ${GITHUB_TOKEN}" \
 		-H "Accept: ${2:-application/vnd.github+json}" "https://api.github.com$1"
 }
 
-if [[ -n "$BINARY_FILE" ]]; then
-	[[ -f "$BINARY_FILE" ]] || die "nie ma pliku $BINARY_FILE"
-	cp "$BINARY_FILE" "$tmp/adminaxis"
-	ok "lokalna binarka: $BINARY_FILE (bez sprawdzania sumy kontrolnej)"
-elif [[ -n "$BINARY_URL" ]]; then
-	curl -fsSL --retry 3 "$BINARY_URL" -o "$tmp/adminaxis"
-	ok "pobrano z $BINARY_URL (bez sprawdzania sumy kontrolnej)"
+if [[ -n "$BINARY_FILE" || -n "$BINARY_URL" ]]; then
+	[[ -n "$LDAP_IMAGE_FILE" ]] || die "z --binary/--binary-url podaj też --openldap-image PLIK"
+	if [[ -n "$BINARY_FILE" ]]; then
+		[[ -f "$BINARY_FILE" ]] || die "nie ma pliku $BINARY_FILE"
+		cp "$BINARY_FILE" "$tmp/adminaxis"
+		ok "lokalna binarka: $BINARY_FILE (bez sprawdzania sumy kontrolnej)"
+	else
+		curl -fsSL --retry 3 "$BINARY_URL" -o "$tmp/adminaxis"
+		ok "pobrano z $BINARY_URL (bez sprawdzania sumy kontrolnej)"
+	fi
+	[[ -f "$LDAP_IMAGE_FILE" ]] || die "nie ma pliku $LDAP_IMAGE_FILE"
+	cp "$LDAP_IMAGE_FILE" "$tmp/$LDAP_ASSET"
+	ok "lokalny obraz OpenLDAP: $LDAP_IMAGE_FILE"
 else
 	if [[ "$ADMINAXIS_VERSION" == latest ]]; then rel_path="latest"; else rel_path="tags/${ADMINAXIS_VERSION}"; fi
 	if [[ -n "${GITHUB_TOKEN:-}" ]]; then
@@ -339,7 +358,7 @@ else
 		gh_api "/repos/${REPO}/releases/${rel_path}" >"$tmp/release.json" ||
 			die "nie mogę odczytać wydania $ADMINAXIS_VERSION z github.com/$REPO (sprawdź GITHUB_TOKEN)"
 		tag="$(jq -r .tag_name "$tmp/release.json")"
-		for name in "$ASSET" SHA256SUMS; do
+		for name in "$ASSET" "$LDAP_ASSET" SHA256SUMS; do
 			id="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .id' "$tmp/release.json")"
 			[[ -n "$id" ]] || die "wydanie $tag nie zawiera pliku $name"
 			gh_api "/repos/${REPO}/releases/assets/${id}" application/octet-stream >"$tmp/$name"
@@ -350,14 +369,17 @@ else
 		else
 			base="https://github.com/${REPO}/releases/download/${ADMINAXIS_VERSION}"
 		fi
-		curl -fsSL --retry 3 "$base/$ASSET" -o "$tmp/$ASSET" ||
-			die "nie mogę pobrać $base/$ASSET – sprawdź połączenie z internetem i czy wersja $ADMINAXIS_VERSION istnieje (github.com/$REPO/releases)"
-		curl -fsSL --retry 3 "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
+		for name in "$ASSET" "$LDAP_ASSET" SHA256SUMS; do
+			curl -fsSL --retry 3 "$base/$name" -o "$tmp/$name" ||
+				die "nie mogę pobrać $base/$name – sprawdź połączenie z internetem i czy wersja $ADMINAXIS_VERSION istnieje (github.com/$REPO/releases)"
+		done
 	fi
-	(cd "$tmp" && grep " ${ASSET}\$" SHA256SUMS | sha256sum -c --quiet -) ||
-		die "suma kontrolna SHA-256 pliku $ASSET się nie zgadza – plik uszkodzony albo podmieniony"
+	for name in "$ASSET" "$LDAP_ASSET"; do
+		(cd "$tmp" && grep " ${name}\$" SHA256SUMS | sha256sum -c --quiet -) ||
+			die "suma kontrolna SHA-256 pliku $name się nie zgadza – plik uszkodzony albo podmieniony"
+	done
 	mv "$tmp/$ASSET" "$tmp/adminaxis"
-	ok "suma kontrolna SHA-256 zgodna"
+	ok "pobrano AdminAxis i obraz OpenLDAP, sumy kontrolne SHA-256 zgodne"
 fi
 chmod 0755 "$tmp/adminaxis"
 "$tmp/adminaxis" version >/dev/null || die "pobrana binarka nie uruchamia się na tym systemie"
@@ -393,7 +415,8 @@ else
 	umask 077
 	cat >"$ENV_FILE" <<EOF
 # AdminAxis Control Plane – konfiguracja (czyta ją usługa adminaxis.service)
-# Hasło konta 0 (login: admin). Po zmianie: systemctl restart adminaxis
+# Hasło początkowe konta 0 (login: admin) – używane tylko przy tworzeniu konta
+# w OpenLDAP. Zmiana hasła: sudo adminaxis ldap reset-admin-password
 ADMINAXIS_ADMIN_PASSWORD=${pw}
 ADMINAXIS_ADDR=:${PORT}
 EOF
@@ -401,6 +424,16 @@ EOF
 	PW_NEW=1
 	ok "zapisano konfigurację w $ENV_FILE (dostęp tylko dla root)"
 fi
+# Komentarz z wersji, w których konta były trzymane w pamięci.
+sed -i 's/^# Hasło konta 0 (login: admin). Po zmianie: systemctl restart adminaxis$/# Hasło początkowe konta 0 (login: admin) – używane tylko przy tworzeniu konta\n# w OpenLDAP. Zmiana hasła: sudo adminaxis ldap reset-admin-password/' "$ENV_FILE"
+
+step "Wewnętrzny katalog użytkowników (OpenLDAP w k3s)"
+# Hasło trafia do OpenLDAP tylko, gdy konto 0 jeszcze nie istnieje.
+init_pw="$(sed -n 's/^ADMINAXIS_ADMIN_PASSWORD=//p' "$ENV_FILE" | awk 'NR==1')"
+ADMINAXIS_ADMIN_PASSWORD="$init_pw" "$INSTALL_BIN" ldap deploy --image-archive "$tmp/$LDAP_ASSET" 2>&1 | sed 's/^/    /' ||
+	die "wdrożenie OpenLDAP nie powiodło się – szczegóły wyżej; po usunięciu przyczyny uruchom instalator ponownie (diagnoza: sudo adminaxis ldap status)"
+unset init_pw
+ok "OpenLDAP działa w k3s (przestrzeń nazw adminaxis-system)"
 
 cat >"$UNIT_FILE" <<'EOF'
 [Unit]
@@ -499,8 +532,10 @@ cat <<EOF
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi
     sudo journalctl -u adminaxis -f       logi Control Plane
+    sudo adminaxis ldap status            stan katalogu użytkowników (OpenLDAP)
+    sudo adminaxis ldap repair            naprawa OpenLDAP (dane zostają)
+    sudo adminaxis ldap reset-admin-password   nowe hasło konta 0
     sudo k3s kubectl get pods -A          stan klastra k3s
-    sudo grep PASSWORD $ENV_FILE    hasło konta 0
 
   Panelu webowego jeszcze nie ma – na razie API i CLI.
   Log instalacji: $LOG_FILE

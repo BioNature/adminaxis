@@ -12,7 +12,6 @@ import (
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
-	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
 
@@ -40,24 +39,14 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 	if req.GetUsername() == "" || req.GetPassword() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "username and password are required")
 	}
-	user, err := s.dir.GetUser(ctx, req.GetUsername())
+	user, err := s.dir.Authenticate(ctx, req.GetUsername(), req.GetPassword())
 	switch {
-	case errors.Is(err, directory.ErrNotFound):
-		password.VerifyDummy(req.GetPassword()) // same timing as a real check
-		s.log.WarnContext(ctx, "login failed", "user", req.GetUsername(), "reason", "unknown user")
+	case errors.Is(err, directory.ErrInvalidCredentials):
+		s.log.WarnContext(ctx, "login failed", "user", req.GetUsername())
 		return nil, errBadCredentials()
 	case err != nil:
-		s.log.ErrorContext(ctx, "directory lookup failed", "err", err)
+		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
-	}
-	ok, err := password.Verify(req.GetPassword(), user.PasswordHash)
-	if err != nil {
-		s.log.ErrorContext(ctx, "stored password hash is malformed", "user", user.Username, "err", err)
-		return nil, errBadCredentials()
-	}
-	if !ok {
-		s.log.WarnContext(ctx, "login failed", "user", user.Username, "reason", "wrong password")
-		return nil, errBadCredentials()
 	}
 
 	token, expires, err := s.sessions.Create(user.Username)

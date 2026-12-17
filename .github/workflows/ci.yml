@@ -40,4 +40,25 @@ jobs:
         run: go test ./...
 
       - name: shellcheck
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh images/openldap/entrypoint.sh
+
+  openldap:
+    # Builds the OpenLDAP image and runs the directory tests against it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Build image
+        run: docker build -t localhost/adminaxis-openldap:ci images/openldap
+
+      - name: Directory tests against OpenLDAP
+        working-directory: backend
+        env:
+          ADMINAXIS_TEST_LDAP_IMAGE: localhost/adminaxis-openldap:ci
+          ADMINAXIS_TEST_ENGINE: docker
+        run: go test -count=1 -v -run LDAP ./internal/directory/

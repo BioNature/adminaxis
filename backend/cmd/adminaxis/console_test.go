@@ -41,7 +41,8 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"", "", []string{"exit ", "help ", "ldap ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"list "}},
 		{"users l", "users ", []string{"list "}},
