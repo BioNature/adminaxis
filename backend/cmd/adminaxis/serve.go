@@ -1,0 +1,122 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/tls"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/password"
+	"github.com/BioNature/adminaxis/backend/internal/server"
+)
+
+// envAdminPassword sets the password of account 0. When empty, a random
+// password is generated and printed once at startup.
+const envAdminPassword = "ADMINAXIS_ADMIN_PASSWORD"
+
+func newServeCmd() *cobra.Command {
+	var (
+		addr       string
+		certFile   string
+		keyFile    string
+		devCertDir string
+		adminUser  string
+		sessionTTL time.Duration
+		debug      bool
+	)
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Uruchamia Control Plane (serwer API)",
+		Long: `Uruchamia serwer API AdminAxis (Connect RPC przez HTTPS).
+
+Bez --tls-cert/--tls-key używany jest certyfikat deweloperski z katalogu
+--dev-cert-dir (tworzony przy pierwszym uruchomieniu).
+
+Użytkownicy są na razie trzymani w pamięci (znikają po restarcie). Konto 0
+dostaje hasło ze zmiennej ` + envAdminPassword + `; jeśli jej nie ma, hasło jest
+losowane i wypisywane raz w logu.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			level := slog.LevelInfo
+			if debug {
+				level = slog.LevelDebug
+			}
+			log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+
+			cert, err := loadCert(certFile, keyFile, devCertDir, log)
+			if err != nil {
+				return err
+			}
+			dir, err := seedDirectory(adminUser, log)
+			if err != nil {
+				return err
+			}
+			handler := server.NewHandler(server.Config{Directory: dir, SessionTTL: sessionTTL, Logger: log})
+			return server.Serve(cmd.Context(), addr, handler, cert, log)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&addr, "addr", ":8443", "adres nasłuchu")
+	f.StringVar(&certFile, "tls-cert", "", "plik certyfikatu TLS (PEM)")
+	f.StringVar(&keyFile, "tls-key", "", "plik klucza TLS (PEM)")
+	f.StringVar(&devCertDir, "dev-cert-dir", defaultDevCertDir(), "katalog certyfikatu deweloperskiego")
+	f.StringVar(&adminUser, "admin-user", "admin", "login konta 0")
+	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
+	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
+	return cmd
+}
+
+func defaultDevCertDir() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "dev-tls"
+	}
+	return filepath.Join(dir, "adminaxis", "dev-tls")
+}
+
+func loadCert(certFile, keyFile, devCertDir string, log *slog.Logger) (tls.Certificate, error) {
+	if certFile != "" || keyFile != "" {
+		if certFile == "" || keyFile == "" {
+			return tls.Certificate{}, fmt.Errorf("podaj razem --tls-cert i --tls-key")
+		}
+		return tls.LoadX509KeyPair(certFile, keyFile)
+	}
+	cert, path, err := server.EnsureDevCert(devCertDir)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("certyfikat deweloperski: %w", err)
+	}
+	log.Warn("using development TLS certificate", "cert", path)
+	return cert, nil
+}
+
+func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error) {
+	pw := os.Getenv(envAdminPassword)
+	generated := pw == ""
+	if generated {
+		pw = rand.Text() // 26 random base32 characters, 130 bits
+	}
+	hash, err := password.Hash(pw)
+	if err != nil {
+		return nil, err
+	}
+	account0 := directory.User{
+		Username:     adminUser,
+		DisplayName:  "Konto 0 (administrator)",
+		PasswordHash: hash,
+		Admin:        true,
+		CreatedAt:    time.Now().UTC(),
+	}
+	if generated {
+		// Printed to the terminal only, not through the logger, so it does
+		// not end up in log files collected later.
+		fmt.Fprintf(os.Stderr, "\n  Konto 0: login %q, hasło: %s\n  (ustaw %s, żeby podać własne)\n\n", adminUser, pw, envAdminPassword)
+	}
+	log.Info("in-memory directory ready", "account0", adminUser)
+	return directory.NewMemory(account0), nil
+}

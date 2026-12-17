@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "adminaxis/v1/user.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// AuthService handles sessions. Login is the only method callable without a
+// session.
+//
+// Temporary session model (to be replaced together with the identity layer):
+// Login returns a random session token and also sets it as an HttpOnly
+// cookie. Clients send it back either as the cookie (web panel) or as
+// "Authorization: Bearer <token>" (CLI).
+service AuthService {
+  // Login checks the username and password and opens a session.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout ends the current session.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // WhoAmI returns the user of the current session.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  // Opaque session token. Treat it like a password.
+  string session_token = 1;
+  // When the session expires.
+  google.protobuf.Timestamp expire_time = 2;
+  // The logged-in user.
+  User user = 3;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  User user = 1;
+}

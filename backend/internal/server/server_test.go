@@ -1,0 +1,300 @@
+package server_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	connect "connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
+	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
+	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/password"
+	"github.com/BioNature/adminaxis/backend/internal/server"
+)
+
+const (
+	adminUser = "admin"
+	adminPass = "account-zero-password"
+)
+
+// newTestServer starts the real handler over HTTP/2 + TLS with account 0.
+func newTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	hash, err := password.Hash(adminPass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := directory.NewMemory(directory.User{
+		Username: adminUser, DisplayName: "Konto 0", PasswordHash: hash, Admin: true, CreatedAt: time.Now(),
+	})
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ts := httptest.NewUnstartedServer(server.NewHandler(server.Config{Directory: dir, Logger: log}))
+	ts.EnableHTTP2 = true
+	ts.StartTLS()
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+// clients returns API clients; a non-empty token is sent as a Bearer header.
+func clients(ts *httptest.Server, token string) (adminaxisv1connect.AuthServiceClient, adminaxisv1connect.UserServiceClient) {
+	var interceptors []connect.ClientInterceptor
+	if token != "" {
+		interceptors = append(interceptors, func(next connect.ClientFunc) connect.ClientFunc {
+			return func(ctx context.Context, spec connect.Spec) (connect.ClientStream, error) {
+				info, _ := connect.CallInfoForClientContext(ctx)
+				info.RequestHeader().Set("Authorization", "Bearer "+token)
+				return next(ctx, spec)
+			}
+		})
+	}
+	c := connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL), interceptors...)
+	return adminaxisv1connect.NewAuthServiceClient(c), adminaxisv1connect.NewUserServiceClient(c)
+}
+
+func login(t *testing.T, ts *httptest.Server, user, pass string) string {
+	t.Helper()
+	authClient, _ := clients(ts, "")
+	res, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: user, Password: pass})
+	if err != nil {
+		t.Fatalf("Login(%s): %v", user, err)
+	}
+	return res.GetSessionToken()
+}
+
+func wantCode(t *testing.T, err error, want connect.Code) {
+	t.Helper()
+	if got := connect.CodeOf(err); got != want {
+		t.Fatalf("error code = %v (err: %v); want %v", got, err, want)
+	}
+}
+
+func TestLoginSuccess(t *testing.T) {
+	ts := newTestServer(t)
+	authClient, _ := clients(ts, "")
+
+	ctx, info := connect.NewClientContext(t.Context())
+	res, err := authClient.Login(ctx, &adminaxisv1.LoginRequest{Username: adminUser, Password: adminPass})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.GetSessionToken()) < 40 {
+		t.Errorf("session token too short: %q", res.GetSessionToken())
+	}
+	if res.GetUser().GetUsername() != adminUser {
+		t.Errorf("user = %q; want %q", res.GetUser().GetUsername(), adminUser)
+	}
+	if !res.GetExpireTime().AsTime().After(time.Now()) {
+		t.Errorf("expire_time %v is not in the future", res.GetExpireTime().AsTime())
+	}
+	cookie := info.ResponseHeader().Get("Set-Cookie")
+	for _, part := range []string{auth.CookieName + "=" + res.GetSessionToken(), "HttpOnly", "Secure", "SameSite=Strict"} {
+		if !strings.Contains(cookie, part) {
+			t.Errorf("Set-Cookie %q lacks %q", cookie, part)
+		}
+	}
+}
+
+func TestLoginFailure(t *testing.T) {
+	ts := newTestServer(t)
+	authClient, _ := clients(ts, "")
+	for _, tc := range []struct{ name, user, pass string }{
+		{"wrong password", adminUser, "wrong-password"},
+		{"unknown user", "nobody", adminPass},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: tc.user, Password: tc.pass})
+			wantCode(t, err, connect.CodeUnauthenticated)
+			// Both cases must look the same to the caller.
+			var ce *connect.Error
+			if !errors.As(err, &ce) || ce.Message() != "invalid username or password" {
+				t.Errorf("message = %v; want the generic credentials message", err)
+			}
+		})
+	}
+	_, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: adminUser})
+	wantCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestListUsersWithoutSession(t *testing.T) {
+	ts := newTestServer(t)
+	_, userClient := clients(ts, "")
+	_, err := userClient.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodeUnauthenticated)
+
+	_, userClient = clients(ts, "made-up-token")
+	_, err = userClient.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestListUsersWithBearer(t *testing.T) {
+	ts := newTestServer(t)
+	_, userClient := clients(ts, login(t, ts, adminUser, adminPass))
+	res, err := userClient.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.GetUsers()) != 1 || res.GetUsers()[0].GetUsername() != adminUser {
+		t.Fatalf("users = %v; want only %q", res.GetUsers(), adminUser)
+	}
+}
+
+// TestCurlStyleJSON calls the API the way the README's curl examples do:
+// plain POST/GET with JSON, session in a cookie or a Bearer header.
+func TestCurlStyleJSON(t *testing.T) {
+	ts := newTestServer(t)
+	hc := ts.Client()
+
+	post := func(path, body string, header http.Header) *http.Response {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range header {
+			req.Header[k] = v
+		}
+		res, err := hc.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { res.Body.Close() })
+		return res
+	}
+
+	res := post("/adminaxis.v1.AuthService/Login", `{"username":"admin","password":"`+adminPass+`"}`, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("Login status = %d", res.StatusCode)
+	}
+	var loginRes struct {
+		SessionToken string `json:"sessionToken"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&loginRes); err != nil || loginRes.SessionToken == "" {
+		t.Fatalf("Login body: %v, token %q", err, loginRes.SessionToken)
+	}
+	cookies := res.Cookies()
+
+	// No session: Connect maps unauthenticated to HTTP 401 with a JSON error.
+	res = post("/adminaxis.v1.UserService/ListUsers", `{}`, nil)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("ListUsers without session: status %d; want 401", res.StatusCode)
+	}
+	var errBody struct{ Code string }
+	_ = json.NewDecoder(res.Body).Decode(&errBody)
+	if errBody.Code != "unauthenticated" {
+		t.Errorf("error code = %q; want unauthenticated", errBody.Code)
+	}
+
+	// Session from the cookie (web panel).
+	h := http.Header{}
+	for _, c := range cookies {
+		h.Add("Cookie", c.Name+"="+c.Value)
+	}
+	res = post("/adminaxis.v1.UserService/ListUsers", `{}`, h)
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), `"username":"admin"`) {
+		t.Fatalf("ListUsers with cookie: status %d, body %s", res.StatusCode, body)
+	}
+
+	// Side-effect-free reads also work over GET.
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/adminaxis.v1.UserService/ListUsers?encoding=json&message=%7B%7D", nil)
+	req.Header.Set("Authorization", "Bearer "+loginRes.SessionToken)
+	getRes, err := hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer getRes.Body.Close()
+	if getRes.StatusCode != http.StatusOK {
+		t.Fatalf("GET ListUsers status = %d", getRes.StatusCode)
+	}
+}
+
+func TestCreateUserAndPermissions(t *testing.T) {
+	ts := newTestServer(t)
+	_, adminUsers := clients(ts, login(t, ts, adminUser, adminPass))
+
+	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
+		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-password-123",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.GetUser().GetUsername() != "jan" || created.GetUser().GetCreateTime() == nil {
+		t.Fatalf("created user = %v", created.GetUser())
+	}
+
+	_, err = adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "another-password-1"})
+	wantCode(t, err, connect.CodeAlreadyExists)
+
+	for _, bad := range []*adminaxisv1.CreateUserRequest{
+		{Username: "Jan", Password: "long-enough-password"},
+		{Username: "ola", Password: "short"},
+		{Username: "ola", Password: "long-enough-password", Email: "not an email"},
+	} {
+		_, err = adminUsers.CreateUser(t.Context(), bad)
+		wantCode(t, err, connect.CodeInvalidArgument)
+	}
+
+	got, err := adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "jan"})
+	if err != nil || got.GetUser().GetDisplayName() != "Jan Kowalski" {
+		t.Fatalf("GetUser(jan) = %v, %v", got, err)
+	}
+	_, err = adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "nobody"})
+	wantCode(t, err, connect.CodeNotFound)
+
+	// A regular user can read but not create users.
+	_, janUsers := clients(ts, login(t, ts, "jan", "jan-password-123"))
+	list, err := janUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, u := range list.GetUsers() {
+		names = append(names, u.GetUsername())
+	}
+	if !slices.Equal(names, []string{"admin", "jan"}) {
+		t.Errorf("users = %v; want [admin jan]", names)
+	}
+	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123"})
+	wantCode(t, err, connect.CodePermissionDenied)
+}
+
+func TestWhoAmIAndLogout(t *testing.T) {
+	ts := newTestServer(t)
+	token := login(t, ts, adminUser, adminPass)
+	authClient, userClient := clients(ts, token)
+
+	who, err := authClient.WhoAmI(t.Context(), &adminaxisv1.WhoAmIRequest{})
+	if err != nil || who.GetUser().GetUsername() != adminUser {
+		t.Fatalf("WhoAmI = %v, %v", who, err)
+	}
+	if _, err := authClient.Logout(t.Context(), &adminaxisv1.LogoutRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = userClient.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestHealth(t *testing.T) {
+	ts := newTestServer(t)
+	res, err := ts.Client().Get(ts.URL + server.HealthPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("health status = %d", res.StatusCode)
+	}
+	if res.ProtoMajor != 2 {
+		t.Errorf("protocol = %s; want HTTP/2", res.Proto)
+	}
+}

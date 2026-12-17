@@ -1,0 +1,515 @@
+// This is a generated file - do not edit.
+//
+// Generated from adminaxis/v1/user.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+
+import 'dart:async' as $async;
+import 'dart:core' as $core;
+
+import 'package:protobuf/protobuf.dart' as $pb;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as $0;
+
+export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+/// User is a user account. It never carries a password or its hash.
+class User extends $pb.GeneratedMessage {
+  factory User({
+    $core.String? username,
+    $core.String? displayName,
+    $core.String? email,
+    $0.Timestamp? createTime,
+  }) {
+    final result = User._();
+    if (username != null) result.username = username;
+    if (displayName != null) result.displayName = displayName;
+    if (email != null) result.email = email;
+    if (createTime != null) result.createTime = createTime;
+    return result;
+  }
+
+  User._();
+
+  factory User.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      User()..mergeFromBuffer(data, registry);
+  factory User.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      User()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'User',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: User.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..aOS(2, _omitFieldNames ? '' : 'displayName')
+    ..aOS(3, _omitFieldNames ? '' : 'email')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createTime',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  User clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  User copyWith(void Function(User) updates) =>
+      super.copyWith((message) => updates(message as User)) as User;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use User() / User.new instead')
+  static User create() => User._();
+  static $pb.GeneratedMessage $_createMessage() => User._();
+  @$core.override
+  User createEmptyInstance() => User._();
+  @$core.pragma('dart2js:noInline')
+  static User getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<User>(User.$_createMessage);
+  static User? _defaultInstance;
+
+  /// Login name, e.g. "admin". Lowercase letters, digits, ".", "_" and "-".
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+
+  /// Human-readable name, e.g. "Jan Kowalski".
+  @$pb.TagNumber(2)
+  $core.String get displayName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set displayName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDisplayName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDisplayName() => $_clearField(2);
+
+  /// Optional e-mail address.
+  @$pb.TagNumber(3)
+  $core.String get email => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set email($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEmail() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEmail() => $_clearField(3);
+
+  /// When the account was created.
+  @$pb.TagNumber(4)
+  $0.Timestamp get createTime => $_getN(3);
+  @$pb.TagNumber(4)
+  set createTime($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreateTime() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreateTime() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureCreateTime() => $_ensure(3);
+}
+
+class ListUsersRequest extends $pb.GeneratedMessage {
+  factory ListUsersRequest() => ListUsersRequest._();
+
+  ListUsersRequest._();
+
+  factory ListUsersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListUsersRequest()..mergeFromBuffer(data, registry);
+  factory ListUsersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListUsersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListUsersRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ListUsersRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListUsersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListUsersRequest copyWith(void Function(ListUsersRequest) updates) =>
+      super.copyWith((message) => updates(message as ListUsersRequest))
+          as ListUsersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListUsersRequest() / ListUsersRequest.new instead')
+  static ListUsersRequest create() => ListUsersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListUsersRequest._();
+  @$core.override
+  ListUsersRequest createEmptyInstance() => ListUsersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListUsersRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListUsersRequest>(
+          ListUsersRequest.$_createMessage);
+  static ListUsersRequest? _defaultInstance;
+}
+
+class ListUsersResponse extends $pb.GeneratedMessage {
+  factory ListUsersResponse({
+    $core.Iterable<User>? users,
+  }) {
+    final result = ListUsersResponse._();
+    if (users != null) result.users.addAll(users);
+    return result;
+  }
+
+  ListUsersResponse._();
+
+  factory ListUsersResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListUsersResponse()..mergeFromBuffer(data, registry);
+  factory ListUsersResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListUsersResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListUsersResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ListUsersResponse.$_createMessage)
+    ..pPM<User>(1, _omitFieldNames ? '' : 'users',
+        subBuilder: User.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListUsersResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListUsersResponse copyWith(void Function(ListUsersResponse) updates) =>
+      super.copyWith((message) => updates(message as ListUsersResponse))
+          as ListUsersResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListUsersResponse() / ListUsersResponse.new instead')
+  static ListUsersResponse create() => ListUsersResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListUsersResponse._();
+  @$core.override
+  ListUsersResponse createEmptyInstance() => ListUsersResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListUsersResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListUsersResponse>(
+          ListUsersResponse.$_createMessage);
+  static ListUsersResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<User> get users => $_getList(0);
+}
+
+class GetUserRequest extends $pb.GeneratedMessage {
+  factory GetUserRequest({
+    $core.String? username,
+  }) {
+    final result = GetUserRequest._();
+    if (username != null) result.username = username;
+    return result;
+  }
+
+  GetUserRequest._();
+
+  factory GetUserRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetUserRequest()..mergeFromBuffer(data, registry);
+  factory GetUserRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetUserRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetUserRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: GetUserRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetUserRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetUserRequest copyWith(void Function(GetUserRequest) updates) =>
+      super.copyWith((message) => updates(message as GetUserRequest))
+          as GetUserRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetUserRequest() / GetUserRequest.new instead')
+  static GetUserRequest create() => GetUserRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetUserRequest._();
+  @$core.override
+  GetUserRequest createEmptyInstance() => GetUserRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetUserRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetUserRequest>(
+          GetUserRequest.$_createMessage);
+  static GetUserRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+}
+
+class GetUserResponse extends $pb.GeneratedMessage {
+  factory GetUserResponse({
+    User? user,
+  }) {
+    final result = GetUserResponse._();
+    if (user != null) result.user = user;
+    return result;
+  }
+
+  GetUserResponse._();
+
+  factory GetUserResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetUserResponse()..mergeFromBuffer(data, registry);
+  factory GetUserResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetUserResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetUserResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: GetUserResponse.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetUserResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetUserResponse copyWith(void Function(GetUserResponse) updates) =>
+      super.copyWith((message) => updates(message as GetUserResponse))
+          as GetUserResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetUserResponse() / GetUserResponse.new instead')
+  static GetUserResponse create() => GetUserResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetUserResponse._();
+  @$core.override
+  GetUserResponse createEmptyInstance() => GetUserResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetUserResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetUserResponse>(
+          GetUserResponse.$_createMessage);
+  static GetUserResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+}
+
+class CreateUserRequest extends $pb.GeneratedMessage {
+  factory CreateUserRequest({
+    $core.String? username,
+    $core.String? displayName,
+    $core.String? email,
+    $core.String? password,
+  }) {
+    final result = CreateUserRequest._();
+    if (username != null) result.username = username;
+    if (displayName != null) result.displayName = displayName;
+    if (email != null) result.email = email;
+    if (password != null) result.password = password;
+    return result;
+  }
+
+  CreateUserRequest._();
+
+  factory CreateUserRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateUserRequest()..mergeFromBuffer(data, registry);
+  factory CreateUserRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateUserRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateUserRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: CreateUserRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..aOS(2, _omitFieldNames ? '' : 'displayName')
+    ..aOS(3, _omitFieldNames ? '' : 'email')
+    ..aOS(4, _omitFieldNames ? '' : 'password')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateUserRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateUserRequest copyWith(void Function(CreateUserRequest) updates) =>
+      super.copyWith((message) => updates(message as CreateUserRequest))
+          as CreateUserRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CreateUserRequest() / CreateUserRequest.new instead')
+  static CreateUserRequest create() => CreateUserRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CreateUserRequest._();
+  @$core.override
+  CreateUserRequest createEmptyInstance() => CreateUserRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateUserRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CreateUserRequest>(
+          CreateUserRequest.$_createMessage);
+  static CreateUserRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get displayName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set displayName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDisplayName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDisplayName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get email => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set email($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEmail() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEmail() => $_clearField(3);
+
+  /// Initial password, at least 12 characters.
+  @$pb.TagNumber(4)
+  $core.String get password => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set password($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPassword() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPassword() => $_clearField(4);
+}
+
+class CreateUserResponse extends $pb.GeneratedMessage {
+  factory CreateUserResponse({
+    User? user,
+  }) {
+    final result = CreateUserResponse._();
+    if (user != null) result.user = user;
+    return result;
+  }
+
+  CreateUserResponse._();
+
+  factory CreateUserResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateUserResponse()..mergeFromBuffer(data, registry);
+  factory CreateUserResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateUserResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateUserResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: CreateUserResponse.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateUserResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateUserResponse copyWith(void Function(CreateUserResponse) updates) =>
+      super.copyWith((message) => updates(message as CreateUserResponse))
+          as CreateUserResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CreateUserResponse() / CreateUserResponse.new instead')
+  static CreateUserResponse create() => CreateUserResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CreateUserResponse._();
+  @$core.override
+  CreateUserResponse createEmptyInstance() => CreateUserResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CreateUserResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateUserResponse>(
+          CreateUserResponse.$_createMessage);
+  static CreateUserResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+}
+
+/// UserService manages user accounts in the directory (in-memory for now,
+/// OpenLDAP later). Every method requires a valid session; CreateUser
+/// additionally requires an administrator.
+class UserServiceApi {
+  final $pb.RpcClient _client;
+
+  UserServiceApi(this._client);
+
+  /// ListUsers returns all user accounts.
+  $async.Future<ListUsersResponse> listUsers(
+          $pb.ClientContext? ctx, ListUsersRequest request) =>
+      _client.invoke<ListUsersResponse>(
+          ctx, 'UserService', 'ListUsers', request, ListUsersResponse());
+
+  /// GetUser returns one user account by username.
+  $async.Future<GetUserResponse> getUser(
+          $pb.ClientContext? ctx, GetUserRequest request) =>
+      _client.invoke<GetUserResponse>(
+          ctx, 'UserService', 'GetUser', request, GetUserResponse());
+
+  /// CreateUser adds a new user account.
+  $async.Future<CreateUserResponse> createUser(
+          $pb.ClientContext? ctx, CreateUserRequest request) =>
+      _client.invoke<CreateUserResponse>(
+          ctx, 'UserService', 'CreateUser', request, CreateUserResponse());
+}
+
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

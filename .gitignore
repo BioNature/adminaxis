@@ -1,0 +1,13 @@
+# built binaries
+/backend/adminaxis
+*.exe
+
+# local TLS material and CLI sessions, if created inside the repo
+dev-tls/
+*.pem
+cli.json
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store

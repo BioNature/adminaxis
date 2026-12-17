@@ -1,0 +1,140 @@
+// Package server wires the Connect services, the auth interceptor and the
+// HTTP/2 + TLS listener of the Control Plane.
+package server
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	connect "connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
+	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/users"
+)
+
+// HealthPath answers 200 "ok" while the process is serving. It is a plain
+// HTTP probe for systemd/monitoring, not part of the API.
+const HealthPath = "/healthz"
+
+// Policy lists procedures that differ from the default (valid session).
+var Policy = auth.Policy{
+	adminaxisv1connect.AuthServiceLoginProcedure:      auth.Public,
+	adminaxisv1connect.UserServiceCreateUserProcedure: auth.Admin,
+}
+
+// Config configures the API handler.
+type Config struct {
+	Directory  directory.Directory
+	SessionTTL time.Duration
+	Logger     *slog.Logger
+}
+
+// NewHandler returns the http.Handler serving the whole API.
+func NewHandler(cfg Config) http.Handler {
+	log := cfg.Logger
+	if log == nil {
+		log = slog.Default()
+	}
+	ttl := cfg.SessionTTL
+	if ttl <= 0 {
+		ttl = 12 * time.Hour
+	}
+	sessions := auth.NewSessions(ttl)
+
+	srv := connect.NewServer(
+		recoverInterceptor(log),
+		logInterceptor(log),
+		auth.NewInterceptor(sessions, cfg.Directory, Policy, log),
+	)
+	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, log))
+	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, log))
+
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))
+	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	return mux
+}
+
+// Serve listens on addr with TLS (HTTP/2 and HTTP/1.1) until ctx is
+// cancelled, then shuts down gracefully.
+func Serve(ctx context.Context, addr string, handler http.Handler, cert tls.Certificate, log *slog.Logger) error {
+	hs := &http.Server{
+		Addr:    addr,
+		Handler: handler,
+		TLSConfig: &tls.Config{
+			MinVersion:   tls.VersionTLS12,
+			Certificates: []tls.Certificate{cert},
+		},
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", addr, err)
+	}
+	log.Info("listening", "addr", ln.Addr().String())
+
+	errc := make(chan error, 1)
+	go func() { errc <- hs.ServeTLS(ln, "", "") }()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := hs.Shutdown(shutdownCtx); err != nil {
+		return err
+	}
+	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func recoverInterceptor(log *slog.Logger) connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) (err error) {
+			defer func() {
+				if r := recover(); r != nil {
+					log.ErrorContext(ctx, "panic in handler", "procedure", spec.Procedure, "panic", r)
+					err = connect.NewError(connect.CodeInternal, "internal server error")
+				}
+			}()
+			return next(ctx, spec, stream)
+		}
+	}
+}
+
+func logInterceptor(log *slog.Logger) connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			start := time.Now()
+			err := next(ctx, spec, stream)
+			attrs := []any{"procedure", spec.Procedure, "duration", time.Since(start).Round(time.Millisecond)}
+			if info, ok := connect.CallInfoForServerContext(ctx); ok {
+				attrs = append(attrs, "peer", info.PeerAddr)
+			}
+			if err != nil {
+				attrs = append(attrs, "code", connect.CodeOf(err).String())
+			}
+			log.DebugContext(ctx, "rpc", attrs...)
+			return err
+		}
+	}
+}

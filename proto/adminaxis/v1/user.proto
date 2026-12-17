@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// UserService manages user accounts in the directory (in-memory for now,
+// OpenLDAP later). Every method requires a valid session; CreateUser
+// additionally requires an administrator.
+service UserService {
+  // ListUsers returns all user accounts.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetUser returns one user account by username.
+  rpc GetUser(GetUserRequest) returns (GetUserResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateUser adds a new user account.
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+}
+
+// User is a user account. It never carries a password or its hash.
+message User {
+  // Login name, e.g. "admin". Lowercase letters, digits, ".", "_" and "-".
+  string username = 1;
+  // Human-readable name, e.g. "Jan Kowalski".
+  string display_name = 2;
+  // Optional e-mail address.
+  string email = 3;
+  // When the account was created.
+  google.protobuf.Timestamp create_time = 4;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message GetUserRequest {
+  string username = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  string display_name = 2;
+  string email = 3;
+  // Initial password, at least 12 characters.
+  string password = 4;
+}
+
+message CreateUserResponse {
+  User user = 1;
+}
