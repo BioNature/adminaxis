@@ -20,9 +20,29 @@ backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
   internal/password/    hashowanie haseł (argon2id)
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
+scripts/              instalatory: install.sh (w LXC/VM), proxmox-create-lxc.sh (na hoście Proxmox)
+docs/INSTALACJA.md    instrukcja instalacji
 ```
 
-## Wymagania
+## Instalacja na serwerze
+
+Jeden węzeł k3s w kontenerze LXC na Proxmoxie (albo w VM) – instrukcja krok po kroku:
+**[docs/INSTALACJA.md](docs/INSTALACJA.md)**. W skrócie, w konsoli hosta Proxmox:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/proxmox-create-lxc.sh -o proxmox-create-lxc.sh
+bash proxmox-create-lxc.sh
+```
+
+## Wydanie nowej wersji
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`.
+
+## Rozwój: wymagania
 
 - Go 1.27+
 - [Buf](https://buf.build/docs/cli/installation/) (`go install github.com/bufbuild/buf/cmd/buf@latest`)

@@ -31,9 +31,12 @@ Sesja jest zapisywana w ~/.config/adminaxis/cli.json (tylko dla właściciela).`
 			if caCert == "" {
 				// Development default: trust the cert made by "adminaxis serve"
 				// on this machine, if there is one.
-				p := filepath.Join(defaultDevCertDir(), server.DevCertFile)
-				if _, err := os.Stat(p); err == nil {
-					caCert = p
+				for _, dir := range []string{defaultDevCertDir(), systemDevCertDir} {
+					p := filepath.Join(dir, server.DevCertFile)
+					if _, err := os.Stat(p); err == nil {
+						caCert = p
+						break
+					}
 				}
 			}
 			if caCert != "" {

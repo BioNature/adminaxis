@@ -72,7 +72,14 @@ losowane i wypisywane raz w logu.`,
 	return cmd
 }
 
+// systemDevCertDir is where the certificate lives when the Control Plane runs
+// as a system service (root), as set up by scripts/install.sh.
+const systemDevCertDir = "/var/lib/adminaxis/tls"
+
 func defaultDevCertDir() string {
+	if os.Geteuid() == 0 {
+		return systemDevCertDir
+	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "dev-tls"
@@ -113,8 +120,8 @@ func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error
 		CreatedAt:    time.Now().UTC(),
 	}
 	if generated {
-		// Printed to the terminal only, not through the logger, so it does
-		// not end up in log files collected later.
+		// For interactive development runs only. scripts/install.sh always
+		// sets the variable, so under systemd this never reaches the journal.
 		fmt.Fprintf(os.Stderr, "\n  Konto 0: login %q, hasło: %s\n  (ustaw %s, żeby podać własne)\n\n", adminUser, pw, envAdminPassword)
 	}
 	log.Info("in-memory directory ready", "account0", adminUser)

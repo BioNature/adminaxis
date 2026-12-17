@@ -12,6 +12,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// version is set at build time: -ldflags "-X main.version=v0.1.0".
+// It is shown only by "adminaxis version" on the local machine, never on the
+// login screen, in HTTP headers or in unauthenticated API responses.
+var version = "dev"
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -28,6 +33,17 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newServeCmd(), newLoginCmd(), newLogoutCmd(), newWhoAmICmd(), newUsersCmd())
+	root.AddCommand(newServeCmd(), newLoginCmd(), newLogoutCmd(), newWhoAmICmd(), newUsersCmd(), newVersionCmd())
 	return root
+}
+
+func newVersionCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Pokazuje wersję zainstalowanej binarki",
+		Args:  cobra.NoArgs,
+		Run: func(*cobra.Command, []string) {
+			fmt.Println(version)
+		},
+	}
 }
