@@ -32,7 +32,13 @@ type User struct {
 	// Optional e-mail address.
 	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// When the account was created.
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
+	// same name. A user without roles is only visible and cannot log in.
+	Roles []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
+	// True for account 0: the built-in administrator from the internal
+	// directory. It can always log in and has every permission.
+	AccountZero   bool `protobuf:"varint,6,opt,name=account_zero,json=accountZero,proto3" json:"account_zero,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -93,6 +99,20 @@ func (x *User) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *User) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *User) GetAccountZero() bool {
+	if x != nil {
+		return x.AccountZero
+	}
+	return false
 }
 
 type ListUsersRequest struct {
@@ -269,7 +289,10 @@ type CreateUserRequest struct {
 	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	Email       string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// Initial password, at least 12 characters.
-	Password      string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
+	// AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
+	// but cannot log in to AdminAxis.
+	Roles         []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -332,6 +355,13 @@ func (x *CreateUserRequest) GetPassword() string {
 	return ""
 }
 
+func (x *CreateUserRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
 type CreateUserResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
@@ -376,36 +406,142 @@ func (x *CreateUserResponse) GetUser() *User {
 	return nil
 }
 
+type UpdateUserRolesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	// The complete new set of roles; empty removes all of them.
+	Roles         []string `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserRolesRequest) Reset() {
+	*x = UpdateUserRolesRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserRolesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserRolesRequest) ProtoMessage() {}
+
+func (x *UpdateUserRolesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserRolesRequest.ProtoReflect.Descriptor instead.
+func (*UpdateUserRolesRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UpdateUserRolesRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *UpdateUserRolesRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+type UpdateUserRolesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserRolesResponse) Reset() {
+	*x = UpdateUserRolesResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserRolesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserRolesResponse) ProtoMessage() {}
+
+func (x *UpdateUserRolesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserRolesResponse.ProtoReflect.Descriptor instead.
+func (*UpdateUserRolesResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpdateUserRolesResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
 var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x98\x01\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd1\x01\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12;\n" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"\x12\n" +
+	"createTime\x12\x14\n" +
+	"\x05roles\x18\x05 \x03(\tR\x05roles\x12!\n" +
+	"\faccount_zero\x18\x06 \x01(\bR\vaccountZero\"\x12\n" +
 	"\x10ListUsersRequest\"=\n" +
 	"\x11ListUsersResponse\x12(\n" +
 	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\",\n" +
 	"\x0eGetUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"9\n" +
 	"\x0fGetUserResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\x84\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\x9a\x01\n" +
 	"\x11CreateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x1a\n" +
-	"\bpassword\x18\x04 \x01(\tR\bpassword\"<\n" +
+	"\bpassword\x18\x04 \x01(\tR\bpassword\x12\x14\n" +
+	"\x05roles\x18\x05 \x03(\tR\x05roles\"<\n" +
 	"\x12CreateUserResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user2\xfe\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"J\n" +
+	"\x16UpdateUserRolesRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x14\n" +
+	"\x05roles\x18\x02 \x03(\tR\x05roles\"A\n" +
+	"\x17UpdateUserRolesResponse\x12&\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user2\xde\x02\n" +
 	"\vUserService\x12Q\n" +
 	"\tListUsers\x12\x1e.adminaxis.v1.ListUsersRequest\x1a\x1f.adminaxis.v1.ListUsersResponse\"\x03\x90\x02\x01\x12K\n" +
 	"\aGetUser\x12\x1c.adminaxis.v1.GetUserRequest\x1a\x1d.adminaxis.v1.GetUserResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\n" +
-	"CreateUser\x12\x1f.adminaxis.v1.CreateUserRequest\x1a .adminaxis.v1.CreateUserResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
+	"CreateUser\x12\x1f.adminaxis.v1.CreateUserRequest\x1a .adminaxis.v1.CreateUserResponse\x12^\n" +
+	"\x0fUpdateUserRoles\x12$.adminaxis.v1.UpdateUserRolesRequest\x1a%.adminaxis.v1.UpdateUserRolesResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
 
 var (
 	file_adminaxis_v1_user_proto_rawDescOnce sync.Once
@@ -419,33 +555,38 @@ func file_adminaxis_v1_user_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_user_proto_rawDescData
 }
 
-var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_adminaxis_v1_user_proto_goTypes = []any{
-	(*User)(nil),                  // 0: adminaxis.v1.User
-	(*ListUsersRequest)(nil),      // 1: adminaxis.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),     // 2: adminaxis.v1.ListUsersResponse
-	(*GetUserRequest)(nil),        // 3: adminaxis.v1.GetUserRequest
-	(*GetUserResponse)(nil),       // 4: adminaxis.v1.GetUserResponse
-	(*CreateUserRequest)(nil),     // 5: adminaxis.v1.CreateUserRequest
-	(*CreateUserResponse)(nil),    // 6: adminaxis.v1.CreateUserResponse
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*User)(nil),                    // 0: adminaxis.v1.User
+	(*ListUsersRequest)(nil),        // 1: adminaxis.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),       // 2: adminaxis.v1.ListUsersResponse
+	(*GetUserRequest)(nil),          // 3: adminaxis.v1.GetUserRequest
+	(*GetUserResponse)(nil),         // 4: adminaxis.v1.GetUserResponse
+	(*CreateUserRequest)(nil),       // 5: adminaxis.v1.CreateUserRequest
+	(*CreateUserResponse)(nil),      // 6: adminaxis.v1.CreateUserResponse
+	(*UpdateUserRolesRequest)(nil),  // 7: adminaxis.v1.UpdateUserRolesRequest
+	(*UpdateUserRolesResponse)(nil), // 8: adminaxis.v1.UpdateUserRolesResponse
+	(*timestamppb.Timestamp)(nil),   // 9: google.protobuf.Timestamp
 }
 var file_adminaxis_v1_user_proto_depIdxs = []int32{
-	7, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
+	9, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
 	0, // 1: adminaxis.v1.ListUsersResponse.users:type_name -> adminaxis.v1.User
 	0, // 2: adminaxis.v1.GetUserResponse.user:type_name -> adminaxis.v1.User
 	0, // 3: adminaxis.v1.CreateUserResponse.user:type_name -> adminaxis.v1.User
-	1, // 4: adminaxis.v1.UserService.ListUsers:input_type -> adminaxis.v1.ListUsersRequest
-	3, // 5: adminaxis.v1.UserService.GetUser:input_type -> adminaxis.v1.GetUserRequest
-	5, // 6: adminaxis.v1.UserService.CreateUser:input_type -> adminaxis.v1.CreateUserRequest
-	2, // 7: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
-	4, // 8: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
-	6, // 9: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0, // 4: adminaxis.v1.UpdateUserRolesResponse.user:type_name -> adminaxis.v1.User
+	1, // 5: adminaxis.v1.UserService.ListUsers:input_type -> adminaxis.v1.ListUsersRequest
+	3, // 6: adminaxis.v1.UserService.GetUser:input_type -> adminaxis.v1.GetUserRequest
+	5, // 7: adminaxis.v1.UserService.CreateUser:input_type -> adminaxis.v1.CreateUserRequest
+	7, // 8: adminaxis.v1.UserService.UpdateUserRoles:input_type -> adminaxis.v1.UpdateUserRolesRequest
+	2, // 9: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
+	4, // 10: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
+	6, // 11: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
+	8, // 12: adminaxis.v1.UserService.UpdateUserRoles:output_type -> adminaxis.v1.UpdateUserRolesResponse
+	9, // [9:13] is the sub-list for method output_type
+	5, // [5:9] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_user_proto_init() }
@@ -459,7 +600,7 @@ func file_adminaxis_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_user_proto_rawDesc), len(file_adminaxis_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

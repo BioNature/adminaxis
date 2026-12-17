@@ -19,14 +19,32 @@ import (
 type Service struct {
 	sessions *Sessions
 	dir      directory.Directory
+	state    DirectoryState
 	log      *slog.Logger
+}
+
+// DirectoryState tells whether the user directory mode has been chosen.
+type DirectoryState interface {
+	Configured() bool
 }
 
 var _ adminaxisv1connect.AuthServiceHandler = (*Service)(nil)
 
 // NewService returns an AuthService.
-func NewService(sessions *Sessions, dir directory.Directory, log *slog.Logger) *Service {
-	return &Service{sessions: sessions, dir: dir, log: log}
+func NewService(sessions *Sessions, dir directory.Directory, state DirectoryState, log *slog.Logger) *Service {
+	return &Service{sessions: sessions, dir: dir, state: state, log: log}
+}
+
+// loginRefusal says why a user with a correct password still may not log in,
+// or returns nil. The password was right, so naming the reason leaks nothing.
+func loginRefusal(u directory.User, state DirectoryState) error {
+	if !state.Configured() && !u.AccountZero {
+		return connect.NewError(connect.CodePermissionDenied, "user directory not configured yet: only account 0 can log in")
+	}
+	if !u.CanLogIn() {
+		return connect.NewError(connect.CodePermissionDenied, "account has no AdminAxis role")
+	}
+	return nil
 }
 
 // errBadCredentials is the same for an unknown user and a wrong password, so
@@ -47,6 +65,10 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 	case err != nil:
 		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+	}
+	if err := loginRefusal(user, s.state); err != nil {
+		s.log.WarnContext(ctx, "login refused", "user", user.Username, "reason", err.Error())
+		return nil, err
 	}
 
 	token, expires, err := s.sessions.Create(user.Username)

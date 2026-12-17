@@ -33,6 +33,8 @@ const User$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createTime'
     },
+    {'1': 'roles', '3': 5, '4': 3, '5': 9, '10': 'roles'},
+    {'1': 'account_zero', '3': 6, '4': 1, '5': 8, '10': 'accountZero'},
   ],
 };
 
@@ -40,7 +42,8 @@ const User$json = {
 final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'CgRVc2VyEhoKCHVzZXJuYW1lGAEgASgJUgh1c2VybmFtZRIhCgxkaXNwbGF5X25hbWUYAiABKA'
     'lSC2Rpc3BsYXlOYW1lEhQKBWVtYWlsGAMgASgJUgVlbWFpbBI7CgtjcmVhdGVfdGltZRgEIAEo'
-    'CzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWU=');
+    'CzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWUSFAoFcm9sZXMYBSADKA'
+    'lSBXJvbGVzEiEKDGFjY291bnRfemVybxgGIAEoCFILYWNjb3VudFplcm8=');
 
 @$core.Deprecated('Use listUsersRequestDescriptor instead')
 const ListUsersRequest$json = {
@@ -111,6 +114,7 @@ const CreateUserRequest$json = {
     {'1': 'display_name', '3': 2, '4': 1, '5': 9, '10': 'displayName'},
     {'1': 'email', '3': 3, '4': 1, '5': 9, '10': 'email'},
     {'1': 'password', '3': 4, '4': 1, '5': 9, '10': 'password'},
+    {'1': 'roles', '3': 5, '4': 3, '5': 9, '10': 'roles'},
   ],
 };
 
@@ -118,7 +122,7 @@ const CreateUserRequest$json = {
 final $typed_data.Uint8List createUserRequestDescriptor = $convert.base64Decode(
     'ChFDcmVhdGVVc2VyUmVxdWVzdBIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWUSIQoMZGlzcG'
     'xheV9uYW1lGAIgASgJUgtkaXNwbGF5TmFtZRIUCgVlbWFpbBgDIAEoCVIFZW1haWwSGgoIcGFz'
-    'c3dvcmQYBCABKAlSCHBhc3N3b3Jk');
+    'c3dvcmQYBCABKAlSCHBhc3N3b3JkEhQKBXJvbGVzGAUgAygJUgVyb2xlcw==');
 
 @$core.Deprecated('Use createUserResponseDescriptor instead')
 const CreateUserResponse$json = {
@@ -140,6 +144,42 @@ final $typed_data.Uint8List createUserResponseDescriptor = $convert.base64Decode
     'ChJDcmVhdGVVc2VyUmVzcG9uc2USJgoEdXNlchgBIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUg'
     'R1c2Vy');
 
+@$core.Deprecated('Use updateUserRolesRequestDescriptor instead')
+const UpdateUserRolesRequest$json = {
+  '1': 'UpdateUserRolesRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+    {'1': 'roles', '3': 2, '4': 3, '5': 9, '10': 'roles'},
+  ],
+};
+
+/// Descriptor for `UpdateUserRolesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateUserRolesRequestDescriptor =
+    $convert.base64Decode(
+        'ChZVcGRhdGVVc2VyUm9sZXNSZXF1ZXN0EhoKCHVzZXJuYW1lGAEgASgJUgh1c2VybmFtZRIUCg'
+        'Vyb2xlcxgCIAMoCVIFcm9sZXM=');
+
+@$core.Deprecated('Use updateUserRolesResponseDescriptor instead')
+const UpdateUserRolesResponse$json = {
+  '1': 'UpdateUserRolesResponse',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateUserRolesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateUserRolesResponseDescriptor =
+    $convert.base64Decode(
+        'ChdVcGRhdGVVc2VyUm9sZXNSZXNwb25zZRImCgR1c2VyGAEgASgLMhIuYWRtaW5heGlzLnYxLl'
+        'VzZXJSBHVzZXI=');
+
 const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
   '1': 'UserService',
   '2': [
@@ -160,6 +200,11 @@ const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
       '2': '.adminaxis.v1.CreateUserRequest',
       '3': '.adminaxis.v1.CreateUserResponse'
     },
+    {
+      '1': 'UpdateUserRoles',
+      '2': '.adminaxis.v1.UpdateUserRolesRequest',
+      '3': '.adminaxis.v1.UpdateUserRolesResponse'
+    },
   ],
 };
 
@@ -174,6 +219,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.GetUserResponse': GetUserResponse$json,
   '.adminaxis.v1.CreateUserRequest': CreateUserRequest$json,
   '.adminaxis.v1.CreateUserResponse': CreateUserResponse$json,
+  '.adminaxis.v1.UpdateUserRolesRequest': UpdateUserRolesRequest$json,
+  '.adminaxis.v1.UpdateUserRolesResponse': UpdateUserRolesResponse$json,
 };
 
 /// Descriptor for `UserService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -182,4 +229,6 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'VzdBofLmFkbWluYXhpcy52MS5MaXN0VXNlcnNSZXNwb25zZSIDkAIBEksKB0dldFVzZXISHC5h'
     'ZG1pbmF4aXMudjEuR2V0VXNlclJlcXVlc3QaHS5hZG1pbmF4aXMudjEuR2V0VXNlclJlc3Bvbn'
     'NlIgOQAgESTwoKQ3JlYXRlVXNlchIfLmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVxdWVzdBog'
-    'LmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVzcG9uc2U=');
+    'LmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVzcG9uc2USXgoPVXBkYXRlVXNlclJvbGVzEiQuYW'
+    'RtaW5heGlzLnYxLlVwZGF0ZVVzZXJSb2xlc1JlcXVlc3QaJS5hZG1pbmF4aXMudjEuVXBkYXRl'
+    'VXNlclJvbGVzUmVzcG9uc2U=');

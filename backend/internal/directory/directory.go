@@ -28,10 +28,11 @@ type User struct {
 	// PasswordHash is an encoded argon2id hash (see package password). It is
 	// set when creating a user; directories never return it.
 	PasswordHash string
-	// Admin marks AdminAxis administrators: account 0 and members of the
-	// administrators group.
-	Admin     bool
-	CreatedAt time.Time
+	// Roles are the AdminAxis roles (see roles.go), from directory groups.
+	Roles []string
+	// AccountZero marks the built-in administrator of the internal directory.
+	AccountZero bool
+	CreatedAt   time.Time
 }
 
 // Directory is a store of user accounts.
@@ -44,6 +45,9 @@ type Directory interface {
 	GetUser(ctx context.Context, username string) (User, error)
 	// ListUsers returns all users sorted by username.
 	ListUsers(ctx context.Context) ([]User, error)
-	// CreateUser adds a user, or returns ErrAlreadyExists.
+	// CreateUser adds a user with user.Roles, or returns ErrAlreadyExists.
 	CreateUser(ctx context.Context, user User) error
+	// SetRoles replaces a user's roles (unknown roles are ignored), or
+	// returns ErrNotFound.
+	SetRoles(ctx context.Context, username string, roles []string) error
 }

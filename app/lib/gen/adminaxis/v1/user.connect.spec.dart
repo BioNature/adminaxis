@@ -38,4 +38,12 @@ abstract final class UserService {
     adminaxisv1user.CreateUserRequest.new,
     adminaxisv1user.CreateUserResponse.new,
   );
+
+  /// UpdateUserRoles replaces the AdminAxis roles of a user.
+  static const updateUserRoles = connect.Spec(
+    '/$name/UpdateUserRoles',
+    connect.StreamType.unary,
+    adminaxisv1user.UpdateUserRolesRequest.new,
+    adminaxisv1user.UpdateUserRolesResponse.new,
+  );
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -95,7 +96,7 @@ func TestLDAPIntegration(t *testing.T) {
 	d := NewLDAP(LDAPConfig{
 		Addr: addr, ServerName: serverName, RootCAs: pool, BaseDN: base,
 		ServiceDN: "cn=adminaxis-control-plane," + base, ServicePassword: servicePW,
-		AdminUser: "admin", AdminGroup: "AASuper", Timeout: 5 * time.Second,
+		AdminUser: "admin", Timeout: 5 * time.Second,
 	})
 	ctx := context.Background()
 
@@ -135,7 +136,7 @@ func TestLDAPIntegration(t *testing.T) {
 	}
 
 	u, err := d.Authenticate(ctx, "admin", "konto-zero-haslo")
-	if err != nil || !u.Admin || u.DisplayName != "Konto 0 (administrator)" || u.CreatedAt.IsZero() {
+	if err != nil || !u.AccountZero || !u.IsSuper() || u.DisplayName != "Konto 0 (administrator)" || u.CreatedAt.IsZero() {
 		t.Fatalf("Authenticate(admin) = %+v, %v", u, err)
 	}
 	for _, c := range []struct{ user, pw string }{{"admin", "zle-haslo"}, {"admin", ""}, {"nikt", "konto-zero-haslo"}, {"", "x"}} {
@@ -152,27 +153,40 @@ func TestLDAPIntegration(t *testing.T) {
 		t.Errorf("duplicate CreateUser = %v; want ErrAlreadyExists", err)
 	}
 	jan, err := d.Authenticate(ctx, "jan", "haslo-jana-123")
-	if err != nil || jan.Admin || jan.Email != "jan@firma.lan" {
-		t.Fatalf("Authenticate(jan) = %+v, %v; want non-admin with e-mail", jan, err)
+	if err != nil || jan.IsSuper() || jan.CanLogIn() || jan.Email != "jan@firma.lan" {
+		t.Fatalf("Authenticate(jan) = %+v, %v; want a visible-only user with e-mail", jan, err)
 	}
 	if _, err := d.GetUser(ctx, "brak"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("GetUser(brak) = %v; want ErrNotFound", err)
 	}
 
-	// Membership of the administrators group makes jan an administrator.
-	conn, err := d.service()
-	if err != nil {
+	// Roles are groups: SetRoles adds jan to AASuper, and removing the last
+	// member deletes a group (groupOfNames cannot be empty).
+	if err := d.SetRoles(ctx, "jan", []string{RoleSuper, "AAMagic"}); err != nil {
 		t.Fatal(err)
 	}
-	mod := ldap.NewModifyRequest(d.adminGroupDN(), nil)
-	mod.Add("member", []string{d.userDN("jan")})
-	if err := conn.Modify(mod); err != nil {
-		t.Fatal(err)
-	}
-	conn.Close()
 	list, err := d.ListUsers(ctx)
-	if err != nil || len(list) != 2 || list[0].Username != "admin" || !list[1].Admin {
-		t.Fatalf("ListUsers = %+v, %v; want admin and jan, both administrators", list, err)
+	if err != nil || len(list) != 2 || list[0].Username != "admin" || !slices.Equal(list[1].Roles, []string{RoleSuper}) {
+		t.Fatalf("ListUsers = %+v, %v; want admin and jan with AASuper", list, err)
+	}
+	if err := d.SetRoles(ctx, "jan", nil); err != nil {
+		t.Fatal(err)
+	}
+	if jan, _ := d.GetUser(ctx, "jan"); len(jan.Roles) != 0 {
+		t.Fatalf("jan roles after removal = %v", jan.Roles)
+	}
+	if admin, _ := d.GetUser(ctx, "admin"); !admin.HasRole(RoleSuper) {
+		t.Fatal("account 0 lost AASuper when jan was removed")
+	}
+	if err := d.SetRoles(ctx, "brak", []string{RoleSuper}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("SetRoles(brak) = %v; want ErrNotFound", err)
+	}
+	olaHash, _ := password.Hash("haslo-oli-1234")
+	if err := d.CreateUser(ctx, User{Username: "ola", PasswordHash: olaHash, Roles: []string{RoleSuper}}); err != nil {
+		t.Fatal(err)
+	}
+	if ola, err := d.Authenticate(ctx, "ola", "haslo-oli-1234"); err != nil || !ola.IsSuper() {
+		t.Fatalf("ola created with AASuper = %+v, %v", ola, err)
 	}
 
 	// Users can only log in: a user bind must not read the directory.

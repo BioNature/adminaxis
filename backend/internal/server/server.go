@@ -18,6 +18,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
+	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
 
@@ -27,13 +29,17 @@ const HealthPath = "/healthz"
 
 // Policy lists procedures that differ from the default (valid session).
 var Policy = auth.Policy{
-	adminaxisv1connect.AuthServiceLoginProcedure:      auth.Public,
-	adminaxisv1connect.UserServiceCreateUserProcedure: auth.Admin,
+	adminaxisv1connect.AuthServiceLoginProcedure:                   auth.Public,
+	adminaxisv1connect.UserServiceCreateUserProcedure:              auth.Admin,
+	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:         auth.Admin,
+	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure: auth.Admin,
 }
 
 // Config configures the API handler.
 type Config struct {
-	Directory  directory.Directory
+	Directory directory.Directory
+	// Settings holds the chosen user directory mode.
+	Settings   *dirsettings.Store
 	SessionTTL time.Duration
 	Logger     *slog.Logger
 }
@@ -53,10 +59,11 @@ func NewHandler(cfg Config) http.Handler {
 	srv := connect.NewServer(
 		recoverInterceptor(log),
 		logInterceptor(log),
-		auth.NewInterceptor(sessions, cfg.Directory, Policy, log),
+		auth.NewInterceptor(sessions, cfg.Directory, cfg.Settings, Policy, log),
 	)
-	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, log))
-	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, log))
+	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, cfg.Settings, log))
+	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, cfg.Settings, log))
+	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))

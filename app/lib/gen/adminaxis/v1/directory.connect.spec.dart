@@ -1,0 +1,33 @@
+//
+//  Generated code. Do not modify.
+//  source: adminaxis/v1/directory.proto
+//
+
+import "package:connectrpc/connect.dart" as connect;
+import "directory.pb.dart" as adminaxisv1directory;
+
+/// DirectoryService configures where AdminAxis users come from. Choosing the
+/// user directory is the first configuration step: until then only account 0
+/// can log in and every other service answers FAILED_PRECONDITION.
+abstract final class DirectoryService {
+  /// Fully-qualified name of the DirectoryService service.
+  static const name = 'adminaxis.v1.DirectoryService';
+
+  /// GetDirectorySettings returns the configured user directory.
+  static const getDirectorySettings = connect.Spec(
+    '/$name/GetDirectorySettings',
+    connect.StreamType.unary,
+    adminaxisv1directory.GetDirectorySettingsRequest.new,
+    adminaxisv1directory.GetDirectorySettingsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// ConfigureDirectory chooses the user directory. It can be called once;
+  /// changing the mode later is a separate migration.
+  static const configureDirectory = connect.Spec(
+    '/$name/ConfigureDirectory',
+    connect.StreamType.unary,
+    adminaxisv1directory.ConfigureDirectoryRequest.new,
+    adminaxisv1directory.ConfigureDirectoryResponse.new,
+  );
+}

@@ -30,6 +30,9 @@ const (
 	UserServiceGetUserProcedure = "/adminaxis.v1.UserService/GetUser"
 	// UserServiceCreateUserProcedure is the procedure name of the UserService's CreateUser RPC.
 	UserServiceCreateUserProcedure = "/adminaxis.v1.UserService/CreateUser"
+	// UserServiceUpdateUserRolesProcedure is the procedure name of the UserService's UpdateUserRoles
+	// RPC.
+	UserServiceUpdateUserRolesProcedure = "/adminaxis.v1.UserService/UpdateUserRoles"
 )
 
 var (
@@ -56,6 +59,13 @@ var (
 			Procedure:  UserServiceCreateUserProcedure,
 		}
 	})
+	userServiceUpdateUserRolesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("UpdateUserRoles"),
+			Procedure:  UserServiceUpdateUserRolesProcedure,
+		}
+	})
 )
 
 // UserServiceClient is a client for the adminaxis.v1.UserService service.
@@ -66,6 +76,8 @@ type UserServiceClient interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
+	// UpdateUserRoles replaces the AdminAxis roles of a user.
+	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
 }
 
 // NewUserServiceClient constructs a client for the adminaxis.v1.UserService service. Multiple
@@ -82,6 +94,8 @@ type UserServiceHandler interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
+	// UpdateUserRoles replaces the AdminAxis roles of a user.
+	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
 }
 
 // RegisterUserServiceHandler registers svc as the adminaxis.v1.UserService implementation on
@@ -92,6 +106,7 @@ func RegisterUserServiceHandler(server *connect.Server, svc UserServiceHandler) 
 		connect.Method{Spec: userServiceListUsersSpec(), Handler: adapter.listUsers},
 		connect.Method{Spec: userServiceGetUserSpec(), Handler: adapter.getUser},
 		connect.Method{Spec: userServiceCreateUserSpec(), Handler: adapter.createUser},
+		connect.Method{Spec: userServiceUpdateUserRolesSpec(), Handler: adapter.updateUserRoles},
 	)
 }
 
@@ -108,6 +123,10 @@ func (UnimplementedUserServiceHandler) GetUser(context.Context, *v1.GetUserReque
 
 func (UnimplementedUserServiceHandler) CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.CreateUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.UpdateUserRoles is not implemented")
 }
 
 type userServiceClient struct {
@@ -133,6 +152,14 @@ func (c *userServiceClient) GetUser(ctx context.Context, req *v1.GetUserRequest)
 func (c *userServiceClient) CreateUser(ctx context.Context, req *v1.CreateUserRequest) (*v1.CreateUserResponse, error) {
 	var res v1.CreateUserResponse
 	if err := c.client.CallUnary(ctx, userServiceCreateUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) UpdateUserRoles(ctx context.Context, req *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error) {
+	var res v1.UpdateUserRolesResponse
+	if err := c.client.CallUnary(ctx, userServiceUpdateUserRolesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -170,6 +197,18 @@ func (h userServiceHandler) createUser(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CreateUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) updateUserRoles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateUserRolesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateUserRoles(ctx, &req)
 	if err != nil {
 		return err
 	}

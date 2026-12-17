@@ -27,6 +27,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.GetUserRequest request);
   $async.Future<$1.CreateUserResponse> createUser(
       $pb.ServerContext ctx, $1.CreateUserRequest request);
+  $async.Future<$1.UpdateUserRolesResponse> updateUserRoles(
+      $pb.ServerContext ctx, $1.UpdateUserRolesRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -36,6 +38,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
         return $1.GetUserRequest();
       case 'CreateUser':
         return $1.CreateUserRequest();
+      case 'UpdateUserRoles':
+        return $1.UpdateUserRolesRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -50,6 +54,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
         return getUser(ctx, request as $1.GetUserRequest);
       case 'CreateUser':
         return createUser(ctx, request as $1.CreateUserRequest);
+      case 'UpdateUserRoles':
+        return updateUserRoles(ctx, request as $1.UpdateUserRolesRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

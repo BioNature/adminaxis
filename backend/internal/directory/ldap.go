@@ -32,8 +32,6 @@ type LDAPConfig struct {
 	ServicePassword string
 	// AdminUser is account 0. It is always an administrator.
 	AdminUser string
-	// AdminGroup is the group whose members are administrators.
-	AdminGroup string
 	// Timeout bounds connecting and every request; default 10 s.
 	Timeout time.Duration
 }
@@ -61,8 +59,8 @@ func (d *LDAP) userDN(username string) string {
 	return "uid=" + ldap.EscapeDN(username) + "," + d.peopleDN()
 }
 
-func (d *LDAP) adminGroupDN() string {
-	return "cn=" + ldap.EscapeDN(d.cfg.AdminGroup) + "," + d.groupsDN()
+func (d *LDAP) roleGroupDN(role string) string {
+	return "cn=" + ldap.EscapeDN(role) + "," + d.groupsDN()
 }
 
 func (d *LDAP) dial() (*ldap.Conn, error) {
@@ -158,11 +156,11 @@ func (d *LDAP) lookup(conn *ldap.Conn, username string) (User, error) {
 	if len(res.Entries) != 1 {
 		return User{}, ErrNotFound
 	}
-	admins, err := d.adminMembers(conn)
+	members, err := d.roleMembers(conn)
 	if err != nil {
 		return User{}, err
 	}
-	return d.toUser(res.Entries[0], admins), nil
+	return d.toUser(res.Entries[0], members), nil
 }
 
 func (d *LDAP) ListUsers(context.Context) ([]User, error) {
@@ -177,36 +175,40 @@ func (d *LDAP) ListUsers(context.Context) ([]User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ldap: list users: %w", err)
 	}
-	admins, err := d.adminMembers(conn)
+	members, err := d.roleMembers(conn)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]User, 0, len(res.Entries))
 	for _, e := range res.Entries {
-		out = append(out, d.toUser(e, admins))
+		out = append(out, d.toUser(e, members))
 	}
 	slices.SortFunc(out, func(a, b User) int { return strings.Compare(a.Username, b.Username) })
 	return out, nil
 }
 
-// adminMembers returns the DNs in the administrators group (normalized).
-func (d *LDAP) adminMembers(conn *ldap.Conn) (map[string]bool, error) {
-	res, err := conn.Search(ldap.NewSearchRequest(d.adminGroupDN(),
-		ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, int(d.cfg.Timeout.Seconds()), false,
-		"(objectClass=groupOfNames)", []string{"member"}, nil))
-	if ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
-		return map[string]bool{}, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("ldap: read administrators group: %w", err)
-	}
-	m := map[string]bool{}
-	for _, e := range res.Entries {
-		for _, dn := range e.GetAttributeValues("member") {
-			m[normDN(dn)] = true
+// roleMembers returns, for every known role, the member DNs (normalized) of
+// the role's group. A missing group means nobody has the role.
+func (d *LDAP) roleMembers(conn *ldap.Conn) (map[string]map[string]bool, error) {
+	out := make(map[string]map[string]bool, len(KnownRoles))
+	for _, role := range KnownRoles {
+		m := map[string]bool{}
+		res, err := conn.Search(ldap.NewSearchRequest(d.roleGroupDN(role),
+			ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, int(d.cfg.Timeout.Seconds()), false,
+			"(objectClass=groupOfNames)", []string{"member"}, nil))
+		if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+			return nil, fmt.Errorf("ldap: read group %s: %w", role, err)
 		}
+		if err == nil {
+			for _, e := range res.Entries {
+				for _, dn := range e.GetAttributeValues("member") {
+					m[normDN(dn)] = true
+				}
+			}
+		}
+		out[role] = m
 	}
-	return m, nil
+	return out, nil
 }
 
 func normDN(dn string) string {
@@ -223,7 +225,7 @@ func normDN(dn string) string {
 	return strings.Join(parts, ",")
 }
 
-func (d *LDAP) toUser(e *ldap.Entry, admins map[string]bool) User {
+func (d *LDAP) toUser(e *ldap.Entry, members map[string]map[string]bool) User {
 	u := User{
 		Username:    e.GetAttributeValue("uid"),
 		DisplayName: e.GetAttributeValue("displayName"),
@@ -235,7 +237,13 @@ func (d *LDAP) toUser(e *ldap.Entry, admins map[string]bool) User {
 	if t, err := time.Parse("20060102150405Z", e.GetAttributeValue("createTimestamp")); err == nil {
 		u.CreatedAt = t
 	}
-	u.Admin = u.Username == d.cfg.AdminUser || admins[normDN(e.DN)]
+	u.AccountZero = u.Username == d.cfg.AdminUser
+	dn := normDN(e.DN)
+	for _, role := range KnownRoles {
+		if members[role][dn] {
+			u.Roles = append(u.Roles, role)
+		}
+	}
 	return u
 }
 
@@ -274,6 +282,72 @@ func (d *LDAP) addUser(conn *ldap.Conn, u User) error {
 	}
 	if err != nil {
 		return fmt.Errorf("ldap: add user: %w", err)
+	}
+	if len(u.Roles) > 0 {
+		return d.setRoles(conn, d.userDN(u.Username), u.Roles)
+	}
+	return nil
+}
+
+func (d *LDAP) SetRoles(_ context.Context, username string, roles []string) error {
+	conn, err := d.service()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := d.lookup(conn, username); err != nil {
+		return err
+	}
+	return d.setRoles(conn, d.userDN(username), roles)
+}
+
+// roleDescriptions are shown in the directory for groups AdminAxis creates.
+var roleDescriptions = map[string]string{
+	RoleSuper: "Administratorzy AdminAxis",
+}
+
+// setRoles adds the user to the groups of the wanted roles and removes it
+// from the others. A group is created with its first member and deleted with
+// its last one (groupOfNames cannot be empty).
+func (d *LDAP) setRoles(conn *ldap.Conn, userDN string, roles []string) error {
+	want := normalizeRoles(roles)
+	members, err := d.roleMembers(conn)
+	if err != nil {
+		return err
+	}
+	me := normDN(userDN)
+	for _, role := range KnownRoles {
+		has, wanted := members[role][me], slices.Contains(want, role)
+		groupDN := d.roleGroupDN(role)
+		switch {
+		case wanted && !has && len(members[role]) == 0:
+			req := ldap.NewAddRequest(groupDN, nil)
+			req.Attribute("objectClass", []string{"groupOfNames"})
+			req.Attribute("cn", []string{role})
+			if desc := roleDescriptions[role]; desc != "" {
+				req.Attribute("description", []string{desc})
+			}
+			req.Attribute("member", []string{userDN})
+			if _, err := addIfMissing(conn, req); err != nil {
+				return err
+			}
+		case wanted && !has:
+			mod := ldap.NewModifyRequest(groupDN, nil)
+			mod.Add("member", []string{userDN})
+			if err := conn.Modify(mod); err != nil {
+				return fmt.Errorf("ldap: add %s to %s: %w", userDN, role, err)
+			}
+		case !wanted && has && len(members[role]) == 1:
+			if err := conn.Del(ldap.NewDelRequest(groupDN, nil)); err != nil {
+				return fmt.Errorf("ldap: delete group %s: %w", role, err)
+			}
+		case !wanted && has:
+			mod := ldap.NewModifyRequest(groupDN, nil)
+			mod.Delete("member", []string{userDN})
+			if err := conn.Modify(mod); err != nil {
+				return fmt.Errorf("ldap: remove %s from %s: %w", userDN, role, err)
+			}
+		}
 	}
 	return nil
 }
@@ -348,11 +422,12 @@ func (d *LDAP) Bootstrap(_ context.Context, adminPasswordHash string) (Bootstrap
 		return r, err
 	}
 
-	// groupOfNames needs at least one member; account 0 is the natural one.
-	group := ldap.NewAddRequest(d.adminGroupDN(), nil)
+	// The administrators group exists from the start, with account 0 in it
+	// (groupOfNames needs at least one member).
+	group := ldap.NewAddRequest(d.roleGroupDN(RoleSuper), nil)
 	group.Attribute("objectClass", []string{"groupOfNames"})
-	group.Attribute("cn", []string{d.cfg.AdminGroup})
-	group.Attribute("description", []string{"Administratorzy AdminAxis"})
+	group.Attribute("cn", []string{RoleSuper})
+	group.Attribute("description", []string{roleDescriptions[RoleSuper]})
 	group.Attribute("member", []string{d.userDN(d.cfg.AdminUser)})
 	created, err := addIfMissing(conn, group)
 	if err != nil {

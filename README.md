@@ -9,14 +9,18 @@ Obecny etap: **logowanie + użytkownicy** – kontrakt API, serwer (Control Plan
 ```
 proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   auth.proto            AuthService: Login, Logout, WhoAmI
-  user.proto            UserService: ListUsers, GetUser, CreateUser
+  user.proto            UserService: ListUsers, GetUser, CreateUser, UpdateUserRoles
+  directory.proto       DirectoryService: wybór trybu bazy użytkowników
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
 backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
-  cmd/adminaxis/        komendy: serve, login, logout, whoami, users list, ldap …, konsola
+  cmd/adminaxis/        komendy: serve, login, logout, whoami, users …, directory …, ldap …, konsola
   internal/server/      HTTPS (HTTP/2 + TLS), rejestracja usług, certyfikat deweloperski
   internal/auth/        AuthService, sesje, interceptor autoryzacji
   internal/users/       UserService
-  internal/directory/   interfejs katalogu użytkowników: OpenLDAP (produkcja) i w pamięci (testy)
+  internal/directory/   interfejs katalogu użytkowników i role: OpenLDAP (produkcja) i w pamięci (testy)
+  internal/directorysvc/ DirectoryService: wybór trybu bazy użytkowników
+  internal/dirsettings/ zapis wybranego trybu (/etc/adminaxis/directory.json)
+  internal/fsutil/      zapis plików odporny na zanik prądu
   internal/ldapsys/     wdrażanie i naprawa OpenLDAP w k3s (manifesty, konfiguracja)
   internal/pki/         tymczasowe wewnętrzne CA (do czasu step-ca)
   internal/password/    hashowanie haseł (argon2id)
@@ -38,7 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/in
 ## Wydanie nowej wersji
 
 ```bash
-git tag v0.3.0 && git push origin v0.3.0
+git tag v0.4.0 && git push origin v0.4.0
 ```
 
 GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki i obrazy OpenLDAP (`adminaxis-openldap-linux-*.tar`) dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`; obraz trafia bezpośrednio do k3s, bez rejestru kontenerów.
@@ -109,10 +113,16 @@ adminaxis> exit
 adminaxis login                     # pyta o hasło; domyślnie https://localhost:8443, login admin
 adminaxis login --server https://panel.lan:8443 --ca-cert ca.pem -u admin
 adminaxis whoami
+adminaxis directory status          # wybrany tryb bazy użytkowników
+adminaxis directory setup internal  # pierwszy krok konfiguracji: tryb 1 (wewnętrzny OpenLDAP)
 adminaxis users list
+adminaxis users create jan --name "Jan Kowalski" --role AASuper
+adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania
 adminaxis logout
 adminaxis help                      # lista poleceń
 ```
+
+**Baza użytkowników i role:** po instalacji AdminAxis jest nieskonfigurowany – loguje się tylko konto 0, a pierwszym krokiem jest wybór trybu (1: wewnętrzny OpenLDAP; 2: AD i 3: zewnętrzny OpenLDAP – wkrótce). Logować może się konto 0 i każdy, kto ma rolę AdminAxis; na razie jest jedna rola: `AASuper` (administrator). Szczegóły: `docs/architektura/plan-backendu.md`, sekcja 7 (dokumenty projektu).
 
 W skryptach i potokach samo `adminaxis` nie otwiera konsoli, tylko wypisuje pomoc; konsolę można wymusić poleceniem `adminaxis console` (wtedy czyta polecenia ze standardowego wejścia).
 
@@ -147,10 +157,20 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.UserService/ListUsers \
 curl --cacert $CA -H "Authorization: Bearer $TOKEN" \
   "$URL/adminaxis.v1.UserService/ListUsers?encoding=json&message=%7B%7D"
 
-# Nowy użytkownik (tylko administrator)
+# Pierwszy krok: wybór bazy użytkowników (tryb 1, raz). Do tego czasu
+# UserService odpowiada failed_precondition, a logować może się tylko konto 0.
+curl --cacert $CA -X POST $URL/adminaxis.v1.DirectoryService/ConfigureDirectory \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d '{"internal":{}}'
+
+# Nowy użytkownik z rolą (tylko administrator); bez "roles" konto nie może się logować
 curl --cacert $CA -X POST $URL/adminaxis.v1.UserService/CreateUser \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
-  -d '{"username":"jan","displayName":"Jan Kowalski","password":"co-najmniej-12-znakow"}'
+  -d '{"username":"jan","displayName":"Jan Kowalski","password":"co-najmniej-12-znakow","roles":["AASuper"]}'
+
+# Zmiana ról (pusta lista = odebranie; otwarta sesja kończy się od razu)
+curl --cacert $CA -X POST $URL/adminaxis.v1.UserService/UpdateUserRoles \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
+  -d '{"username":"jan","roles":[]}'
 
 # Wylogowanie
 curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
@@ -162,5 +182,5 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
 - Hasła: argon2id (64 MiB, 3 przebiegi, 4 wątki).
 - Sesja: losowy 256-bitowy token, w pamięci serwera trzymany tylko jego skrót SHA-256. Ważność 12 h (`--session-ttl`).
 - Token przyjmowany z nagłówka `Authorization: Bearer` (CLI) albo z ciasteczka `adminaxis_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) dla panelu webowego.
-- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; `CreateUser` wymaga administratora: `permission_denied`. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
+- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; `CreateUser`, `UpdateUserRoles` i `ConfigureDirectory` wymagają roli `AASuper` (albo konta 0): `permission_denied`. Przy każdym wywołaniu role są czytane z katalogu na nowo, więc odebranie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
 - Docelowy model sesji i ról zostanie ustalony razem z warstwą tożsamości (LDAP/SSO).

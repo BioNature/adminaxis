@@ -74,6 +74,19 @@ func (m *Memory) CreateUser(_ context.Context, user User) error {
 	if _, ok := m.users[user.Username]; ok {
 		return ErrAlreadyExists
 	}
+	user.Roles = normalizeRoles(user.Roles)
 	m.users[user.Username] = user
+	return nil
+}
+
+func (m *Memory) SetRoles(_ context.Context, username string, roles []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[username]
+	if !ok {
+		return ErrNotFound
+	}
+	u.Roles = normalizeRoles(roles)
+	m.users[username] = u
 	return nil
 }

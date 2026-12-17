@@ -20,6 +20,8 @@ service UserService {
   }
   // CreateUser adds a new user account.
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // UpdateUserRoles replaces the AdminAxis roles of a user.
+  rpc UpdateUserRoles(UpdateUserRolesRequest) returns (UpdateUserRolesResponse);
 }
 
 // User is a user account. It never carries a password or its hash.
@@ -32,6 +34,12 @@ message User {
   string email = 3;
   // When the account was created.
   google.protobuf.Timestamp create_time = 4;
+  // AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
+  // same name. A user without roles is only visible and cannot log in.
+  repeated string roles = 5;
+  // True for account 0: the built-in administrator from the internal
+  // directory. It can always log in and has every permission.
+  bool account_zero = 6;
 }
 
 message ListUsersRequest {}
@@ -54,8 +62,21 @@ message CreateUserRequest {
   string email = 3;
   // Initial password, at least 12 characters.
   string password = 4;
+  // AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
+  // but cannot log in to AdminAxis.
+  repeated string roles = 5;
 }
 
 message CreateUserResponse {
+  User user = 1;
+}
+
+message UpdateUserRolesRequest {
+  string username = 1;
+  // The complete new set of roles; empty removes all of them.
+  repeated string roles = 2;
+}
+
+message UpdateUserRolesResponse {
   User user = 1;
 }

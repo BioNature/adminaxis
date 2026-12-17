@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -9,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
@@ -250,40 +248,4 @@ z pierwszej linii standardowego wejścia.`,
 			return nil
 		},
 	}
-}
-
-func readNewPassword(username string) (string, error) {
-	var pw string
-	if term.IsTerminal(int(os.Stdin.Fd())) {
-		for {
-			fmt.Fprintf(os.Stderr, "Nowe hasło dla %s: ", username)
-			a, err := term.ReadPassword(int(os.Stdin.Fd()))
-			fmt.Fprintln(os.Stderr)
-			if err != nil {
-				return "", err
-			}
-			fmt.Fprint(os.Stderr, "Powtórz hasło: ")
-			b, err := term.ReadPassword(int(os.Stdin.Fd()))
-			fmt.Fprintln(os.Stderr)
-			if err != nil {
-				return "", err
-			}
-			if string(a) != string(b) {
-				fmt.Fprintln(os.Stderr, "Hasła się różnią, spróbuj jeszcze raz.")
-				continue
-			}
-			pw = string(a)
-			break
-		}
-	} else {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		pw = strings.TrimRight(line, "\r\n")
-		if pw == "" && err != nil {
-			return "", fmt.Errorf("brak hasła na standardowym wejściu: %w", err)
-		}
-	}
-	if n := len([]rune(pw)); n < password.MinLength {
-		return "", fmt.Errorf("hasło musi mieć co najmniej %d znaków (ma %d)", password.MinLength, n)
-	}
-	return pw, nil
 }

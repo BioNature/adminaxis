@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/server"
@@ -33,6 +34,7 @@ func newServeCmd() *cobra.Command {
 		sessionTTL time.Duration
 		debug      bool
 		ldapConfig string
+		dirConfig  string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -64,7 +66,14 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			if err != nil {
 				return err
 			}
-			handler := server.NewHandler(server.Config{Directory: dir, SessionTTL: sessionTTL, Logger: log})
+			settings, err := dirsettings.Open(dirConfig)
+			if err != nil {
+				return fmt.Errorf("ustawienia bazy użytkowników: %w", err)
+			}
+			if !settings.Configured() {
+				log.Warn("user directory not configured yet: only account 0 can log in", "settings", dirConfig)
+			}
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
 	}
@@ -75,9 +84,23 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 	f.StringVar(&devCertDir, "dev-cert-dir", defaultDevCertDir(), "katalog certyfikatu deweloperskiego")
 	f.StringVar(&adminUser, "admin-user", "admin", "login konta 0 (tylko katalog w pamięci)")
 	f.StringVar(&ldapConfig, "ldap-config", ldapsys.DefaultConfigPath, "konfiguracja wewnętrznego OpenLDAP")
+	f.StringVar(&dirConfig, "directory-settings", defaultDirectorySettings(), "wybrany tryb bazy użytkowników")
 	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
 	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
 	return cmd
+}
+
+// defaultDirectorySettings is /etc/adminaxis/directory.json on a server
+// (root) and the user's config directory during development.
+func defaultDirectorySettings() string {
+	if os.Geteuid() == 0 {
+		return "/etc/adminaxis/directory.json"
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "directory.json"
+	}
+	return filepath.Join(dir, "adminaxis", "directory.json")
 }
 
 // systemDevCertDir is where the certificate lives when the Control Plane runs
@@ -149,7 +172,7 @@ func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error
 		Username:     adminUser,
 		DisplayName:  "Konto 0 (administrator)",
 		PasswordHash: hash,
-		Admin:        true,
+		AccountZero:  true,
 		CreatedAt:    time.Now().UTC(),
 	}
 	if generated {

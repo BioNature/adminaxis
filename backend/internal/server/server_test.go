@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 )
@@ -29,18 +31,32 @@ const (
 	adminPass = "account-zero-password"
 )
 
-// newTestServer starts the real handler over HTTP/2 + TLS with account 0.
-func newTestServer(t *testing.T) *httptest.Server {
+// newTestServer starts the real handler over HTTP/2 + TLS with account 0 and
+// the internal user directory already chosen (mode 1).
+func newTestServer(t *testing.T, extra ...directory.User) *httptest.Server {
+	return newServer(t, true, extra...)
+}
+
+func newServer(t *testing.T, configured bool, extra ...directory.User) *httptest.Server {
 	t.Helper()
 	hash, err := password.Hash(adminPass)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := directory.NewMemory(directory.User{
-		Username: adminUser, DisplayName: "Konto 0", PasswordHash: hash, Admin: true, CreatedAt: time.Now(),
-	})
+	dir := directory.NewMemory(append([]directory.User{{
+		Username: adminUser, DisplayName: "Konto 0", PasswordHash: hash, AccountZero: true, CreatedAt: time.Now(),
+	}}, extra...)...)
+	settings, err := dirsettings.Open(filepath.Join(t.TempDir(), "directory.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured {
+		if _, err := settings.Configure(dirsettings.Internal, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ts := httptest.NewUnstartedServer(server.NewHandler(server.Config{Directory: dir, Logger: log}))
+	ts := httptest.NewUnstartedServer(server.NewHandler(server.Config{Directory: dir, Settings: settings, Logger: log}))
 	ts.EnableHTTP2 = true
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
@@ -251,7 +267,25 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, err = adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "nobody"})
 	wantCode(t, err, connect.CodeNotFound)
 
-	// A regular user can read but not create users.
+	// Without a role jan exists (visible) but cannot log in.
+	if created.GetUser().GetRoles() != nil {
+		t.Errorf("jan roles = %v; want none", created.GetUser().GetRoles())
+	}
+	authClient, _ := clients(ts, "")
+	_, err = authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "jan", Password: "jan-password-123"})
+	wantCode(t, err, connect.CodePermissionDenied)
+
+	// Unknown roles and account 0's roles are refused.
+	_, err = adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "jan", Roles: []string{"AAMagic"}})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	_, err = adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: adminUser})
+	wantCode(t, err, connect.CodeFailedPrecondition)
+
+	// With AASuper jan logs in and can create users.
+	upd, err := adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "jan", Roles: []string{directory.RoleSuper}})
+	if err != nil || !slices.Equal(upd.GetUser().GetRoles(), []string{directory.RoleSuper}) {
+		t.Fatalf("UpdateUserRoles = %v, %v", upd, err)
+	}
 	_, janUsers := clients(ts, login(t, ts, "jan", "jan-password-123"))
 	list, err := janUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
 	if err != nil {
@@ -260,12 +294,76 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	names := []string{}
 	for _, u := range list.GetUsers() {
 		names = append(names, u.GetUsername())
+		if u.GetUsername() == adminUser && !u.GetAccountZero() {
+			t.Error("admin not marked as account 0")
+		}
 	}
 	if !slices.Equal(names, []string{"admin", "jan"}) {
 		t.Errorf("users = %v; want [admin jan]", names)
 	}
-	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123"})
+	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{directory.RoleSuper}})
+	if err != nil || !slices.Equal(ola.GetUser().GetRoles(), []string{directory.RoleSuper}) {
+		t.Fatalf("CreateUser(ola) by jan = %v, %v", ola, err)
+	}
+
+	// Taking the role away ends jan's session at once.
+	if _, err := adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "jan"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = janUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestUnconfiguredDirectory(t *testing.T) {
+	hash, _ := password.Hash("ewa-password-123")
+	ts := newServer(t, false, directory.User{Username: "ewa", PasswordHash: hash, Roles: []string{directory.RoleSuper}})
+
+	// Only account 0 can log in, even if another account has a role.
+	authClient, _ := clients(ts, "")
+	_, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "ewa", Password: "ewa-password-123"})
 	wantCode(t, err, connect.CodePermissionDenied)
+
+	token := login(t, ts, adminUser, adminPass)
+	_, adminUsers := clients(ts, token)
+	_, err = adminUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodeFailedPrecondition)
+
+	dirClient := directoryClient(ts, token)
+	st, err := dirClient.GetDirectorySettings(t.Context(), &adminaxisv1.GetDirectorySettingsRequest{})
+	if err != nil || st.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED ||
+		!slices.Equal(st.GetSettings().GetAvailableRoles(), []string{directory.RoleSuper}) {
+		t.Fatalf("GetDirectorySettings = %v, %v", st, err)
+	}
+	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{})
+	wantCode(t, err, connect.CodeInvalidArgument)
+
+	res, err := dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{
+		Source: &adminaxisv1.ConfigureDirectoryRequest_Internal{Internal: &adminaxisv1.InternalDirectory{}},
+	})
+	if err != nil || res.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_INTERNAL || res.GetSettings().GetConfigureTime() == nil {
+		t.Fatalf("ConfigureDirectory = %v, %v", res, err)
+	}
+	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{
+		Source: &adminaxisv1.ConfigureDirectoryRequest_Internal{Internal: &adminaxisv1.InternalDirectory{}},
+	})
+	wantCode(t, err, connect.CodeFailedPrecondition)
+
+	// Now everything works, and ewa can log in.
+	if _, err := adminUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	login(t, ts, "ewa", "ewa-password-123")
+}
+
+func directoryClient(ts *httptest.Server, token string) adminaxisv1connect.DirectoryServiceClient {
+	c := connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL), func(next connect.ClientFunc) connect.ClientFunc {
+		return func(ctx context.Context, spec connect.Spec) (connect.ClientStream, error) {
+			info, _ := connect.CallInfoForClientContext(ctx)
+			info.RequestHeader().Set("Authorization", "Bearer "+token)
+			return next(ctx, spec)
+		}
+	})
+	return adminaxisv1connect.NewDirectoryServiceClient(c)
 }
 
 func TestWhoAmIAndLogout(t *testing.T) {

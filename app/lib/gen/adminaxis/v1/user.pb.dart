@@ -26,12 +26,16 @@ class User extends $pb.GeneratedMessage {
     $core.String? displayName,
     $core.String? email,
     $0.Timestamp? createTime,
+    $core.Iterable<$core.String>? roles,
+    $core.bool? accountZero,
   }) {
     final result = User._();
     if (username != null) result.username = username;
     if (displayName != null) result.displayName = displayName;
     if (email != null) result.email = email;
     if (createTime != null) result.createTime = createTime;
+    if (roles != null) result.roles.addAll(roles);
+    if (accountZero != null) result.accountZero = accountZero;
     return result;
   }
 
@@ -53,6 +57,8 @@ class User extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'email')
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createTime',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..pPS(5, _omitFieldNames ? '' : 'roles')
+    ..aOB(6, _omitFieldNames ? '' : 'accountZero')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -116,6 +122,22 @@ class User extends $pb.GeneratedMessage {
   void clearCreateTime() => $_clearField(4);
   @$pb.TagNumber(4)
   $0.Timestamp ensureCreateTime() => $_ensure(3);
+
+  /// AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
+  /// same name. A user without roles is only visible and cannot log in.
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get roles => $_getList(4);
+
+  /// True for account 0: the built-in administrator from the internal
+  /// directory. It can always log in and has every permission.
+  @$pb.TagNumber(6)
+  $core.bool get accountZero => $_getBF(5);
+  @$pb.TagNumber(6)
+  set accountZero($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAccountZero() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAccountZero() => $_clearField(6);
 }
 
 class ListUsersRequest extends $pb.GeneratedMessage {
@@ -334,12 +356,14 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     $core.String? displayName,
     $core.String? email,
     $core.String? password,
+    $core.Iterable<$core.String>? roles,
   }) {
     final result = CreateUserRequest._();
     if (username != null) result.username = username;
     if (displayName != null) result.displayName = displayName;
     if (email != null) result.email = email;
     if (password != null) result.password = password;
+    if (roles != null) result.roles.addAll(roles);
     return result;
   }
 
@@ -360,6 +384,7 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'displayName')
     ..aOS(3, _omitFieldNames ? '' : 'email')
     ..aOS(4, _omitFieldNames ? '' : 'password')
+    ..pPS(5, _omitFieldNames ? '' : 'roles')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -420,6 +445,11 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   $core.bool hasPassword() => $_has(3);
   @$pb.TagNumber(4)
   void clearPassword() => $_clearField(4);
+
+  /// AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
+  /// but cannot log in to AdminAxis.
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get roles => $_getList(4);
 }
 
 class CreateUserResponse extends $pb.GeneratedMessage {
@@ -482,6 +512,134 @@ class CreateUserResponse extends $pb.GeneratedMessage {
   User ensureUser() => $_ensure(0);
 }
 
+class UpdateUserRolesRequest extends $pb.GeneratedMessage {
+  factory UpdateUserRolesRequest({
+    $core.String? username,
+    $core.Iterable<$core.String>? roles,
+  }) {
+    final result = UpdateUserRolesRequest._();
+    if (username != null) result.username = username;
+    if (roles != null) result.roles.addAll(roles);
+    return result;
+  }
+
+  UpdateUserRolesRequest._();
+
+  factory UpdateUserRolesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateUserRolesRequest()..mergeFromBuffer(data, registry);
+  factory UpdateUserRolesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateUserRolesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateUserRolesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateUserRolesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..pPS(2, _omitFieldNames ? '' : 'roles')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateUserRolesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateUserRolesRequest copyWith(
+          void Function(UpdateUserRolesRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateUserRolesRequest))
+          as UpdateUserRolesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateUserRolesRequest() / UpdateUserRolesRequest.new instead')
+  static UpdateUserRolesRequest create() => UpdateUserRolesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateUserRolesRequest._();
+  @$core.override
+  UpdateUserRolesRequest createEmptyInstance() => UpdateUserRolesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateUserRolesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateUserRolesRequest>(
+          UpdateUserRolesRequest.$_createMessage);
+  static UpdateUserRolesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+
+  /// The complete new set of roles; empty removes all of them.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get roles => $_getList(1);
+}
+
+class UpdateUserRolesResponse extends $pb.GeneratedMessage {
+  factory UpdateUserRolesResponse({
+    User? user,
+  }) {
+    final result = UpdateUserRolesResponse._();
+    if (user != null) result.user = user;
+    return result;
+  }
+
+  UpdateUserRolesResponse._();
+
+  factory UpdateUserRolesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateUserRolesResponse()..mergeFromBuffer(data, registry);
+  factory UpdateUserRolesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateUserRolesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateUserRolesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateUserRolesResponse.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateUserRolesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateUserRolesResponse copyWith(
+          void Function(UpdateUserRolesResponse) updates) =>
+      super.copyWith((message) => updates(message as UpdateUserRolesResponse))
+          as UpdateUserRolesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateUserRolesResponse() / UpdateUserRolesResponse.new instead')
+  static UpdateUserRolesResponse create() => UpdateUserRolesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateUserRolesResponse._();
+  @$core.override
+  UpdateUserRolesResponse createEmptyInstance() => UpdateUserRolesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateUserRolesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateUserRolesResponse>(
+          UpdateUserRolesResponse.$_createMessage);
+  static UpdateUserRolesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+}
+
 /// UserService manages user accounts in the directory (in-memory for now,
 /// OpenLDAP later). Every method requires a valid session; CreateUser
 /// additionally requires an administrator.
@@ -507,6 +665,12 @@ class UserServiceApi {
           $pb.ClientContext? ctx, CreateUserRequest request) =>
       _client.invoke<CreateUserResponse>(
           ctx, 'UserService', 'CreateUser', request, CreateUserResponse());
+
+  /// UpdateUserRoles replaces the AdminAxis roles of a user.
+  $async.Future<UpdateUserRolesResponse> updateUserRoles(
+          $pb.ClientContext? ctx, UpdateUserRolesRequest request) =>
+      _client.invoke<UpdateUserRolesResponse>(ctx, 'UserService',
+          'UpdateUserRoles', request, UpdateUserRolesResponse());
 }
 
 const $core.bool _omitFieldNames =

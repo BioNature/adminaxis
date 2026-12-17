@@ -105,7 +105,7 @@ func (c Config) Directory() (*directory.LDAP, error) {
 	return directory.NewLDAP(directory.LDAPConfig{
 		Addr: c.Addr, ServerName: c.ServerName, RootCAs: pool, BaseDN: c.BaseDN,
 		ServiceDN: c.ServiceDN, ServicePassword: c.ServicePassword,
-		AdminUser: c.AdminUser, AdminGroup: c.AdminGroup,
+		AdminUser: c.AdminUser,
 	}), nil
 }
 

@@ -52,7 +52,7 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 // NewInterceptor returns the server interceptor that authorizes every call
 // according to policy. It runs before the request message is decoded, so
 // unauthenticated callers cannot make the server do any payload work.
-func NewInterceptor(sessions *Sessions, dir directory.Directory, policy Policy, log *slog.Logger) connect.ServerInterceptor {
+func NewInterceptor(sessions *Sessions, dir directory.Directory, state DirectoryState, policy Policy, log *slog.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			access := policy[spec.Procedure]
@@ -77,13 +77,31 @@ func NewInterceptor(sessions *Sessions, dir directory.Directory, policy Policy, 
 				log.ErrorContext(ctx, "directory lookup failed", "user", username, "err", err)
 				return connect.NewError(connect.CodeUnavailable, "user directory unavailable")
 			}
-			if access == Admin && !user.Admin {
+			// Roles are read on every call, so taking a role away (or a mode
+			// change) ends the session immediately.
+			if loginRefusal(user, state) != nil {
+				sessions.Delete(token)
+				return connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
+			}
+			if !state.Configured() && !worksUnconfigured(spec.Procedure) {
+				return connect.NewError(connect.CodeFailedPrecondition,
+					"user directory not configured yet: choose it first (DirectoryService.ConfigureDirectory)")
+			}
+			if access == Admin && !user.IsSuper() {
 				return connect.NewError(connect.CodePermissionDenied, "administrator role required")
 			}
 			ctx = context.WithValue(ctx, principalKey{}, Principal{User: user, Token: token})
 			return next(ctx, spec, stream)
 		}
 	}
+}
+
+// worksUnconfigured lists what can be used before the user directory is
+// chosen: the session itself and choosing the directory. Everything else –
+// including services added later – waits for the first configuration step.
+func worksUnconfigured(procedure string) bool {
+	return strings.HasPrefix(procedure, "/adminaxis.v1.AuthService/") ||
+		strings.HasPrefix(procedure, "/adminaxis.v1.DirectoryService/")
 }
 
 // TokenFromHeader reads the session token from "Authorization: Bearer <token>"

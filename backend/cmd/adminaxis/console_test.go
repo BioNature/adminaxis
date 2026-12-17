@@ -41,11 +41,13 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"exit ", "help ", "ldap ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"", "", []string{"directory ", "exit ", "help ", "ldap ", "login ", "logout ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
-		{"users ", "users ", []string{"list "}},
+		{"users ", "users ", []string{"create ", "list ", "set-roles "}},
 		{"users l", "users ", []string{"list "}},
+		{"directory setup ", "directory setup ", []string{"internal "}},
+		{"users create jan --r", "users create jan ", []string{"--role "}},
 		{"lo", "", []string{"login ", "logout "}},
 		{"login --s", "login ", []string{"--server "}},
 		{"login -u jan --ca", "login -u jan ", []string{"--ca-cert "}},
@@ -71,5 +73,19 @@ func TestConsoleTreeHasNoServe(t *testing.T) {
 	}
 	if got := strings.Join(names, " "); !strings.Contains(got, "serve") || !strings.Contains(got, "console") || strings.Contains(got, "exit") {
 		t.Errorf("CLI command tree = %s; want serve and console, no exit", got)
+	}
+}
+
+func TestTranslate(t *testing.T) {
+	for in, want := range map[string]string{
+		`user "jan" not found`:                      `nie ma konta "jan"`,
+		`user "jan" already exists`:                 `konto "jan" już istnieje`,
+		`password must have at least 12 characters`: `hasło musi mieć co najmniej 12 znaków`,
+		`unknown role "AAMagic" (known: [AASuper])`: `nieznana rola "AAMagic" – dostępne: AASuper`,
+		`something new`:                             `something new`,
+	} {
+		if got := translate(in); got != want {
+			t.Errorf("translate(%q) = %q; want %q", in, got, want)
+		}
 	}
 }

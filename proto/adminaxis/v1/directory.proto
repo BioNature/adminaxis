@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// DirectoryService configures where AdminAxis users come from. Choosing the
+// user directory is the first configuration step: until then only account 0
+// can log in and every other service answers FAILED_PRECONDITION.
+service DirectoryService {
+  // GetDirectorySettings returns the configured user directory.
+  rpc GetDirectorySettings(GetDirectorySettingsRequest) returns (GetDirectorySettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ConfigureDirectory chooses the user directory. It can be called once;
+  // changing the mode later is a separate migration.
+  rpc ConfigureDirectory(ConfigureDirectoryRequest) returns (ConfigureDirectoryResponse);
+}
+
+// DirectoryMode is the source of user accounts. Account 0 always lives in
+// the internal directory, whatever the mode.
+enum DirectoryMode {
+  // Not configured yet.
+  DIRECTORY_MODE_UNSPECIFIED = 0;
+  // Mode 1: all accounts in the internal OpenLDAP (starting from scratch).
+  DIRECTORY_MODE_INTERNAL = 1;
+  // Mode 2: people from an existing Active Directory (LDAPS).
+  DIRECTORY_MODE_ACTIVE_DIRECTORY = 2;
+  // Mode 3: people from an existing external OpenLDAP (LDAPS).
+  DIRECTORY_MODE_EXTERNAL_LDAP = 3;
+}
+
+message DirectorySettings {
+  DirectoryMode mode = 1;
+  // When the mode was chosen; empty while not configured.
+  google.protobuf.Timestamp configure_time = 2;
+  // Roles AdminAxis knows, e.g. "AASuper". Each is a directory group with
+  // the same name.
+  repeated string available_roles = 3;
+}
+
+message GetDirectorySettingsRequest {}
+
+message GetDirectorySettingsResponse {
+  DirectorySettings settings = 1;
+}
+
+message ConfigureDirectoryRequest {
+  oneof source {
+    // Mode 1. Active Directory and external OpenLDAP follow later.
+    InternalDirectory internal = 1;
+  }
+}
+
+// InternalDirectory has no settings: the internal OpenLDAP is created by the
+// installer.
+message InternalDirectory {}
+
+message ConfigureDirectoryResponse {
+  DirectorySettings settings = 1;
+}

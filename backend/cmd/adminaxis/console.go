@@ -70,19 +70,19 @@ func runConsole() error {
 	if interactive {
 		// Commands run in the normal terminal mode, where the console catches
 		// Ctrl+C itself; liner's password prompt can be aborted with Ctrl+C.
-		passwordInput = func(username string) (string, error) {
+		secrets = secretReader{Interactive: true, Read: func(prompt string) (string, error) {
 			toLine()
 			defer toNormal()
-			pw, err := line.PasswordPrompt("Hasło dla " + username + ": ")
+			pw, err := line.PasswordPrompt(prompt)
 			if errors.Is(err, liner.ErrPromptAborted) || errors.Is(err, io.EOF) {
 				return "", errors.New("przerwano")
 			}
 			return pw, err
-		}
+		}}
 	} else {
 		// Piped input: liner buffers stdin, so passwords must come from the
 		// same buffer as the commands.
-		passwordInput = func(string) (string, error) { return line.Prompt("") }
+		secrets = secretReader{Read: func(string) (string, error) { return line.Prompt("") }}
 	}
 
 	line.SetCtrlCAborts(true)
@@ -167,6 +167,9 @@ func consoleLogin(line *liner.State, toNormal, toLine func()) {
 			res, werr := authClient.WhoAmI(context.Background(), &adminaxisv1.WhoAmIRequest{})
 			if werr == nil {
 				fmt.Printf("Zalogowano jako %s na %s.\n", res.GetUser().GetUsername(), cfg.Server)
+				if n := directoryNotice(context.Background()); n != "" {
+					fmt.Println(n)
+				}
 				return
 			}
 			if connect.CodeOf(werr) != connect.CodeUnauthenticated {
@@ -196,7 +199,7 @@ func consoleLogin(line *liner.State, toNormal, toLine func()) {
 			username = "admin"
 		}
 		toNormal()
-		pw, err := passwordInput(username)
+		pw, err := readPassword(username)
 		if err == nil {
 			err = doLogin(context.Background(), serverURL, cfg.CACert, username, pw)
 		}
@@ -309,9 +312,12 @@ func newCompleter(root *cobra.Command) liner.WordCompleter {
 				skipValue = flagTakesValue(cmd, w)
 				continue
 			}
+			if !cmd.HasSubCommands() {
+				continue // an argument of the final command, e.g. "jan"
+			}
 			sub, _, err := cmd.Find([]string{w})
 			if err != nil || sub == cmd {
-				return head[:start], nil, tail // unknown command or an argument: nothing to suggest
+				return head[:start], nil, tail // unknown command: nothing to suggest
 			}
 			cmd = sub
 		}

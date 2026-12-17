@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	connect "connectrpc.com/connect/v2"
@@ -138,7 +140,36 @@ func explain(err error) error {
 		}
 		return errors.New("sesja wygasła albo jest nieważna – uruchom: adminaxis login")
 	case connect.CodePermissionDenied:
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			switch {
+			case strings.Contains(ce.Message(), "only account 0 can log in"):
+				return errors.New("baza użytkowników nie jest jeszcze skonfigurowana – na razie może się logować tylko konto 0 (admin)")
+			case ce.Message() == "account has no AdminAxis role":
+				return errors.New("to konto nie ma żadnej roli AdminAxis – nie może się logować (rolę nadaje administrator)")
+			}
+		}
 		return errors.New("brak uprawnień (wymagane konto administratora)")
+	case connect.CodeFailedPrecondition:
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			switch {
+			case strings.Contains(ce.Message(), "not configured yet"):
+				return errors.New("baza użytkowników nie jest jeszcze skonfigurowana\n" + setupHint)
+			case strings.Contains(ce.Message(), "already configured"):
+				return errors.New("baza użytkowników jest już skonfigurowana (sprawdź: directory status); zmiana trybu to osobna migracja")
+			case strings.Contains(ce.Message(), "managed in the external directory"):
+				return errors.New("konta są zarządzane w katalogu zewnętrznym (AD / OpenLDAP), nie w AdminAxis")
+			case strings.Contains(ce.Message(), "account 0"):
+				return errors.New("konto 0 ma zawsze wszystkie uprawnienia – jego ról nie można zmieniać")
+			}
+		}
+		return err
+	case connect.CodeInvalidArgument, connect.CodeAlreadyExists, connect.CodeNotFound:
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			return errors.New(translate(ce.Message()))
+		}
 	case connect.CodeUnavailable:
 		var ce *connect.Error
 		if errors.As(err, &ce) && ce.Message() == "user directory unavailable" {
@@ -147,4 +178,28 @@ func explain(err error) error {
 		return fmt.Errorf("serwer niedostępny: %w", err)
 	}
 	return err
+}
+
+// serverMessages translates the API's validation messages (which stay in
+// English, like the rest of the API) for the person at the terminal.
+var serverMessages = []struct {
+	re *regexp.Regexp
+	pl string
+}{
+	{regexp.MustCompile(`^user "(.*)" not found$`), `nie ma konta "$1"`},
+	{regexp.MustCompile(`^user "(.*)" already exists$`), `konto "$1" już istnieje`},
+	{regexp.MustCompile(`^username must start .*`), `login musi zaczynać się małą literą i zawierać tylko a-z, 0-9, ".", "_" lub "-" (najwyżej 32 znaki)`},
+	{regexp.MustCompile(`^email is not a valid address$`), `nieprawidłowy adres e-mail`},
+	{regexp.MustCompile(`^password must have at least (\d+) characters$`), `hasło musi mieć co najmniej $1 znaków`},
+	{regexp.MustCompile(`^unknown role "(.*)" \(known: \[(.*)\]\)$`), `nieznana rola "$1" – dostępne: $2`},
+	{regexp.MustCompile(`^username and password are required$`), `podaj login i hasło`},
+}
+
+func translate(msg string) string {
+	for _, m := range serverMessages {
+		if m.re.MatchString(msg) {
+			return m.re.ReplaceAllString(msg, m.pl)
+		}
+	}
+	return msg
 }

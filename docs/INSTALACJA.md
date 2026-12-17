@@ -131,7 +131,7 @@ Na końcu zobaczysz:
 sudo grep PASSWORD /etc/adminaxis/adminaxis.env
 ```
 
-### Krok 4 – sprawdź, czy działa
+### Krok 4 – zaloguj się i wybierz bazę użytkowników
 
 W VM, na swoim koncie (bez `sudo`) wpisz samo:
 
@@ -139,17 +139,30 @@ W VM, na swoim koncie (bez `sudo`) wpisz samo:
 adminaxis
 ```
 
-Otworzy się **konsola AdminAxis**. Za pierwszym razem zapyta o login (Enter = `admin`) i hasło z kroku 3:
+Otworzy się **konsola AdminAxis**. Za pierwszym razem zapyta o login (Enter = `admin`) i hasło z kroku 3. Zaraz po instalacji AdminAxis jest **nieskonfigurowany**: może się logować tylko konto 0, a pierwszym krokiem jest wybór bazy użytkowników.
+
+| Tryb | Kiedy | Polecenie |
+|---|---|---|
+| 1. wewnętrzna baza OpenLDAP | **start od zera** – firma nie ma katalogu użytkowników | `directory setup internal` |
+| 2. konto 0 + Active Directory | dołączenie do istniejącej domeny Windows | wkrótce |
+| 3. konto 0 + zewnętrzny OpenLDAP | dołączenie do istniejącego katalogu Linux | wkrótce |
+
+Wyboru dokonuje się **raz**. Konto 0 działa zawsze, w każdym trybie. Przykład dla trybu 1:
 
 ```
-AdminAxis – konsola. Wpisz help, aby zobaczyć polecenia; exit albo Ctrl+D kończy.
-Logowanie do https://localhost:8443
-Login [admin]:
-Hasło dla admin:
 Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
+
+Baza użytkowników nie jest jeszcze skonfigurowana.
+adminaxis> directory setup internal
+Wybrano tryb 1 – wewnętrzna baza OpenLDAP.
+adminaxis> users create jan --name "Jan Kowalski" --role AASuper
+Nowe hasło dla jan:
+Powtórz hasło:
+Utworzono konto jan, role: AASuper
 adminaxis> users list
-LOGIN  NAZWA                    E-MAIL  UTWORZONO
-admin  Konto 0 (administrator)  -       2026-12-17 15:12
+LOGIN  NAZWA                    E-MAIL  ROLE     UTWORZONO
+admin  Konto 0 (administrator)  -       konto 0  2026-12-17 15:12
+jan    Jan Kowalski             -       AASuper  2026-12-17 15:14
 adminaxis> exit
 ```
 
@@ -161,11 +174,23 @@ sudo k3s kubectl get nodes    # STATUS powinien być „Ready”
 
 Gotowe.
 
+### Role
+
+Uprawnienia w AdminAxis nadają **role**, czyli grupy o stałych nazwach. Na razie jest jedna:
+
+| Rola | Znaczenie |
+|---|---|
+| `AASuper` | administrator AdminAxis |
+
+- Konto **bez roli** jest widoczne na liście, ale **nie może się logować** do AdminAxis.
+- Nadanie / odebranie roli: `users set-roles jan AASuper` / `users set-roles jan`. Odebranie roli kończy otwartą sesję od razu.
+- Konto 0 (`admin`) ma zawsze wszystkie uprawnienia – jego ról się nie zmienia.
+
 ### Konsola w skrócie
 
 | Klawisz / polecenie | Działanie |
 |---|---|
-| `help` | lista poleceń; `help users` – opis jednego |
+| `help` | lista poleceń; `help users` – opis jednego (np. `users create --help`) |
 | **Tab** | uzupełnia polecenie (`us` → `users`); dwa razy Tab – lista możliwości |
 | **↑ / ↓** | poprzednie polecenia (historia zostaje między sesjami) |
 | **Ctrl+C** | czyści linię albo przerywa działające polecenie |
@@ -181,6 +206,7 @@ Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np.
 |---|---|
 | Polecenie `adminaxis` (serwer + CLI) | `/usr/local/bin/adminaxis` |
 | Konfiguracja i hasło **początkowe** konta 0 | `/etc/adminaxis/adminaxis.env` (tylko root) |
+| Wybrany tryb bazy użytkowników | `/etc/adminaxis/directory.json` (tylko root) |
 | Ustawienia k3s od AdminAxis (np. wyłączony Traefik) | `/etc/rancher/k3s/config.yaml.d/50-adminaxis.yaml` |
 | Konta użytkowników | wewnętrzny OpenLDAP w k3s (przestrzeń nazw `adminaxis-system`), dane w `/var/lib/rancher/k3s/storage/` |
 | Połączenie z OpenLDAP (hasło konta serwisowego) | `/etc/adminaxis/ldap.json` (tylko root) |
@@ -302,4 +328,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
 | VM KVM, **Rocky Linux 9.9**, SELinux włączony – **wewnętrzny OpenLDAP** | ✅ instalacja z OpenLDAP w k3s; logowanie konta 0 przez LDAP; nowe konto przez API; konto bez roli administratora nie może zakładać kont; LDAP niewidoczny z zewnątrz; awaria (usunięty kontener) → `ldap status` wykrywa, `ldap repair` naprawia w kilka sekund, konta zostają; `reset-admin-password`; restart VM (logowanie ok. 12 s po starcie, konta zostają); odinstalowanie i czysta reinstalacja |
 | VM KVM, **Rocky Linux 9.9** – v0.3.1 | ✅ czysta instalacja bez Traefika (porty 80/443 zamknięte); instalacja z Traefikiem zaktualizowana – Traefik usunięty, konta zostają; uszkodzony (pusty) `ldap.json` po twardym wyłączeniu VM – `ldap repair` odtwarza konfigurację w 3 s, konta i hasła zostają |
+| VM KVM, **Rocky Linux 9.9** – v0.4.0 (role, wybór trybu) | ✅ aktualizacja instalacji z kontami: stan „nieskonfigurowany”, logować może się tylko konto 0; `directory setup internal`; stare konto bez roli nie loguje się; nadanie `AASuper` w OpenLDAP – logowanie działa; nowe konto bez roli – logowanie odrzucone; tryb zapamiętany po restarcie usługi |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

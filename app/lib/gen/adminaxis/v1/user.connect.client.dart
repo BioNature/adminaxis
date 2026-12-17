@@ -64,4 +64,22 @@ extension type UserServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// UpdateUserRoles replaces the AdminAxis roles of a user.
+  Future<adminaxisv1user.UpdateUserRolesResponse> updateUserRoles(
+    adminaxisv1user.UpdateUserRolesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.updateUserRoles,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

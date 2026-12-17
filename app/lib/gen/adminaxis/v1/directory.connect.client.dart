@@ -1,0 +1,50 @@
+//
+//  Generated code. Do not modify.
+//  source: adminaxis/v1/directory.proto
+//
+
+import "package:connectrpc/connect.dart" as connect;
+import "directory.pb.dart" as adminaxisv1directory;
+import "directory.connect.spec.dart" as specs;
+
+/// DirectoryService configures where AdminAxis users come from. Choosing the
+/// user directory is the first configuration step: until then only account 0
+/// can log in and every other service answers FAILED_PRECONDITION.
+extension type DirectoryServiceClient (connect.Transport _transport) {
+  /// GetDirectorySettings returns the configured user directory.
+  Future<adminaxisv1directory.GetDirectorySettingsResponse> getDirectorySettings(
+    adminaxisv1directory.GetDirectorySettingsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.DirectoryService.getDirectorySettings,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ConfigureDirectory chooses the user directory. It can be called once;
+  /// changing the mode later is a separate migration.
+  Future<adminaxisv1directory.ConfigureDirectoryResponse> configureDirectory(
+    adminaxisv1directory.ConfigureDirectoryRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.DirectoryService.configureDirectory,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+}

@@ -576,9 +576,10 @@ printf '  Certyfikat:    %s\n' "$CERT_FILE"
 [[ -z "$FPR" ]] || printf '  SHA-256:       %s\n' "$FPR"
 cat <<EOF
 
-  Sprawdzenie na tym serwerze (zwykły użytkownik, bez sudo):
-    adminaxis                otwiera konsolę: login admin, hasło jak wyżej,
-                             potem np. users list, help, exit
+  Pierwsze kroki na tym serwerze (zwykły użytkownik, bez sudo):
+    adminaxis                otwiera konsolę: login admin, hasło jak wyżej
+    directory setup internal (w konsoli) wybór bazy użytkowników – tryb 1,
+                             wewnętrzny OpenLDAP; potem np. users create jan
 
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi

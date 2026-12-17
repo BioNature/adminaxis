@@ -1,16 +1,13 @@
 package main
 
 import (
-	"bufio"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
@@ -29,7 +26,7 @@ standardowego wejścia.
 Sesja jest zapisywana w ~/.config/adminaxis/cli.json (tylko dla właściciela).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			pw, err := passwordInput(username)
+			pw, err := readPassword(username)
 			if err != nil {
 				return err
 			}
@@ -61,6 +58,9 @@ func doLogin(ctx context.Context, serverURL, caCert, username, pw string) error 
 	}
 	fmt.Printf("Zalogowano jako %s. Sesja ważna do %s.\n",
 		res.GetUser().GetUsername(), res.GetExpireTime().AsTime().Local().Format("2006-01-02 15:04"))
+	if n := directoryNotice(ctx); n != "" {
+		fmt.Println(n)
+	}
 	return nil
 }
 
@@ -82,32 +82,6 @@ func resolveCACert(caCert string) string {
 		}
 	}
 	return caCert
-}
-
-// passwordInput asks for a password. The console replaces it when its input
-// is not a terminal, so that the password is read from the same buffer as
-// the commands.
-var passwordInput = readPassword
-
-func readPassword(username string) (string, error) {
-	if term.IsTerminal(int(os.Stdin.Fd())) {
-		fmt.Fprintf(os.Stderr, "Hasło dla %s: ", username)
-		b, err := term.ReadPassword(int(os.Stdin.Fd()))
-		fmt.Fprintln(os.Stderr)
-		if err != nil {
-			return "", err
-		}
-		return string(b), nil
-	}
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	line = strings.TrimRight(line, "\r\n")
-	if line == "" {
-		if err != nil {
-			return "", fmt.Errorf("brak hasła na standardowym wejściu: %w", err)
-		}
-		return "", errors.New("puste hasło")
-	}
-	return line, nil
 }
 
 func newLogoutCmd() *cobra.Command {
@@ -147,7 +121,10 @@ func newWhoAmICmd() *cobra.Command {
 			if err != nil {
 				return explain(err)
 			}
-			fmt.Printf("%s (%s) na %s\n", res.GetUser().GetUsername(), res.GetUser().GetDisplayName(), cfg.Server)
+			fmt.Printf("%s (%s) na %s, role: %s\n", res.GetUser().GetUsername(), res.GetUser().GetDisplayName(), cfg.Server, roleLabel(res.GetUser()))
+			if n := directoryNotice(cmd.Context()); n != "" {
+				fmt.Println(n)
+			}
 			return nil
 		},
 	}
