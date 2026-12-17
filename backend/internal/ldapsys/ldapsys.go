@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -114,6 +115,9 @@ type Deployer struct {
 	ConfigPath string
 	CADir      string
 	Out        io.Writer
+	// StartWait is how long Check waits for an OpenLDAP that does not
+	// answer yet (default 60 s).
+	StartWait time.Duration
 }
 
 // Options for Deploy.
@@ -252,11 +256,16 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		return r, err
 	}
 	d.logf("Wdrażam OpenLDAP w k3s (przestrzeń nazw %s)…", Namespace)
-	if _, err := kubectl(ctx, manifest, "apply", "-f", "-"); err != nil {
+	applied, err := kubectl(ctx, manifest, "apply", "-f", "-")
+	if err != nil {
 		return r, err
 	}
-	if renewed || o.Restart || newServicePassword {
-		if _, err := kubectl(ctx, nil, "-n", Namespace, "rollout", "restart", "statefulset/"+Name); err != nil {
+	// A StatefulSet created just now starts with the new settings anyway;
+	// restarting it at once is refused by kubectl ("restart has already
+	// been triggered within the past second").
+	created := strings.Contains(applied, "statefulset.apps/"+Name+" created")
+	if (renewed || o.Restart || newServicePassword) && !created {
+		if err := restartStatefulSet(ctx); err != nil {
 			return r, err
 		}
 	}
@@ -334,6 +343,11 @@ func Kubectl(ctx context.Context, args ...string) (string, error) { return kubec
 //go:embed openldap.yaml.tmpl
 var manifestTemplate string
 
+// probeScript checks slapd from inside its pod over real LDAPS (CA and
+// server name verified). An anonymous bind is refused with code 48, which
+// is the expected answer; 255 means the TLS connection failed.
+var probeScript = `LDAPTLS_CACERT=/etc/openldap/tls/ca.crt ldapwhoami -x -o nettimeout=3 -H ldaps://` + ServerName + `:1636 >/dev/null 2>&1; rc=$?; [ "$rc" -eq 48 ] || [ "$rc" -eq 0 ]`
+
 // Render returns the Kubernetes objects for OpenLDAP.
 func Render(cfg Config, certPEM, keyPEM, caPEM []byte) ([]byte, error) {
 	t, err := template.New("openldap").Option("missingkey=error").Parse(manifestTemplate)
@@ -343,15 +357,17 @@ func Render(cfg Config, certPEM, keyPEM, caPEM []byte) ([]byte, error) {
 	b64 := func(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
 	var buf bytes.Buffer
 	err = t.Execute(&buf, map[string]string{
-		"Namespace":    Namespace,
-		"Name":         Name,
-		"Image":        cfg.Image,
-		"BaseDN":       cfg.BaseDN,
-		"ServiceHash":  b64([]byte(cfg.ServicePasswordHash)),
-		"TLSCert":      b64(certPEM),
-		"TLSKey":       b64(keyPEM),
-		"CACert":       b64(caPEM),
-		"BaseDNQuoted": jsonString(cfg.BaseDN),
+		"Namespace":        Namespace,
+		"Name":             Name,
+		"Image":            cfg.Image,
+		"BaseDN":           cfg.BaseDN,
+		"ServiceHash":      b64([]byte(cfg.ServicePasswordHash)),
+		"TLSCert":          b64(certPEM),
+		"TLSKey":           b64(keyPEM),
+		"CACert":           b64(caPEM),
+		"BaseDNQuoted":     jsonString(cfg.BaseDN),
+		"ServerNameQuoted": jsonString(ServerName),
+		"ProbeQuoted":      jsonString(probeScript),
 	})
 	return buf.Bytes(), err
 }
@@ -359,4 +375,95 @@ func Render(cfg Config, certPEM, keyPEM, caPEM []byte) ([]byte, error) {
 func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+// State is what Check found on the server.
+type State int
+
+const (
+	// NotDeployed: there is no internal OpenLDAP yet (no configuration).
+	NotDeployed State = iota
+	// Healthy: OpenLDAP exists, answers, runs the wanted image and its
+	// certificate is not due for renewal: there is nothing to deploy.
+	Healthy
+	// Outdated: OpenLDAP works, but runs another image (an update) or its
+	// certificate is due for renewal.
+	Outdated
+	// Broken: the configuration exists but is damaged, or OpenLDAP does
+	// not answer. "ldap repair" is the way out.
+	Broken
+)
+
+func (d *Deployer) startWait() time.Duration {
+	if d.StartWait > 0 {
+		return d.StartWait
+	}
+	return 60 * time.Second
+}
+
+// Check tells whether the internal OpenLDAP exists and works with the given
+// image. It changes nothing.
+func (d *Deployer) Check(ctx context.Context, image string) (State, Config, error) {
+	cfg, err := LoadConfig(d.ConfigPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return NotDeployed, cfg, nil
+	}
+	if err != nil {
+		return Broken, cfg, fmt.Errorf("uszkodzona konfiguracja %s: %w", d.ConfigPath, err)
+	}
+	dir, err := cfg.Directory()
+	if err != nil {
+		return Broken, cfg, err
+	}
+	// Right after a reboot k3s may still be starting OpenLDAP: give it time
+	// before calling it broken.
+	deadline := time.Now().Add(d.startWait())
+	for {
+		if err = dir.Ping(ctx); err == nil || time.Now().After(deadline) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return Broken, cfg, ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
+	if err != nil {
+		return Broken, cfg, err
+	}
+	if image != "" && cfg.Image != image {
+		return Outdated, cfg, nil
+	}
+	certPEM, _ := os.ReadFile(filepath.Join(d.CADir, leafCert))
+	if certExpiresWithin(certPEM, renewMargin) {
+		return Outdated, cfg, nil
+	}
+	return Healthy, cfg, nil
+}
+
+func certExpiresWithin(certPEM []byte, margin time.Duration) bool {
+	block, _ := pem.Decode(certPEM)
+	if block == nil {
+		return true
+	}
+	c, err := x509.ParseCertificate(block.Bytes)
+	return err != nil || time.Until(c.NotAfter) < margin
+}
+
+// restartStatefulSet restarts the OpenLDAP pods. kubectl refuses a second
+// restart within the same second, so that case is retried after a pause.
+func restartStatefulSet(ctx context.Context) error {
+	var err error
+	for range 3 {
+		if _, err = kubectl(ctx, nil, "-n", Namespace, "rollout", "restart", "statefulset/"+Name); err == nil ||
+			!strings.Contains(err.Error(), "within the past second") {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+	return err
 }

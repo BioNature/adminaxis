@@ -480,8 +480,15 @@ sed -i 's/^# Hasło konta 0 (login: admin). Po zmianie: systemctl restart admina
 step "Wewnętrzny katalog użytkowników (OpenLDAP w k3s)"
 # Hasło trafia do OpenLDAP tylko, gdy konto 0 jeszcze nie istnieje.
 init_pw="$(sed -n 's/^ADMINAXIS_ADMIN_PASSWORD=//p' "$ENV_FILE" | awk 'NR==1')"
-ADMINAXIS_ADMIN_PASSWORD="$init_pw" "$INSTALL_BIN" ldap deploy --image-archive "$tmp/$LDAP_ASSET" 2>&1 | sed 's/^/    /' ||
-	die "wdrożenie OpenLDAP nie powiodło się – szczegóły wyżej; po usunięciu przyczyny uruchom instalator ponownie (diagnoza: sudo adminaxis ldap status)"
+# deploy: tworzy OpenLDAP, aktualizuje go po zmianie wersji, a gdy działa – nic
+# nie zmienia. Gdy istnieje, ale nie działa, instalator próbuje go naprawić.
+if ! ADMINAXIS_ADMIN_PASSWORD="$init_pw" "$INSTALL_BIN" ldap deploy --image-archive "$tmp/$LDAP_ASSET" 2>&1 | sed 's/^/    /'; then
+	[[ -e "${CONF_DIR}/ldap.json" ]] ||
+		die "wdrożenie OpenLDAP nie powiodło się – szczegóły wyżej; po usunięciu przyczyny uruchom instalator ponownie"
+	warn "OpenLDAP istnieje, ale nie działa – próbuję go naprawić (konta i hasła zostają)"
+	ADMINAXIS_ADMIN_PASSWORD="$init_pw" "$INSTALL_BIN" ldap repair --image-archive "$tmp/$LDAP_ASSET" 2>&1 | sed 's/^/    /' ||
+		die "naprawa OpenLDAP nie powiodła się – szczegóły wyżej (diagnoza: sudo adminaxis ldap status, sudo adminaxis ldap logs)"
+fi
 unset init_pw
 ok "OpenLDAP działa w k3s (przestrzeń nazw adminaxis-system)"
 

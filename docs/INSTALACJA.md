@@ -200,6 +200,8 @@ Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np.
 
 ## 4. Po instalacji
 
+> Gotowe polecenia do sprawdzenia, jak działa AdminAxis (konta, role, awarie OpenLDAP): [SCIAGA.md](SCIAGA.md).
+
 ### Gdzie co jest
 
 | Co | Gdzie |
@@ -281,7 +283,7 @@ Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zapla
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
-Pobierze najnowszą wersję, zrestartuje usługę, zaktualizuje OpenLDAP i **zachowa konta i hasła**. Przy aktualizacji z wersji bez OpenLDAP (do v0.2.0) konto 0 zostanie utworzone w OpenLDAP z dotychczasowym hasłem. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
+Pobierze najnowszą wersję, zrestartuje usługę, zaktualizuje OpenLDAP i **zachowa konta i hasła**. Przy aktualizacji z wersji bez OpenLDAP (do v0.2.0) konto 0 zostanie utworzone w OpenLDAP z dotychczasowym hasłem. k3s, który już działa, zostaje bez zmian. Działającego OpenLDAP w tej samej wersji instalator nie rusza; jeśli OpenLDAP istnieje, ale nie działa, instalator sam go naprawia (`ldap repair`). Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
 
 **Odinstalowanie** (w VM):
 
@@ -310,6 +312,7 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | `adminaxis login`: błąd certyfikatu (`x509: certificate signed by unknown authority`) | instalacja starszą wersją instalatora | uruchom instalator ponownie (aktualizacja poprawi uprawnienia certyfikatu) |
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
+| w `ldap logs` co ~10 s wpisy `BIND anonymous` / `err=48 … anonymous bind disallowed` | to sprawdzanie stanu przez k3s: łączy się przez LDAPS bez logowania, OpenLDAP odmawia – i tak ma być | nic, to normalne |
 | logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `sudo adminaxis ldap status`, potem `sudo adminaxis ldap repair`; szczegóły: `sudo adminaxis ldap logs` |
 | AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `sudo adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
 | zapomniane hasło konta 0 | – | `sudo adminaxis ldap reset-admin-password` |

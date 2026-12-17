@@ -48,14 +48,29 @@ func newLDAPDeployCmd() *cobra.Command {
 	var o ldapsys.Options
 	cmd := &cobra.Command{
 		Use:   "deploy",
-		Short: "Wdraża OpenLDAP w k3s i tworzy konto 0 (używa go instalator)",
-		Long: `Wdraża albo aktualizuje wewnętrzny OpenLDAP w k3s. Przy pierwszym
-wdrożeniu tworzy konto 0 z hasłem ze zmiennej ` + envAdminPassword + `.
-Istniejących kont i haseł nie zmienia. Można je uruchamiać wielokrotnie.`,
+		Short: "Tworzy wewnętrzny OpenLDAP, jeśli go nie ma (robi to instalator)",
+		Long: `Tworzy wewnętrzny OpenLDAP w k3s i konto 0 (z hasłem ze zmiennej
+` + envAdminPassword + `). Robi to instalator – ręcznie nie trzeba.
+
+Jeśli OpenLDAP już istnieje i działa, polecenie nic nie zmienia. Jeśli działa
+na starszej wersji obrazu (po aktualizacji AdminAxis), aktualizuje go – konta
+i hasła zostają. Jeśli istnieje, ale nie działa: sudo adminaxis ldap repair.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err
+			}
+			state, cfg, err := deployer().Check(cmd.Context(), o.Image)
+			switch state {
+			case ldapsys.Healthy:
+				fmt.Printf("Wewnętrzny OpenLDAP jest już utworzony i działa: %s, katalog %s, obraz %s.\nNic nie zmieniono. Stan: sudo adminaxis ldap status\n", cfg.Addr, cfg.BaseDN, cfg.Image)
+				return nil
+			case ldapsys.Broken:
+				return fmt.Errorf("wewnętrzny OpenLDAP jest już utworzony, ale nie działa (%v)\nnapraw go poleceniem: sudo adminaxis ldap repair", err)
+			case ldapsys.Outdated:
+				if cfg.Image != o.Image {
+					fmt.Printf("Aktualizuję OpenLDAP: %s → %s (konta i hasła zostają).\n", cfg.Image, o.Image)
+				}
 			}
 			o.AdminPassword = os.Getenv(envAdminPassword)
 			r, err := deployer().Deploy(cmd.Context(), o)
@@ -173,7 +188,8 @@ func newLDAPLogsCmd() *cobra.Command {
 }
 
 func newLDAPRepairCmd() *cobra.Command {
-	return &cobra.Command{
+	var archive string
+	cmd := &cobra.Command{
 		Use:   "repair",
 		Short: "Naprawia OpenLDAP: ponownie wdraża i restartuje kontener (dane zostają)",
 		Long: `Ponownie wdraża wewnętrzny OpenLDAP z zapisanej konfiguracji, odnawia
@@ -192,7 +208,7 @@ Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-p
 			if image == "" {
 				image = defaultImage()
 			}
-			r, err := deployer().Deploy(cmd.Context(), ldapsys.Options{Image: image, Restart: true, AdminPassword: os.Getenv(envAdminPassword)})
+			r, err := deployer().Deploy(cmd.Context(), ldapsys.Options{Image: image, ImageArchive: archive, Restart: true, AdminPassword: os.Getenv(envAdminPassword)})
 			if err != nil {
 				return err
 			}
@@ -201,6 +217,8 @@ Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-p
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&archive, "image-archive", "", "plik z obrazem do zaimportowania do k3s (używa go instalator)")
+	return cmd
 }
 
 func newLDAPResetAdminCmd() *cobra.Command {

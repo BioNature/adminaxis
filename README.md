@@ -79,7 +79,7 @@ ADMINAXIS_ADMIN_PASSWORD='twoje-haslo' ./adminaxis serve
 
 - Nasłuchuje na `:8443` (HTTPS). Zmiana: `--addr`.
 - Bez `--tls-cert`/`--tls-key` tworzy przy pierwszym uruchomieniu **certyfikat deweloperski** w `~/.config/adminaxis/dev-tls/` (docelowo certyfikat wyda step-ca).
-- Na serwerze (po `scripts/install.sh`) użytkownicy są w **wewnętrznym OpenLDAP w k3s** – `serve` czyta połączenie z `/etc/adminaxis/ldap.json` (`--ldap-config`), które tworzy `sudo adminaxis ldap deploy`.
+- Na serwerze (po `scripts/install.sh`) użytkownicy są w **wewnętrznym OpenLDAP w k3s** – `serve` czyta połączenie z `/etc/adminaxis/ldap.json` (`--ldap-config`), które tworzy instalator (`adminaxis ldap deploy`: tworzy OpenLDAP, jeśli go nie ma, aktualizuje po zmianie wersji, a działającego nie rusza).
 - Bez tej konfiguracji (praca deweloperska) użytkownicy są **w pamięci** i znikają po restarcie. Konto 0 ma login `admin` (zmiana: `--admin-user`). Bez zmiennej `ADMINAXIS_ADMIN_PASSWORD` hasło jest losowane i wypisywane raz w terminalu.
 - `--debug` loguje każde wywołanie API.
 - `GET /healthz` zwraca `ok` – sprawdzenie, czy proces działa (dla systemd/monitoringu; to nie jest część API).

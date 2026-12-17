@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/BioNature/adminaxis/backend/internal/pki"
 )
 
 func TestConfigRoundTrip(t *testing.T) {
@@ -43,5 +46,36 @@ func TestRender(t *testing.T) {
 	}
 	if strings.Contains(s, "argon2id") || strings.Contains(s, "<no value>") {
 		t.Error("manifest leaks a raw secret or has an unfilled field")
+	}
+}
+
+func TestCheckWithoutAndWithDamagedConfig(t *testing.T) {
+	dir := t.TempDir()
+	d := &Deployer{ConfigPath: filepath.Join(dir, "ldap.json"), CADir: filepath.Join(dir, "ca")}
+	if st, _, err := d.Check(t.Context(), "img:v1"); st != NotDeployed || err != nil {
+		t.Fatalf("Check without config = %v, %v; want NotDeployed", st, err)
+	}
+	if err := os.WriteFile(d.ConfigPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, _, err := d.Check(t.Context(), "img:v1"); st != Broken || err == nil {
+		t.Fatalf("Check with empty config = %v, %v; want Broken", st, err)
+	}
+}
+
+func TestCertExpiresWithin(t *testing.T) {
+	ca, err := pki.EnsureCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM, _, err := ca.Issue([]string{"x"}, 90*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if certExpiresWithin(certPEM, 60*24*time.Hour) {
+		t.Error("90-day certificate reported as expiring within 60 days")
+	}
+	if !certExpiresWithin(certPEM, 100*24*time.Hour) || !certExpiresWithin(nil, time.Hour) {
+		t.Error("expiring or missing certificate not reported")
 	}
 }

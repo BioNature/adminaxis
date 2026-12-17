@@ -59,6 +59,11 @@ spec:
         app.kubernetes.io/part-of: adminaxis
     spec:
       automountServiceAccountToken: false
+      # The certificate is issued for the service name: inside the pod that
+      # name points at slapd itself, so the probe can verify it.
+      hostAliases:
+        - ip: "127.0.0.1"
+          hostnames: [{{.ServerNameQuoted}}]
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
@@ -82,15 +87,21 @@ spec:
           ports:
             - name: ldaps
               containerPort: 1636
+          # A real LDAPS check: TLS with the CA and the server name verified,
+          # then a bind. Anonymous binds are refused (exit code 48), which
+          # proves slapd answers over TLS; 255 means no TLS connection. A bare
+          # TCP probe left "TLS negotiation failure" in the logs.
           readinessProbe:
-            tcpSocket:
-              port: ldaps
-            periodSeconds: 5
+            exec:
+              command: ["/bin/sh", "-c", {{.ProbeQuoted}}]
+            periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
-            tcpSocket:
-              port: ldaps
+            exec:
+              command: ["/bin/sh", "-c", {{.ProbeQuoted}}]
             initialDelaySeconds: 20
-            periodSeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
           resources:
             requests:
               cpu: 20m
