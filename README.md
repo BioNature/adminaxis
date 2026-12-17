@@ -2,7 +2,7 @@
 
 Platforma dla małych firm: administrator po podaniu minimum informacji tworzy całe środowisko (k3s, OpenLDAP z „kontem 0”, step-ca, moduły). Działa tylko w sieci lokalnej.
 
-Obecny etap: **logowanie + użytkownicy** – kontrakt API, serwer (Control Plane), autoryzacja, CLI z konsolą oraz **wewnętrzny OpenLDAP w k3s z kontem 0** (decyzje: `plan-backendu.md`, sekcja 7, w dokumentach projektu).
+Obecny etap: **logowanie + użytkownicy** – kontrakt API, serwer (Control Plane), autoryzacja, CLI z konsolą oraz **wewnętrzny OpenLDAP w k3s z kontem 0** i **baza danych PostgreSQL w k3s** (sesje) (decyzje: `plan-backendu.md`, sekcja 7, w dokumentach projektu).
 
 ## Struktura
 
@@ -22,11 +22,15 @@ backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
   internal/dirsettings/ zapis wybranego trybu (/etc/adminaxis/directory.json)
   internal/fsutil/      zapis plików odporny na zanik prądu
   internal/ldapsys/     wdrażanie i naprawa OpenLDAP w k3s (manifesty, konfiguracja)
+  internal/pgsys/       wdrażanie i naprawa PostgreSQL w k3s (manifesty, konfiguracja)
+  internal/db/          połączenie z bazą, migracje schematu (internal/db/migrations), sesje
+  internal/k3s/         wspólne narzędzia kubectl / k3s
   internal/pki/         tymczasowe wewnętrzne CA (do czasu step-ca)
   internal/password/    hashowanie haseł (argon2id)
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
 images/openldap/      obraz OpenLDAP (Alpine), budowany przy każdym wydaniu
+images/postgres/      wersja oficjalnego obrazu PostgreSQL dołączanego do wydań
 scripts/install.sh    instalator: k3s + AdminAxis w VM albo na serwerze
 docs/INSTALACJA.md    instrukcja instalacji
 ```
@@ -45,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/in
 git tag v0.4.0 && git push origin v0.4.0
 ```
 
-GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki i obrazy OpenLDAP (`adminaxis-openldap-linux-*.tar`) dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`; obraz trafia bezpośrednio do k3s, bez rejestru kontenerów.
+GitHub Actions (`.github/workflows/release.yml`) testuje kod, buduje binarki i obrazy OpenLDAP (`adminaxis-openldap-linux-*.tar`), dołącza obraz PostgreSQL (`adminaxis-postgres-linux-*.tar.gz`) dla linux/amd64 i linux/arm64 i publikuje je razem z `SHA256SUMS` jako GitHub Release. Z tego wydania korzysta `scripts/install.sh`; obraz trafia bezpośrednio do k3s, bez rejestru kontenerów.
 
 ## Rozwój: wymagania
 
@@ -68,6 +72,14 @@ Testy katalogu na prawdziwym OpenLDAP (potrzebny podman albo docker; w CI urucha
 podman build -t localhost/adminaxis-openldap:dev images/openldap
 cd backend && ADMINAXIS_TEST_LDAP_IMAGE=localhost/adminaxis-openldap:dev go test -run LDAP ./internal/directory/
 ```
+
+Testy bazy danych na prawdziwym PostgreSQL (skonfigurowanym jak w k3s):
+
+```bash
+cd backend && ADMINAXIS_TEST_POSTGRES_IMAGE=$(cat ../images/postgres/source) go test -run Postgres ./internal/db/
+```
+
+Nowa zmiana struktury bazy = nowy plik w `backend/internal/db/migrations/` (kolejny numer, np. `0002_roles.sql`). Migracje uruchamiają się same przy starcie usługi; raz wykonanych plików się nie zmienia.
 
 Po każdej zmianie plików `.proto`: `buf lint`, `buf breaking --against '.git#branch=main'`, `buf generate`.
 
@@ -180,7 +192,7 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
 ## Autoryzacja (rozwiązanie tymczasowe)
 
 - Hasła: argon2id (64 MiB, 3 przebiegi, 4 wątki).
-- Sesja: losowy 256-bitowy token, w pamięci serwera trzymany tylko jego skrót SHA-256. Ważność 12 h (`--session-ttl`).
+- Sesja: losowy 256-bitowy token; w bazie PostgreSQL trzymany jest tylko jego skrót SHA-256, więc sesje przetrwają restart usługi i serwera. Ważność 12 h (`--session-ttl`). Bez bazy (praca deweloperska) sesje są w pamięci.
 - Token przyjmowany z nagłówka `Authorization: Bearer` (CLI) albo z ciasteczka `adminaxis_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) dla panelu webowego.
 - Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; `CreateUser`, `UpdateUserRoles` i `ConfigureDirectory` wymagają roli `AASuper` (albo konta 0): `permission_denied`. Przy każdym wywołaniu role są czytane z katalogu na nowo, więc odebranie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
-- Docelowy model sesji i ról zostanie ustalony razem z warstwą tożsamości (LDAP/SSO).
+- Docelowy model ról i uprawnień (RBAC): `plan-backendu.md`, sekcja 7 – w budowie.

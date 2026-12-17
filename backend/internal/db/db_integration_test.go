@@ -1,0 +1,188 @@
+package db_test
+
+import (
+	"crypto/x509"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BioNature/adminaxis/backend/internal/db"
+	"github.com/BioNature/adminaxis/backend/internal/pgsys"
+	"github.com/BioNature/adminaxis/backend/internal/pki"
+)
+
+// TestPostgresIntegration runs PostgreSQL configured exactly as in k3s
+// (pgsys.HBA, pgsys.ServerArgs, unprivileged, read-only root filesystem).
+// It is skipped unless ADMINAXIS_TEST_POSTGRES_IMAGE names the image, e.g.
+//
+//	ADMINAXIS_TEST_POSTGRES_IMAGE=docker.io/library/postgres:18-alpine go test ./internal/db/
+//
+// The container engine is podman or docker (ADMINAXIS_TEST_ENGINE overrides).
+func TestPostgresIntegration(t *testing.T) {
+	image := os.Getenv("ADMINAXIS_TEST_POSTGRES_IMAGE")
+	if image == "" {
+		t.Skip("ADMINAXIS_TEST_POSTGRES_IMAGE not set")
+	}
+	engine := os.Getenv("ADMINAXIS_TEST_ENGINE")
+	if engine == "" {
+		engine = "podman"
+		if _, err := exec.LookPath(engine); err != nil {
+			engine = "docker"
+		}
+	}
+	ca, err := pki.EnsureCA(filepath.Join(t.TempDir(), "ca"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM, keyPEM, err := ca.Issue([]string{pgsys.ServerName}, 24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := t.TempDir()
+	for name, data := range map[string][]byte{"tls.crt": certPEM, "tls.key": keyPEM, "pg_hba.conf": []byte(pgsys.HBA)} {
+		if err := os.WriteFile(filepath.Join(src, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// In k3s the files come from a Secret owned by root with group 70; a
+	// bind mount cannot reproduce that, so they are copied with the
+	// postgres user's ownership first.
+	script := `set -e; mkdir -p /tmp/tls /tmp/hba
+cp /src/tls.crt /src/tls.key /tmp/tls/ && chmod 600 /tmp/tls/tls.key && cp /src/pg_hba.conf /tmp/hba/
+exec docker-entrypoint.sh "$@"`
+	args := []string{"run", "-d", "--rm", "--user", "70:70", "--read-only", "--tmpfs", "/var/run/postgresql:mode=1777",
+		"--tmpfs", "/tmp", "--tmpfs", "/var/lib/postgresql:mode=1777", "--cap-drop", "ALL", "--memory", "512m",
+		"-e", "POSTGRES_PASSWORD=superuser-for-tests", "-e", "POSTGRES_INITDB_ARGS=" + pgsys.InitDBArgs, "-p", "127.0.0.1::5432",
+		"-v", src + ":/src:ro,Z", "--entrypoint", "/bin/sh", image, "-c", script, "--"}
+	for _, a := range pgsys.ServerArgs {
+		args = append(args, strings.ReplaceAll(strings.ReplaceAll(a, "/etc/postgresql/tls", "/tmp/tls"), "/etc/postgresql/hba", "/tmp/hba"))
+	}
+	out, err := exec.Command(engine, args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s run: %v\n%s", engine, err, out)
+	}
+	id := strings.TrimSpace(string(out))
+	t.Cleanup(func() {
+		if t.Failed() {
+			logs, _ := exec.Command(engine, "logs", id).CombinedOutput()
+			t.Logf("container logs:\n%s", logs)
+		}
+		_ = exec.Command(engine, "rm", "-f", id).Run()
+	})
+	// Wait for the final server (the entrypoint restarts it after initdb).
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		logs, _ := exec.Command(engine, "logs", id).CombinedOutput()
+		if strings.Contains(string(logs), "PostgreSQL init process complete") &&
+			strings.Count(string(logs), "database system is ready to accept connections") >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("PostgreSQL did not start:\n%s", logs)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	// What pgsys.Deploy does through kubectl exec.
+	setup := exec.Command(engine, "exec", "-i", id, "psql", "-v", "ON_ERROR_STOP=1", "-q", "-h", "/var/run/postgresql", "-U", "postgres", "-d", "postgres")
+	setup.Stdin = strings.NewReader(`CREATE ROLE adminaxis LOGIN PASSWORD 'app-password-for-tests';
+CREATE DATABASE adminaxis OWNER adminaxis;`)
+	if out, err := setup.CombinedOutput(); err != nil {
+		t.Fatalf("psql setup: %v\n%s", err, out)
+	}
+	portOut, err := exec.Command(engine, "port", id, "5432/tcp").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := strings.Replace(strings.TrimSpace(strings.Split(string(portOut), "\n")[0]), "0.0.0.0", "127.0.0.1", 1)
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.Cert)
+	settings := db.Settings{Addr: addr, ServerName: pgsys.ServerName, RootCAs: roots,
+		Database: pgsys.Database, User: pgsys.User, Password: "app-password-for-tests"}
+	ctx := t.Context()
+
+	pool, err := db.Open(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var ssl bool
+	if err := pool.QueryRow(ctx, "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()").Scan(&ssl); err != nil || !ssl {
+		t.Fatalf("connection TLS = %v, %v; want TLS", ssl, err)
+	}
+
+	// Migrations: all on the first run, none on the second.
+	applied, err := db.Migrate(ctx, pool)
+	if err != nil || len(applied) != db.LatestVersion() {
+		t.Fatalf("Migrate = %v, %v; want %d migrations", applied, err, db.LatestVersion())
+	}
+	if again, err := db.Migrate(ctx, pool); err != nil || len(again) != 0 {
+		t.Fatalf("second Migrate = %v, %v; want nothing", again, err)
+	}
+	if v, err := db.SchemaVersion(ctx, pool); err != nil || v != db.LatestVersion() {
+		t.Fatalf("SchemaVersion = %d, %v", v, err)
+	}
+
+	// Sessions survive a new pool (= a restart of AdminAxis).
+	sessions := db.NewSessions(pool, time.Hour)
+	token, expires, err := sessions.Create(ctx, "jan")
+	if err != nil || time.Until(expires) < 59*time.Minute {
+		t.Fatalf("Create = %v, %v", expires, err)
+	}
+	pool2, err := db.Open(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool2.Close()
+	if u, ok, err := db.NewSessions(pool2, time.Hour).Lookup(ctx, token); err != nil || !ok || u != "jan" {
+		t.Fatalf("Lookup after reconnect = %q, %v, %v", u, ok, err)
+	}
+	if _, ok, _ := sessions.Lookup(ctx, token+"x"); ok {
+		t.Error("unknown token accepted")
+	}
+	var stored int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM sessions WHERE token_hash = $1", []byte(token)).Scan(&stored); err != nil || stored != 0 {
+		t.Errorf("raw token stored in the database (%d, %v)", stored, err)
+	}
+	if err := sessions.Delete(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := sessions.Lookup(ctx, token); ok {
+		t.Error("deleted session still valid")
+	}
+	short := db.NewSessions(pool, time.Millisecond)
+	tok2, _, _ := short.Create(ctx, "ola")
+	time.Sleep(5 * time.Millisecond)
+	if _, ok, _ := short.Lookup(ctx, tok2); ok {
+		t.Error("expired session still valid")
+	}
+
+	// Wrong CA or wrong password: refused; never a fallback without TLS.
+	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
+	badCA := settings
+	badCA.RootCAs = x509.NewCertPool()
+	badCA.RootCAs.AddCert(other.Cert)
+	for name, s := range map[string]db.Settings{"wrong CA": badCA, "wrong password": func() db.Settings { s := settings; s.Password = "nope"; return s }()} {
+		p, err := db.Open(ctx, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Ping(ctx); err == nil {
+			t.Errorf("%s: connection accepted", name)
+		}
+		p.Close()
+	}
+	// The superuser cannot log in over the network at all.
+	su := settings
+	su.User, su.Database, su.Password = "postgres", "postgres", "superuser-for-tests"
+	p, _ := db.Open(ctx, su)
+	if err := p.Ping(ctx); err == nil || !strings.Contains(err.Error(), "pg_hba.conf") {
+		t.Errorf("superuser over the network: %v; want refused by pg_hba.conf", err)
+	}
+	p.Close()
+}

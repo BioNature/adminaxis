@@ -12,10 +12,11 @@
 #   1. sprawdza system (dystrybucja, architektura, RAM, dysk, porty),
 #   2. instaluje brakujące pakiety,
 #   3. instaluje k3s (jeden węzeł) i czeka, aż będzie gotowy,
-#   4. pobiera binarkę adminaxis z GitHub Releases i sprawdza sumę SHA-256,
-#   5. zakłada usługę systemd "adminaxis" (Control Plane na porcie 8443),
-#   6. otwiera port w zaporze (firewalld/ufw, jeśli działa),
-#   7. sprawdza, czy wszystko odpowiada, i wypisuje dane logowania.
+#   4. pobiera binarkę adminaxis i obrazy usług z GitHub Releases, sprawdza SHA-256,
+#   5. wdraża w k3s wewnętrzny OpenLDAP (konto 0) i bazę danych PostgreSQL,
+#   6. zakłada usługę systemd "adminaxis" (Control Plane na porcie 8443),
+#   7. otwiera port w zaporze (firewalld/ufw, jeśli działa),
+#   8. sprawdza, czy wszystko odpowiada, i wypisuje dane logowania.
 #
 # Skrypt można uruchomić ponownie: zaktualizuje binarkę, zachowa hasło konta 0
 # i pominie k3s, jeśli już działa. Opcje: install.sh --help
@@ -40,6 +41,7 @@ K3S_VERSION="${K3S_VERSION:-}"
 BINARY_FILE=""
 BINARY_URL=""
 LDAP_IMAGE_FILE=""
+PG_IMAGE_FILE=""
 UNINSTALL=0
 UNINSTALL_K3S=0
 SKIP_K3S=0
@@ -72,6 +74,7 @@ Użycie: install.sh [opcje]
   --binary PLIK       użyj lokalnej binarki zamiast pobierać z GitHuba
   --binary-url URL    pobierz binarkę z podanego adresu (testy)
   --openldap-image PLIK  lokalny obraz OpenLDAP (wymagany z --binary/--binary-url)
+  --postgres-image PLIK  lokalny obraz PostgreSQL (wymagany z --binary/--binary-url)
   --force             kontynuuj mimo ostrzeżeń o nieobsługiwanym systemie
   --uninstall         usuń AdminAxis (k3s zostaje)
   --uninstall-all     usuń AdminAxis i k3s ze wszystkimi danymi klastra
@@ -105,6 +108,7 @@ while [[ $# -gt 0 ]]; do
 		--binary) BINARY_FILE="${2:?brak wartości dla --binary}"; shift 2 ;;
 		--binary-url) BINARY_URL="${2:?brak wartości dla --binary-url}"; shift 2 ;;
 		--openldap-image) LDAP_IMAGE_FILE="${2:?brak wartości dla --openldap-image}"; shift 2 ;;
+		--postgres-image) PG_IMAGE_FILE="${2:?brak wartości dla --postgres-image}"; shift 2 ;;
 		--force) FORCE=1; shift ;;
 		--uninstall) UNINSTALL=1; shift ;;
 		--uninstall-all) UNINSTALL=1; UNINSTALL_K3S=1; shift ;;
@@ -129,13 +133,13 @@ if [[ $UNINSTALL -eq 1 ]]; then
 	step "Usuwanie AdminAxis"
 	systemctl disable --now adminaxis.service 2>/dev/null || true
 	if [[ -x /usr/local/bin/k3s ]] && systemctl is-active --quiet k3s 2>/dev/null; then
-		# Wewnętrzny OpenLDAP razem z danymi (konta, grupy) – bez konfiguracji
+		# Wewnętrzny OpenLDAP i baza danych razem z danymi – bez konfiguracji
 		# z /etc/adminaxis i tak nie dałoby się ich użyć.
 		/usr/local/bin/k3s kubectl delete namespace adminaxis-system --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 ||
 			warn "nie udało się usunąć przestrzeni nazw adminaxis-system z k3s"
-		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep '^localhost/adminaxis-openldap:' |
+		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E '^localhost/adminaxis-(openldap|postgres):' |
 			xargs -r /usr/local/bin/k3s ctr -n k8s.io images rm >/dev/null 2>&1 || true
-		ok "usunięto wewnętrzny OpenLDAP z k3s (razem z kontami)"
+		ok "usunięto wewnętrzny OpenLDAP i bazę danych z k3s (razem z danymi)"
 	fi
 	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh
 	remove_link adminaxis
@@ -381,6 +385,7 @@ cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 ASSET="adminaxis-linux-${ARCH}"
 LDAP_ASSET="adminaxis-openldap-linux-${ARCH}.tar"
+PG_ASSET="adminaxis-postgres-linux-${ARCH}.tar.gz"
 
 gh_api() { # gh_api ŚCIEŻKA [nagłówek Accept] -> stdout
 	curl -fsSL --retry 3 -H "Authorization: Bearer ${GITHUB_TOKEN}" \
@@ -400,6 +405,11 @@ if [[ -n "$BINARY_FILE" || -n "$BINARY_URL" ]]; then
 	[[ -f "$LDAP_IMAGE_FILE" ]] || die "nie ma pliku $LDAP_IMAGE_FILE"
 	cp "$LDAP_IMAGE_FILE" "$tmp/$LDAP_ASSET"
 	ok "lokalny obraz OpenLDAP: $LDAP_IMAGE_FILE"
+	if [[ -n "$PG_IMAGE_FILE" ]]; then
+		[[ -f "$PG_IMAGE_FILE" ]] || die "nie ma pliku $PG_IMAGE_FILE"
+		cp "$PG_IMAGE_FILE" "$tmp/$PG_ASSET"
+		ok "lokalny obraz PostgreSQL: $PG_IMAGE_FILE"
+	fi
 else
 	if [[ "$ADMINAXIS_VERSION" == latest ]]; then rel_path="latest"; else rel_path="tags/${ADMINAXIS_VERSION}"; fi
 	if [[ -n "${GITHUB_TOKEN:-}" ]]; then
@@ -407,8 +417,9 @@ else
 		gh_api "/repos/${REPO}/releases/${rel_path}" >"$tmp/release.json" ||
 			die "nie mogę odczytać wydania $ADMINAXIS_VERSION z github.com/$REPO (sprawdź GITHUB_TOKEN)"
 		tag="$(jq -r .tag_name "$tmp/release.json")"
-		for name in "$ASSET" "$LDAP_ASSET" SHA256SUMS; do
+		for name in "$ASSET" "$LDAP_ASSET" "$PG_ASSET" SHA256SUMS; do
 			id="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .id' "$tmp/release.json")"
+			if [[ -z "$id" && "$name" == "$PG_ASSET" ]]; then continue; fi # wydania sprzed v0.5.0
 			[[ -n "$id" ]] || die "wydanie $tag nie zawiera pliku $name"
 			gh_api "/repos/${REPO}/releases/assets/${id}" application/octet-stream >"$tmp/$name"
 		done
@@ -422,16 +433,30 @@ else
 			curl -fsSL --retry 3 "$base/$name" -o "$tmp/$name" ||
 				die "nie mogę pobrać $base/$name – sprawdź połączenie z internetem i czy wersja $ADMINAXIS_VERSION istnieje (github.com/$REPO/releases)"
 		done
+		# Obraz bazy danych jest w wydaniach od v0.5.0.
+		if grep -q " ${PG_ASSET}\$" "$tmp/SHA256SUMS"; then
+			curl -fsSL --retry 3 "$base/$PG_ASSET" -o "$tmp/$PG_ASSET" ||
+				die "nie mogę pobrać $base/$PG_ASSET – sprawdź połączenie z internetem"
+		fi
 	fi
-	for name in "$ASSET" "$LDAP_ASSET"; do
+	names=("$ASSET" "$LDAP_ASSET")
+	[[ -f "$tmp/$PG_ASSET" ]] && names+=("$PG_ASSET")
+	for name in "${names[@]}"; do
 		(cd "$tmp" && grep " ${name}\$" SHA256SUMS | sha256sum -c --quiet -) ||
 			die "suma kontrolna SHA-256 pliku $name się nie zgadza – plik uszkodzony albo podmieniony"
 	done
 	mv "$tmp/$ASSET" "$tmp/adminaxis"
-	ok "pobrano AdminAxis i obraz OpenLDAP, sumy kontrolne SHA-256 zgodne"
+	ok "pobrano AdminAxis i obrazy usług, sumy kontrolne SHA-256 zgodne"
 fi
 chmod 0755 "$tmp/adminaxis"
 "$tmp/adminaxis" version >/dev/null || die "pobrana binarka nie uruchamia się na tym systemie"
+# Wersje od v0.5.0 mają bazę danych (polecenie "db") i potrzebują jej obrazu.
+WITH_DB=0
+if "$tmp/adminaxis" db --help >/dev/null 2>&1; then
+	WITH_DB=1
+	[[ -f "$tmp/$PG_ASSET" ]] ||
+		die "brak obrazu PostgreSQL – z --binary/--binary-url podaj też --postgres-image PLIK"
+fi
 was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
 install -m 0755 "$tmp/adminaxis" "$INSTALL_BIN"
@@ -493,6 +518,20 @@ if ! ADMINAXIS_ADMIN_PASSWORD="$init_pw" "$INSTALL_BIN" ldap deploy --image-arch
 fi
 unset init_pw
 ok "OpenLDAP działa w k3s (przestrzeń nazw adminaxis-system)"
+
+if [[ $WITH_DB -eq 1 ]]; then
+	step "Baza danych (PostgreSQL w k3s)"
+	# Jak przy OpenLDAP: tworzy, aktualizuje po zmianie wersji, działającej nie
+	# rusza, a istniejącą, która nie działa, instalator próbuje naprawić.
+	if ! "$INSTALL_BIN" db deploy --image-archive "$tmp/$PG_ASSET" 2>&1 | sed 's/^/    /'; then
+		[[ -e "${CONF_DIR}/db.json" ]] ||
+			die "wdrożenie bazy danych nie powiodło się – szczegóły wyżej; po usunięciu przyczyny uruchom instalator ponownie"
+		warn "baza danych istnieje, ale nie działa – próbuję ją naprawić (dane zostają)"
+		"$INSTALL_BIN" db repair --image-archive "$tmp/$PG_ASSET" 2>&1 | sed 's/^/    /' ||
+			die "naprawa bazy danych nie powiodła się – szczegóły wyżej (diagnoza: sudo adminaxis db status, sudo adminaxis db logs)"
+	fi
+	ok "baza danych działa w k3s (przestrzeń nazw adminaxis-system)"
+fi
 
 cat >"$UNIT_FILE" <<'EOF'
 [Unit]
@@ -596,6 +635,8 @@ cat <<EOF
     sudo adminaxis ldap status            stan katalogu użytkowników (OpenLDAP)
     sudo adminaxis ldap repair            naprawa OpenLDAP (dane zostają)
     sudo adminaxis ldap reset-admin-password   nowe hasło konta 0
+    sudo adminaxis db status              stan bazy danych (PostgreSQL)
+    sudo adminaxis db repair              naprawa bazy danych (dane zostają)
     sudo k3s kubectl get pods -A          stan klastra k3s
 
   Panelu webowego jeszcze nie ma – na razie API i CLI.

@@ -172,8 +172,13 @@ func explain(err error) error {
 		}
 	case connect.CodeUnavailable:
 		var ce *connect.Error
-		if errors.As(err, &ce) && ce.Message() == "user directory unavailable" {
-			return errors.New("katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+		if errors.As(err, &ce) {
+			switch ce.Message() {
+			case "user directory unavailable":
+				return errors.New("katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+			case "session store unavailable":
+				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
+			}
 		}
 		return fmt.Errorf("serwer niedostępny: %w", err)
 	}

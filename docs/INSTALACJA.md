@@ -15,12 +15,14 @@ Serwer Proxmox (host) – bez zmian
 └── VM „adminaxis” (Rocky Linux 9)
     ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie; wbudowany router HTTP Traefik wyłączony)
     │   ├── OpenLDAP – wewnętrzny katalog użytkowników z kontem 0 (tylko wewnątrz VM)
+    │   ├── PostgreSQL – baza danych AdminAxis: sesje, później role i dane modułów (tylko wewnątrz VM)
     │   └── w przyszłości: step-ca, moduły
     └── usługa systemd „adminaxis” – Control Plane (API na porcie 8443, HTTPS)
 ```
 
 - **k3s** to lekki Kubernetes. AdminAxis od początku działa na nim, żeby później nie przenosić usług pod działającą firmą.
 - **Control Plane** to jeden plik `adminaxis` uruchamiany przez systemd **obok** k3s, nie w nim – bo to on będzie instalował i naprawiał k3s.
+- **Baza danych PostgreSQL** powstaje przy każdej instalacji. Na razie trzyma sesje logowania (restart AdminAxis albo całej VM nikogo nie wylogowuje); później role, uprawnienia i dane modułów.
 - **Wewnętrzny OpenLDAP** powstaje przy każdej instalacji. Są w nim konta użytkowników i **konto 0** (`admin`) – pierwszy administrator. Później będzie można dołączyć Active Directory albo zewnętrzny LDAP, ale konto 0 zawsze zostaje w wewnętrznym katalogu, więc awaria AD nie odetnie dostępu do AdminAxis.
 
 > Kontenery LXC nie są obsługiwane – k3s wymagałby w nich zmian w jądrze i konfiguracji hosta Proxmox. Instalator uruchomiony w kontenerze zatrzyma się z komunikatem.
@@ -212,6 +214,8 @@ Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np.
 | Ustawienia k3s od AdminAxis (np. wyłączony Traefik) | `/etc/rancher/k3s/config.yaml.d/50-adminaxis.yaml` |
 | Konta użytkowników | wewnętrzny OpenLDAP w k3s (przestrzeń nazw `adminaxis-system`), dane w `/var/lib/rancher/k3s/storage/` |
 | Połączenie z OpenLDAP (hasło konta serwisowego) | `/etc/adminaxis/ldap.json` (tylko root) |
+| Baza danych (sesje, później role i dane modułów) | PostgreSQL w k3s (przestrzeń nazw `adminaxis-system`), dane w `/var/lib/rancher/k3s/storage/` |
+| Połączenie z bazą danych (hasło) | `/etc/adminaxis/db.json` (tylko root) |
 | Tymczasowe wewnętrzne CA (do czasu step-ca) | `/var/lib/adminaxis/ca/` (tylko root) |
 | Certyfikat HTTPS (tymczasowy, samopodpisany) | `/var/lib/adminaxis/tls/` |
 | Usługa | `adminaxis.service` (systemd) |
@@ -262,6 +266,20 @@ OpenLDAP nie jest wystawiony na zewnątrz VM: przyjmuje tylko szyfrowane połąc
 
 Z sieci widać tylko port **8443** (AdminAxis) i **22** (SSH). Traefik – wbudowany w k3s router HTTP, który otwierałby porty 80 i 443 z pominięciem zapory – jest wyłączony, dopóki nie będą go potrzebowały moduły. Instalator wyłącza go także w instalacjach sprzed v0.3.1.
 
+### Baza danych (PostgreSQL) – stan i naprawa
+
+Tak jak przy OpenLDAP – lokalnie na serwerze, bez logowania do AdminAxis.
+
+| Polecenie | Co robi |
+|---|---|
+| `sudo adminaxis db status` | stan kontenera i dysku, test szyfrowanego połączenia, wersja schematu bazy, liczba aktywnych sesji |
+| `sudo adminaxis db logs` | ostatnie logi PostgreSQL (`--tail 300` – więcej) |
+| `sudo adminaxis db repair` | ponownie wdraża bazę, odnawia certyfikat, ustawia hasło połączenia, restartuje kontener; **dane zostają** |
+
+Baza przyjmuje tylko szyfrowane połączenia (TLS) i tylko od AdminAxis; konto administratora bazy nie loguje się przez sieć w ogóle. Struktura bazy jest aktualizowana automatycznie przy starcie nowej wersji AdminAxis.
+
+Po restarcie VM AdminAxis czeka na bazę (zwykle ok. 30–40 s od startu systemu), zanim zacznie przyjmować logowania.
+
 ### Dostęp z innego komputera w sieci
 
 API jest dostępne pod `https://<adres-VM>:8443`. Certyfikat jest na razie samopodpisany (docelowo wyda go step-ca), więc na drugim komputerze trzeba wskazać go ręcznie:
@@ -273,7 +291,7 @@ adminaxis login --server https://<adres-VM>:8443 --ca-cert adminaxis-ca.pem
 
 ### Kopia zapasowa
 
-Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zaplanowane zadanie w **Datacenter → Backup**). Kopia VM obejmuje też konta z OpenLDAP.
+Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zaplanowane zadanie w **Datacenter → Backup**). Kopia VM obejmuje też konta z OpenLDAP i bazę danych.
 
 ## 5. Aktualizacja i odinstalowanie
 
@@ -283,12 +301,12 @@ Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zapla
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
-Pobierze najnowszą wersję, zrestartuje usługę, zaktualizuje OpenLDAP i **zachowa konta i hasła**. Przy aktualizacji z wersji bez OpenLDAP (do v0.2.0) konto 0 zostanie utworzone w OpenLDAP z dotychczasowym hasłem. k3s, który już działa, zostaje bez zmian. Działającego OpenLDAP w tej samej wersji instalator nie rusza; jeśli OpenLDAP istnieje, ale nie działa, instalator sam go naprawia (`ldap repair`). Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
+Pobierze najnowszą wersję, zrestartuje usługę, zaktualizuje OpenLDAP i bazę danych i **zachowa konta, hasła i dane**. Przy aktualizacji z wersji bez bazy danych (do v0.4.x) baza zostanie utworzona; zalogowanych trzeba będzie raz zalogować ponownie. Przy aktualizacji z wersji bez OpenLDAP (do v0.2.0) konto 0 zostanie utworzone w OpenLDAP z dotychczasowym hasłem. k3s, który już działa, zostaje bez zmian. Działającego OpenLDAP w tej samej wersji instalator nie rusza; jeśli OpenLDAP istnieje, ale nie działa, instalator sam go naprawia (`ldap repair`). Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
 
 **Odinstalowanie** (w VM):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall       # AdminAxis razem z OpenLDAP i kontami (k3s zostaje)
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall       # AdminAxis razem z OpenLDAP, bazą danych i kontami (k3s zostaje)
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall-all   # AdminAxis + k3s
 ```
 
@@ -332,4 +350,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9**, SELinux włączony – **wewnętrzny OpenLDAP** | ✅ instalacja z OpenLDAP w k3s; logowanie konta 0 przez LDAP; nowe konto przez API; konto bez roli administratora nie może zakładać kont; LDAP niewidoczny z zewnątrz; awaria (usunięty kontener) → `ldap status` wykrywa, `ldap repair` naprawia w kilka sekund, konta zostają; `reset-admin-password`; restart VM (logowanie ok. 12 s po starcie, konta zostają); odinstalowanie i czysta reinstalacja |
 | VM KVM, **Rocky Linux 9.9** – v0.3.1 | ✅ czysta instalacja bez Traefika (porty 80/443 zamknięte); instalacja z Traefikiem zaktualizowana – Traefik usunięty, konta zostają; uszkodzony (pusty) `ldap.json` po twardym wyłączeniu VM – `ldap repair` odtwarza konfigurację w 3 s, konta i hasła zostają |
 | VM KVM, **Rocky Linux 9.9** – v0.4.0 (role, wybór trybu) | ✅ aktualizacja instalacji z kontami: stan „nieskonfigurowany”, logować może się tylko konto 0; `directory setup internal`; stare konto bez roli nie loguje się; nadanie `AASuper` w OpenLDAP – logowanie działa; nowe konto bez roli – logowanie odrzucone; tryb zapamiętany po restarcie usługi |
+| VM KVM, **Rocky Linux 9.9** – v0.5.0 (**PostgreSQL**) | ✅ czysta instalacja w 3 min (k3s, OpenLDAP, PostgreSQL; baza zajmuje ok. 45 MB RAM); aktualizacja instalacji z kontami – baza utworzona, schemat zaktualizowany przy starcie; **sesja przetrwała restart usługi i restart całej VM** (AdminAxis czeka na bazę); `db deploy` na działającej bazie nic nie zmienia; usunięty kontener bazy – instalator sam naprawia, sesje zostają; uszkodzony `db.json` – odtworzony z nowym hasłem, sesje zostają; połączenie tylko przez TLS z weryfikacją certyfikatu, administrator bazy bez dostępu z sieci; odinstalowanie usuwa bazę i obrazy |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

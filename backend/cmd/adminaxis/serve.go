@@ -13,10 +13,13 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
 	"github.com/BioNature/adminaxis/backend/internal/password"
+	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 )
 
@@ -35,6 +38,7 @@ func newServeCmd() *cobra.Command {
 		debug      bool
 		ldapConfig string
 		dirConfig  string
+		dbConfig   string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -45,7 +49,9 @@ Bez --tls-cert/--tls-key używany jest certyfikat deweloperski z katalogu
 --dev-cert-dir (tworzony przy pierwszym uruchomieniu).
 
 Użytkownicy są w wewnętrznym OpenLDAP w k3s, jeśli istnieje jego
-konfiguracja (--ldap-config, tworzy ją "adminaxis ldap deploy").
+konfiguracja (--ldap-config, tworzy ją "adminaxis ldap deploy"). Sesje są w
+bazie PostgreSQL, jeśli istnieje jej konfiguracja (--db-config, tworzy ją
+"adminaxis db deploy"); przy starcie schemat bazy jest aktualizowany.
 
 Bez niej (praca deweloperska) użytkownicy są trzymani w pamięci i znikają po
 restarcie; konto 0 dostaje wtedy hasło ze zmiennej ` + envAdminPassword + `,
@@ -73,7 +79,12 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			if !settings.Configured() {
 				log.Warn("user directory not configured yet: only account 0 can log in", "settings", dirConfig)
 			}
-			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Logger: log})
+			sessions, closeDB, err := openSessions(cmd.Context(), dbConfig, sessionTTL, log)
+			if err != nil {
+				return err
+			}
+			defer closeDB()
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
 	}
@@ -85,6 +96,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 	f.StringVar(&adminUser, "admin-user", "admin", "login konta 0 (tylko katalog w pamięci)")
 	f.StringVar(&ldapConfig, "ldap-config", ldapsys.DefaultConfigPath, "konfiguracja wewnętrznego OpenLDAP")
 	f.StringVar(&dirConfig, "directory-settings", defaultDirectorySettings(), "wybrany tryb bazy użytkowników")
+	f.StringVar(&dbConfig, "db-config", pgsys.DefaultConfigPath, "konfiguracja bazy danych PostgreSQL")
 	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
 	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
 	return cmd
@@ -182,4 +194,47 @@ func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error
 	}
 	log.Info("in-memory directory ready", "account0", adminUser)
 	return directory.NewMemory(account0), nil
+}
+
+// openSessions uses PostgreSQL when it has been deployed on this machine and
+// brings its schema up to date; otherwise sessions are kept in memory
+// (development). After a reboot the database may start later than this
+// service, so it is waited for; if it stays down the service exits and
+// systemd starts it again.
+func openSessions(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (auth.SessionStore, func(), error) {
+	cfg, err := pgsys.LoadConfig(dbConfig)
+	if errors.Is(err, os.ErrNotExist) {
+		log.Warn("no database configuration, sessions are kept in memory (development only)", "path", dbConfig)
+		return nil, func() {}, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
+	}
+	pool, err := cfg.Open(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		applied, err := db.Migrate(ctx, pool)
+		if err == nil {
+			if len(applied) > 0 {
+				log.Info("database schema updated", "migrations", applied)
+			}
+			break
+		}
+		if errors.Is(err, db.ErrNewerSchema) || time.Now().After(deadline) {
+			pool.Close()
+			return nil, nil, fmt.Errorf("baza danych: %w (sprawdź: sudo adminaxis db status)", err)
+		}
+		log.Warn("database not reachable yet, retrying", "addr", cfg.Addr, "err", err)
+		select {
+		case <-ctx.Done():
+			pool.Close()
+			return nil, nil, ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
+	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
+	return db.NewSessions(pool, ttl), pool.Close, nil
 }

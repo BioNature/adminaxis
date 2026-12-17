@@ -50,7 +50,16 @@ jobs:
               --output type=docker,dest=../dist/adminaxis-openldap-linux-$arch.tar \
               ../images/openldap
           done
-          cd ../dist && sha256sum adminaxis-linux-* adminaxis-openldap-linux-* > SHA256SUMS && cat SHA256SUMS
+          # Official PostgreSQL image, renamed and shipped as a file.
+          pg_source=$(cat ../images/postgres/source)
+          for arch in amd64 arm64; do
+            docker pull --platform linux/$arch "$pg_source"
+            docker tag "$pg_source" localhost/adminaxis-postgres:${VERSION}
+            # Compressed: 1/3 of the size; k3s imports .tar.gz directly.
+            docker save localhost/adminaxis-postgres:${VERSION} | gzip -9 > ../dist/adminaxis-postgres-linux-$arch.tar.gz
+            docker rmi localhost/adminaxis-postgres:${VERSION} "$pg_source"
+          done
+          cd ../dist && sha256sum adminaxis-linux-* adminaxis-openldap-linux-* adminaxis-postgres-linux-* > SHA256SUMS && cat SHA256SUMS
 
       - name: Publish release
         env:

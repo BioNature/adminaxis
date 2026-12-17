@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BioNature/adminaxis/backend/internal/k3s"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
 )
 
@@ -72,10 +73,10 @@ func TestCertExpiresWithin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if certExpiresWithin(certPEM, 60*24*time.Hour) {
+	if k3s.CertExpiresWithin(certPEM, 60*24*time.Hour) {
 		t.Error("90-day certificate reported as expiring within 60 days")
 	}
-	if !certExpiresWithin(certPEM, 100*24*time.Hour) || !certExpiresWithin(nil, time.Hour) {
+	if !k3s.CertExpiresWithin(certPEM, 100*24*time.Hour) || !k3s.CertExpiresWithin(nil, time.Hour) {
 		t.Error("expiring or missing certificate not reported")
 	}
 }

@@ -17,7 +17,7 @@ import (
 
 // Service implements AuthService.
 type Service struct {
-	sessions *Sessions
+	sessions SessionStore
 	dir      directory.Directory
 	state    DirectoryState
 	log      *slog.Logger
@@ -31,7 +31,7 @@ type DirectoryState interface {
 var _ adminaxisv1connect.AuthServiceHandler = (*Service)(nil)
 
 // NewService returns an AuthService.
-func NewService(sessions *Sessions, dir directory.Directory, state DirectoryState, log *slog.Logger) *Service {
+func NewService(sessions SessionStore, dir directory.Directory, state DirectoryState, log *slog.Logger) *Service {
 	return &Service{sessions: sessions, dir: dir, state: state, log: log}
 }
 
@@ -71,12 +71,13 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 		return nil, err
 	}
 
-	token, expires, err := s.sessions.Create(user.Username)
+	token, expires, err := s.sessions.Create(ctx, user.Username)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not create session").WithCause(err)
+		s.log.ErrorContext(ctx, "could not create session", "err", err)
+		return nil, connect.NewError(connect.CodeUnavailable, "session store unavailable")
 	}
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
-		info.ResponseHeader().Add("Set-Cookie", sessionCookie(token, int(s.sessions.ttl.Seconds())))
+		info.ResponseHeader().Add("Set-Cookie", sessionCookie(token, int(s.sessions.TTL().Seconds())))
 	}
 	s.log.InfoContext(ctx, "login", "user", user.Username)
 	return &adminaxisv1.LoginResponse{
@@ -91,7 +92,10 @@ func (s *Service) Logout(ctx context.Context, _ *adminaxisv1.LogoutRequest) (*ad
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 	}
-	s.sessions.Delete(p.Token)
+	if err := s.sessions.Delete(ctx, p.Token); err != nil {
+		s.log.ErrorContext(ctx, "could not end session", "err", err)
+		return nil, connect.NewError(connect.CodeUnavailable, "session store unavailable")
+	}
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		info.ResponseHeader().Add("Set-Cookie", sessionCookie("", -1))
 	}

@@ -52,7 +52,7 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 // NewInterceptor returns the server interceptor that authorizes every call
 // according to policy. It runs before the request message is decoded, so
 // unauthenticated callers cannot make the server do any payload work.
-func NewInterceptor(sessions *Sessions, dir directory.Directory, state DirectoryState, policy Policy, log *slog.Logger) connect.ServerInterceptor {
+func NewInterceptor(sessions SessionStore, dir directory.Directory, state DirectoryState, policy Policy, log *slog.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
 			access := policy[spec.Procedure]
@@ -64,13 +64,17 @@ func NewInterceptor(sessions *Sessions, dir directory.Directory, state Directory
 				return connect.NewError(connect.CodeInternal, "missing call info")
 			}
 			token := TokenFromHeader(info.RequestHeader())
-			username, ok := sessions.Lookup(token)
+			username, ok, err := sessions.Lookup(ctx, token)
+			if err != nil {
+				log.ErrorContext(ctx, "session store unavailable", "err", err)
+				return connect.NewError(connect.CodeUnavailable, "session store unavailable")
+			}
 			if !ok {
 				return connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 			}
 			user, err := dir.GetUser(ctx, username)
 			if errors.Is(err, directory.ErrNotFound) {
-				sessions.Delete(token) // the account was removed
+				_ = sessions.Delete(ctx, token) // the account was removed
 				return connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 			}
 			if err != nil {
@@ -80,7 +84,7 @@ func NewInterceptor(sessions *Sessions, dir directory.Directory, state Directory
 			// Roles are read on every call, so taking a role away (or a mode
 			// change) ends the session immediately.
 			if loginRefusal(user, state) != nil {
-				sessions.Delete(token)
+				_ = sessions.Delete(ctx, token)
 				return connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 			}
 			if !state.Configured() && !worksUnconfigured(spec.Procedure) {

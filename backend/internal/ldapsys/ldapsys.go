@@ -12,13 +12,10 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"text/template"
@@ -29,6 +26,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/pki"
 
 	"github.com/BioNature/adminaxis/backend/internal/fsutil"
+	"github.com/BioNature/adminaxis/backend/internal/k3s"
 )
 
 const (
@@ -38,10 +36,9 @@ const (
 	DefaultAdminGroup = "AASuper"
 	ImageRepo         = "localhost/adminaxis-openldap"
 
-	Namespace  = "adminaxis-system"
+	Namespace  = k3s.Namespace
 	Name       = "openldap"
 	ServerName = Name + "." + Namespace + ".svc"
-	k3sConfig  = "/etc/rancher/k3s/k3s.yaml"
 
 	leafCert     = "openldap.crt"
 	leafKey      = "openldap.key"
@@ -246,8 +243,8 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 
 	if o.ImageArchive != "" {
 		d.logf("Importuję obraz OpenLDAP do k3s…")
-		if out, err := exec.CommandContext(ctx, "k3s", "ctr", "-n", "k8s.io", "images", "import", o.ImageArchive).CombinedOutput(); err != nil {
-			return r, fmt.Errorf("import obrazu: %v: %s", err, bytes.TrimSpace(out))
+		if err := k3s.ImportImage(ctx, o.ImageArchive); err != nil {
+			return r, err
 		}
 	}
 
@@ -256,28 +253,24 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		return r, err
 	}
 	d.logf("Wdrażam OpenLDAP w k3s (przestrzeń nazw %s)…", Namespace)
-	applied, err := kubectl(ctx, manifest, "apply", "-f", "-")
+	created, err := k3s.Apply(ctx, manifest, Name)
 	if err != nil {
 		return r, err
 	}
 	// A StatefulSet created just now starts with the new settings anyway;
-	// restarting it at once is refused by kubectl ("restart has already
-	// been triggered within the past second").
-	created := strings.Contains(applied, "statefulset.apps/"+Name+" created")
+	// restarting it at once is refused by kubectl.
 	if (renewed || o.Restart || newServicePassword) && !created {
-		if err := restartStatefulSet(ctx); err != nil {
+		if err := k3s.RestartStatefulSet(ctx, Name); err != nil {
 			return r, err
 		}
 	}
 	d.logf("Czekam, aż OpenLDAP będzie gotowy…")
-	if _, err := kubectl(ctx, nil, "-n", Namespace, "rollout", "status", "statefulset/"+Name, "--timeout=300s"); err != nil {
+	if err := k3s.WaitReady(ctx, Name); err != nil {
 		return r, fmt.Errorf("OpenLDAP nie wystartował: %w (sprawdź: sudo adminaxis ldap logs)", err)
 	}
-	ip, err := kubectl(ctx, nil, "-n", Namespace, "get", "service", Name, "-o", "jsonpath={.spec.clusterIP}")
-	if err != nil {
+	if cfg.Addr, err = k3s.ServiceAddr(ctx, Name, "636"); err != nil {
 		return r, err
 	}
-	cfg.Addr = net.JoinHostPort(strings.TrimSpace(ip), "636")
 	if err := SaveConfig(d.ConfigPath, cfg); err != nil {
 		return r, err
 	}
@@ -315,30 +308,10 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 	return r, nil
 }
 
-// kubectl runs kubectl (or "k3s kubectl") with the k3s admin kubeconfig.
-func kubectl(ctx context.Context, stdin []byte, args ...string) (string, error) {
-	name, full := "kubectl", args
-	if _, err := exec.LookPath("kubectl"); err != nil {
-		name, full = "k3s", append([]string{"kubectl"}, args...)
-	}
-	cmd := exec.CommandContext(ctx, name, full...)
-	cmd.Env = os.Environ()
-	if os.Getenv("KUBECONFIG") == "" {
-		cmd.Env = append(cmd.Env, "KUBECONFIG="+k3sConfig)
-	}
-	if stdin != nil {
-		cmd.Stdin = bytes.NewReader(stdin)
-	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("kubectl %s: %v: %s", strings.Join(args, " "), err, bytes.TrimSpace(stderr.Bytes()))
-	}
-	return stdout.String(), nil
-}
-
 // Kubectl exposes kubectl for the status and logs commands.
-func Kubectl(ctx context.Context, args ...string) (string, error) { return kubectl(ctx, nil, args...) }
+func Kubectl(ctx context.Context, args ...string) (string, error) {
+	return k3s.Kubectl(ctx, nil, args...)
+}
 
 //go:embed openldap.yaml.tmpl
 var manifestTemplate string
@@ -365,16 +338,11 @@ func Render(cfg Config, certPEM, keyPEM, caPEM []byte) ([]byte, error) {
 		"TLSCert":          b64(certPEM),
 		"TLSKey":           b64(keyPEM),
 		"CACert":           b64(caPEM),
-		"BaseDNQuoted":     jsonString(cfg.BaseDN),
-		"ServerNameQuoted": jsonString(ServerName),
-		"ProbeQuoted":      jsonString(probeScript),
+		"BaseDNQuoted":     k3s.JSONString(cfg.BaseDN),
+		"ServerNameQuoted": k3s.JSONString(ServerName),
+		"ProbeQuoted":      k3s.JSONString(probeScript),
 	})
 	return buf.Bytes(), err
-}
-
-func jsonString(s string) string {
-	b, _ := json.Marshal(s)
-	return string(b)
 }
 
 // State is what Check found on the server.
@@ -435,35 +403,8 @@ func (d *Deployer) Check(ctx context.Context, image string) (State, Config, erro
 		return Outdated, cfg, nil
 	}
 	certPEM, _ := os.ReadFile(filepath.Join(d.CADir, leafCert))
-	if certExpiresWithin(certPEM, renewMargin) {
+	if k3s.CertExpiresWithin(certPEM, renewMargin) {
 		return Outdated, cfg, nil
 	}
 	return Healthy, cfg, nil
-}
-
-func certExpiresWithin(certPEM []byte, margin time.Duration) bool {
-	block, _ := pem.Decode(certPEM)
-	if block == nil {
-		return true
-	}
-	c, err := x509.ParseCertificate(block.Bytes)
-	return err != nil || time.Until(c.NotAfter) < margin
-}
-
-// restartStatefulSet restarts the OpenLDAP pods. kubectl refuses a second
-// restart within the same second, so that case is retried after a pause.
-func restartStatefulSet(ctx context.Context) error {
-	var err error
-	for range 3 {
-		if _, err = kubectl(ctx, nil, "-n", Namespace, "rollout", "restart", "statefulset/"+Name); err == nil ||
-			!strings.Contains(err.Error(), "within the past second") {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(2 * time.Second):
-		}
-	}
-	return err
 }

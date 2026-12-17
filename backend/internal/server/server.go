@@ -41,7 +41,9 @@ type Config struct {
 	// Settings holds the chosen user directory mode.
 	Settings   *dirsettings.Store
 	SessionTTL time.Duration
-	Logger     *slog.Logger
+	// Sessions stores login sessions; nil means in memory (lost on restart).
+	Sessions auth.SessionStore
+	Logger   *slog.Logger
 }
 
 // NewHandler returns the http.Handler serving the whole API.
@@ -54,7 +56,10 @@ func NewHandler(cfg Config) http.Handler {
 	if ttl <= 0 {
 		ttl = 12 * time.Hour
 	}
-	sessions := auth.NewSessions(ttl)
+	sessions := cfg.Sessions
+	if sessions == nil {
+		sessions = auth.NewMemorySessions(ttl)
+	}
 
 	srv := connect.NewServer(
 		recoverInterceptor(log),

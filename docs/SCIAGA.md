@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.4.1). Wszystko wpisujesz w VM, na swoim koncie (np. `TWOJ-LOGIN`). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.5.0). Wszystko wpisujesz w VM, na swoim koncie (np. `TWOJ-LOGIN`). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -74,7 +74,7 @@ Hasło nowego konta wpisujesz dwa razy (minimum 12 znaków).
 | Konta 0 nie da się „zdegradować” | `users set-roles admin` | błąd: konto 0 ma zawsze wszystkie uprawnienia |
 | Tryb wybiera się raz | `directory setup internal` drugi raz | błąd: baza już skonfigurowana |
 | Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło | czytelne błędy po polsku |
-| Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja wygasła (sesje są w pamięci – to znane, tymczasowe); po `login` wszystko jest, tryb zapamiętany |
+| Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
 
 ## 6. OpenLDAP (polecenia serwisowe, wymagają sudo)
@@ -93,6 +93,25 @@ sudo k3s kubectl -n adminaxis-system delete statefulset openldap
 adminaxis users list                       # błąd: katalog niedostępny
 sudo adminaxis ldap repair
 adminaxis users list                       # wszystko wraca
+```
+
+## 6a. Baza danych PostgreSQL (wymagają sudo)
+
+```bash
+sudo adminaxis db status                   # stan, szyfrowane połączenie, wersja schematu, aktywne sesje
+sudo adminaxis db logs --tail 50           # logi PostgreSQL
+sudo adminaxis db repair                   # naprawa, dane zostają
+```
+
+Test: sesja przetrwa restart. Zaloguj się (`adminaxis login`), potem `sudo systemctl restart adminaxis` albo nawet `sudo reboot` – po chwili `adminaxis whoami` działa bez ponownego logowania.
+
+Test awarii bazy:
+
+```bash
+sudo k3s kubectl -n adminaxis-system delete statefulset postgres
+adminaxis whoami                           # błąd: baza danych nie odpowiada
+sudo adminaxis db repair
+adminaxis whoami                           # działa, sesja została
 ```
 
 ## 7. Usługa i klaster

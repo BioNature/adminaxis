@@ -101,15 +101,15 @@ func reportDeploy(r ldapsys.Result) {
 	}
 	fmt.Printf("OpenLDAP działa: %s (%s), katalog %s\n", r.Config.Addr, r.Config.ServerName, r.Config.BaseDN)
 	if r.AddrChanged || r.Recovered {
-		restartControlPlane()
+		restartControlPlane("OpenLDAP")
 	}
 }
 
 // restartControlPlane makes a running Control Plane pick up a new LDAP
 // address. Nothing happens when the service is not running (installation).
-func restartControlPlane() {
+func restartControlPlane(what string) {
 	if err := exec.Command("systemctl", "try-restart", "adminaxis.service").Run(); err == nil {
-		fmt.Println("Zrestartowano usługę adminaxis, żeby użyła nowej konfiguracji OpenLDAP.")
+		fmt.Printf("Zrestartowano usługę adminaxis, żeby użyła nowej konfiguracji (%s).\n", what)
 	}
 }
 
