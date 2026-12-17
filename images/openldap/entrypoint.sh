@@ -66,6 +66,7 @@ CONF
 # slapd reserves memory for every possible file descriptor. Container runtimes
 # (containerd in k3s) allow about a billion, which gets slapd OOM-killed at
 # start; a few thousand connections is plenty for one company.
+# shellcheck disable=SC3045 # busybox ash in Alpine supports ulimit -n
 ulimit -n 4096
 
 exec /usr/sbin/slapd -d stats -h "ldaps://:1636/" -f "$CONF"
