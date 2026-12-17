@@ -26,10 +26,10 @@ docs/INSTALACJA.md    instrukcja instalacji
 
 ## Instalacja na serwerze
 
-Jeden węzeł k3s w maszynie wirtualnej (np. VM w Proxmoxie, Rocky Linux 9) albo na zwykłym serwerze. Kontenery LXC nie są obsługiwane. Przygotowanie VM i instrukcja krok po kroku: **[docs/INSTALACJA.md](docs/INSTALACJA.md)**. W skrócie, w VM jako root:
+Jeden węzeł k3s w maszynie wirtualnej (np. VM w Proxmoxie, Rocky Linux 9) albo na zwykłym serwerze. Kontenery LXC nie są obsługiwane. Przygotowanie VM i instrukcja krok po kroku: **[docs/INSTALACJA.md](docs/INSTALACJA.md)**. W skrócie, w VM na koncie z grupy `wheel`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
 ## Wydanie nowej wersji

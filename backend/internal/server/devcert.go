@@ -41,7 +41,9 @@ func EnsureDevCert(dir string) (tls.Certificate, string, error) {
 }
 
 func writeDevCert(dir, certPath, keyPath string) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	// The directory and cert.pem are world-readable so that "adminaxis login"
+	// works for a regular (wheel) user; only key.pem is private (0600).
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

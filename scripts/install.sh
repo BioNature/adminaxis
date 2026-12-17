@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # AdminAxis – instalator pojedynczego węzła (k3s + Control Plane).
 #
-# Uruchamiany jako root w maszynie wirtualnej (np. VM w Proxmoxie) albo na
+# Uruchamiany przez sudo (użytkownik z grupy wheel/sudo) albo jako root,
+# w maszynie wirtualnej (np. VM w Proxmoxie) albo na
 # zwykłym serwerze. Wymagania wobec VM: docs/INSTALACJA.md, punkt 2.
 # Kontenery (LXC, Docker itp.) nie są obsługiwane.
 #
-#   curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 #
 # Co robi:
 #   1. sprawdza system (dystrybucja, architektura, RAM, dysk, porty),
@@ -80,6 +81,20 @@ Zmienne środowiskowe:
 EOF
 }
 
+# Dowiązanie /usr/bin/NAZWA -> /usr/local/bin/NAZWA. Nie nadpisuje programu
+# z pakietu systemowego o tej samej nazwie.
+add_link() {
+	local src="/usr/local/bin/$1" dst="/usr/bin/$1"
+	[[ -e "$src" ]] || return 0
+	if [[ -L "$dst" || ! -e "$dst" ]]; then
+		ln -sfn "$src" "$dst"
+	fi
+}
+remove_link() {
+	local dst="/usr/bin/$1"
+	if [[ -L "$dst" && "$(readlink "$dst")" == "/usr/local/bin/$1" ]]; then rm -f "$dst"; fi
+}
+
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--version) ADMINAXIS_VERSION="${2:?brak wartości dla --version}"; shift 2 ;;
@@ -95,7 +110,7 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
-[[ $EUID -eq 0 ]] || die "uruchom jako root (np. sudo bash install.sh)"
+[[ $EUID -eq 0 ]] || die "potrzebne uprawnienia administratora – uruchom przez sudo: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | sudo bash"
 
 # Wszystko, co widać na ekranie, trafia też do logu.
 # Log zawiera hasło konta 0 (podsumowanie na końcu), więc tylko dla root.
@@ -111,12 +126,15 @@ if [[ $UNINSTALL -eq 1 ]]; then
 	step "Usuwanie AdminAxis"
 	systemctl disable --now adminaxis.service 2>/dev/null || true
 	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh
+	remove_link adminaxis
 	systemctl daemon-reload
 	rm -rf "$CONF_DIR" "$DATA_DIR"
 	ok "usunięto usługę, binarkę, konfigurację i dane AdminAxis"
 	if [[ $UNINSTALL_K3S -eq 1 ]]; then
 		if [[ -x /usr/local/bin/k3s-uninstall.sh ]]; then
 			/usr/local/bin/k3s-uninstall.sh
+			remove_link k3s
+			remove_link kubectl
 			ok "usunięto k3s"
 		else
 			info "k3s nie jest zainstalowany"
@@ -347,18 +365,21 @@ was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
 install -m 0755 "$tmp/adminaxis" "$INSTALL_BIN"
 ok "zainstalowano $INSTALL_BIN ($("$INSTALL_BIN" version))"
-# Na Rocky/RHEL PATH roota nie zawiera /usr/local/bin (tam są adminaxis i k3s).
-cat >/etc/profile.d/adminaxis.sh <<'EOF'
-# AdminAxis: polecenia adminaxis, k3s i kubectl są w /usr/local/bin
-case ":$PATH:" in *:/usr/local/bin:*) ;; *) PATH="$PATH:/usr/local/bin"; export PATH ;; esac
-EOF
-PATH_NOTE=0
-case ":$PATH:" in *:/usr/local/bin:*) ;; *) PATH_NOTE=1 ;; esac
+# adminaxis, k3s i kubectl są w /usr/local/bin, którego na Rocky/RHEL nie widzi
+# sudo (secure_path) ani PATH roota. Dowiązania w /usr/bin rozwiązują oba
+# problemy: "sudo k3s kubectl …" i "adminaxis …" działają od razu.
+for b in adminaxis k3s kubectl; do add_link "$b"; done
+rm -f /etc/profile.d/adminaxis.sh # obejście z wcześniejszych wersji instalatora
+ok "polecenia adminaxis, k3s i kubectl dostępne także przez sudo"
 
 # --- 5. usługa systemd --------------------------------------------------------------
 
 step "Konfigurowanie usługi adminaxis"
-install -d -m 0700 "$CONF_DIR" "$DATA_DIR"
+install -d -m 0700 "$CONF_DIR"
+# Katalog danych i certyfikat są do odczytu dla wszystkich (klucz – tylko root),
+# żeby "adminaxis login" działał bez sudo.
+install -d -m 0755 "$DATA_DIR"
+[[ ! -d "$DATA_DIR/tls" ]] || chmod 0755 "$DATA_DIR/tls"
 if [[ -f "$ENV_FILE" ]] && grep -q '^ADMINAXIS_ADMIN_PASSWORD=' "$ENV_FILE"; then
 	ok "konfiguracja $ENV_FILE już istnieje – hasło konta 0 bez zmian"
 	PW_NEW=0
@@ -444,6 +465,9 @@ if [[ $up -ne 1 ]]; then
 	die "Control Plane nie odpowiada na https://127.0.0.1:${PORT}/healthz (powyżej ostatnie wpisy z journalctl -u adminaxis)"
 fi
 ok "Control Plane odpowiada na porcie ${PORT}"
+# Starsze wersje adminaxis zakładały katalog certyfikatu tylko dla roota.
+chmod 0755 "$DATA_DIR/tls"
+chmod 0644 "$CERT_FILE"
 if [[ $SKIP_K3S -eq 0 ]]; then
 	ok "k3s: $($K3S kubectl get nodes --no-headers | awk '{ print $1 " – " $2 }')"
 fi
@@ -468,22 +492,16 @@ printf '  Certyfikat:    %s\n' "$CERT_FILE"
 [[ -z "$FPR" ]] || printf '  SHA-256:       %s\n' "$FPR"
 cat <<EOF
 
-  Sprawdzenie na tym serwerze (jako root):
+  Sprawdzenie na tym serwerze (zwykły użytkownik, bez sudo):
     adminaxis login          (login: admin, hasło jak wyżej)
     adminaxis users list
 
   Przydatne polecenia:
-    systemctl status adminaxis       stan usługi
-    journalctl -u adminaxis -f       logi Control Plane
-    k3s kubectl get pods -A          stan klastra k3s
+    sudo systemctl status adminaxis       stan usługi
+    sudo journalctl -u adminaxis -f       logi Control Plane
+    sudo k3s kubectl get pods -A          stan klastra k3s
+    sudo grep PASSWORD $ENV_FILE    hasło konta 0
 
   Panelu webowego jeszcze nie ma – na razie API i CLI.
   Log instalacji: $LOG_FILE
 EOF
-if [[ $PATH_NOTE -eq 1 ]]; then
-	cat <<EOF
-
-  ${C_Y}Uwaga:${C_0} polecenia adminaxis i k3s zadziałają w nowej sesji terminala
-  (albo od razu po wpisaniu: source /etc/profile.d/adminaxis.sh).
-EOF
-fi

@@ -62,11 +62,12 @@ VM → **Console**, wybierz **Install Rocky Linux 9**, potem w instalatorze:
 | Installation Destination | zaznacz dysk → **Done** (podział automatyczny) |
 | Software Selection | **Minimal Install** |
 | Network & Host Name | włącz kartę (**ON**), Host Name: `adminaxis` → **Apply**; najlepiej ustaw stały adres: **Configure → IPv4 Settings → Manual** |
-| Root Password | ustaw hasło i zaznacz **Allow root SSH login with password** |
+| Root Password | ustaw hasło (zapisz je – przyda się w awarii); **nie** zaznaczaj „Allow root SSH login with password” |
+| User Creation | utwórz swoje konto (np. `jan`) z hasłem i zaznacz **Make this user administrator** – trafi do grupy `wheel` i będzie mógł używać `sudo` |
 
 **Begin Installation**, po zakończeniu **Reboot System**. Adres IP VM zobaczysz po zalogowaniu poleceniem `ip -4 addr` (albo w Proxmoxie: VM → **Summary → IPs**, gdy działa agent QEMU).
 
-> Debian 12 też działa: z instalatora `netinst` wybierz tylko **SSH server** i **standard system utilities** (bez środowiska graficznego).
+> Debian 12 też działa: z instalatora `netinst` wybierz tylko **SSH server** i **standard system utilities** (bez środowiska graficznego). Jeśli przy pytaniu o hasło roota zostawisz je **puste**, utworzone konto dostanie `sudo` automatycznie (grupa `sudo` zamiast `wheel`).
 
 ## 3. Instalacja AdminAxis
 
@@ -75,19 +76,24 @@ VM → **Console**, wybierz **Install Rocky Linux 9**, potem w instalatorze:
 Z własnego komputera (Windows: PowerShell, macOS/Linux: Terminal):
 
 ```bash
-ssh root@ADRES_IP_VM
+ssh jan@ADRES_IP_VM
 ```
 
+(`jan` zamień na nazwę konta utworzonego w punkcie 2.3.)
+
 > Konsola Proxmoxa (noVNC) też działa, ale nie da się do niej wygodnie wklejać tekstu – SSH jest wygodniejsze.
-> Jeśli logujesz się jako zwykły użytkownik, najpierw przejdź na roota: `sudo -i`.
+>
+> Pracujesz na koncie z grupy `wheel`, a nie jako root. Polecenia wymagające uprawnień administratora poprzedzasz `sudo` (zapyta o **Twoje** hasło). Polecenie `adminaxis` działa bez `sudo`.
 
 ### Krok 2 – uruchom instalator
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
-> Wolisz przejrzeć skrypt przed uruchomieniem? `curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh -o install.sh`, potem `less install.sh` (wyjście: `q`) i `bash install.sh`.
+`sudo` zapyta o Twoje hasło – instalator potrzebuje uprawnień administratora, bo instaluje pakiety, k3s i usługę systemową.
+
+> Wolisz przejrzeć skrypt przed uruchomieniem? `curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh -o install.sh`, potem `less install.sh` (wyjście: `q`) i `sudo bash install.sh`.
 
 Instalator działa sam, zwykle 1–3 minuty (zależnie od łącza):
 
@@ -120,20 +126,18 @@ Na końcu zobaczysz:
 **Zapisz hasło w menedżerze haseł.** Gdybyś je zgubił, odczytasz je w VM:
 
 ```bash
-grep PASSWORD /etc/adminaxis/adminaxis.env
+sudo grep PASSWORD /etc/adminaxis/adminaxis.env
 ```
 
 ### Krok 4 – sprawdź, czy działa
 
-W VM:
+W VM, na swoim koncie:
 
 ```bash
-adminaxis login               # login: admin, hasło z kroku 3
+adminaxis login               # login: admin, hasło z kroku 3 (bez sudo)
 adminaxis users list
-k3s kubectl get nodes         # STATUS powinien być „Ready”
+sudo k3s kubectl get nodes    # STATUS powinien być „Ready”
 ```
-
-> Jeśli `adminaxis: command not found` – zaloguj się ponownie (`exit`, potem znów `ssh root@…`) albo wpisz `source /etc/profile.d/adminaxis.sh`.
 
 Oczekiwany wynik:
 
@@ -159,22 +163,31 @@ Gotowe.
 | Usługa | `adminaxis.service` (systemd) |
 | k3s | usługa `k3s.service`, dane w `/var/lib/rancher/k3s/` |
 | Log instalacji | `/var/log/adminaxis-install.log` (tylko root – zawiera hasło) |
+| Skróty poleceń (żeby działały z `sudo`) | `/usr/bin/adminaxis`, `/usr/bin/k3s`, `/usr/bin/kubectl` → `/usr/local/bin/…` |
 
-### Codzienne polecenia (w VM, jako root)
+### Codzienne polecenia (w VM, na swoim koncie)
 
 ```bash
-systemctl status adminaxis      # czy Control Plane działa
-journalctl -u adminaxis -f      # logi na żywo (wyjście: Ctrl+C)
-systemctl restart adminaxis     # restart Control Plane
-k3s kubectl get pods -A         # co działa w klastrze
-adminaxis version               # zainstalowana wersja
+sudo systemctl status adminaxis      # czy Control Plane działa
+sudo journalctl -u adminaxis -f      # logi na żywo (wyjście: Ctrl+C)
+sudo systemctl restart adminaxis     # restart Control Plane
+sudo k3s kubectl get pods -A         # co działa w klastrze
+adminaxis version                    # zainstalowana wersja (bez sudo)
 ```
+
+Co wymaga `sudo`, a co nie:
+
+| Bez `sudo` | Z `sudo` |
+|---|---|
+| `adminaxis login`, `adminaxis users list`, `adminaxis whoami`, `adminaxis version` – rozmawiają z API jak każdy inny klient | zarządzanie usługami (`systemctl`, `journalctl`), klaster (`k3s kubectl`), konfiguracja w `/etc/adminaxis/`, instalator |
+
+Sesja `adminaxis login` jest zapisywana osobno dla każdego konta systemowego (`~/.config/adminaxis/cli.json`).
 
 ### Zmiana hasła konta 0
 
 ```bash
-nano /etc/adminaxis/adminaxis.env      # zmień ADMINAXIS_ADMIN_PASSWORD=…  (na Rocky Minimal: vi albo dnf -y install nano)
-systemctl restart adminaxis
+sudo vi /etc/adminaxis/adminaxis.env      # zmień ADMINAXIS_ADMIN_PASSWORD=…  (wygodniejszy edytor: sudo dnf -y install nano, potem sudo nano …)
+sudo systemctl restart adminaxis
 ```
 
 ### Dostęp z innego komputera w sieci
@@ -182,7 +195,7 @@ systemctl restart adminaxis
 API jest dostępne pod `https://<adres-VM>:8443`. Certyfikat jest na razie samopodpisany (docelowo wyda go step-ca), więc na drugim komputerze trzeba wskazać go ręcznie:
 
 ```bash
-scp root@<adres-VM>:/var/lib/adminaxis/tls/cert.pem adminaxis-ca.pem
+scp jan@<adres-VM>:/var/lib/adminaxis/tls/cert.pem adminaxis-ca.pem
 adminaxis login --server https://<adres-VM>:8443 --ca-cert adminaxis-ca.pem
 ```
 
@@ -195,21 +208,21 @@ Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zapla
 **Aktualizacja** – uruchom instalator jeszcze raz (w VM):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash
 ```
 
-Pobierze najnowszą wersję, zrestartuje usługę i **zachowa hasło konta 0**. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | bash -s -- --version v0.1.0`.
+Pobierze najnowszą wersję, zrestartuje usługę i **zachowa hasło konta 0**. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | sudo bash -s -- --version v0.1.1`.
 
 **Odinstalowanie** (w VM):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash -s -- --uninstall       # tylko AdminAxis
-curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash -s -- --uninstall-all   # AdminAxis + k3s
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall       # tylko AdminAxis
+curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | sudo bash -s -- --uninstall-all   # AdminAxis + k3s
 ```
 
 Albo usuń całą VM w Proxmoxie.
 
-Wszystkie opcje instalatora: `bash install.sh --help`.
+Wszystkie opcje instalatora: `bash install.sh --help` (sama pomoc nie wymaga `sudo`).
 
 ## 6. Gdy coś pójdzie nie tak
 
@@ -221,10 +234,12 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | „za mało pamięci RAM” / „za mało miejsca na dysku” | za małe zasoby VM | Proxmox → VM → **Hardware**: zwiększ Memory albo **Disk Action → Resize** |
 | „k3s nie osiągnął stanu Ready” | zwykle brak internetu albo za mało zasobów | sprawdź `ping 1.1.1.1` i `journalctl -u k3s -n 50`, uruchom instalator ponownie |
 | `curl: (6) Could not resolve host` | brak DNS / internetu w VM | sprawdź `ping 1.1.1.1` i ustawienia sieci (`nmtui` na Rocky) |
-| `ssh: connect … Connection refused` | brak serwera SSH albo zablokowany root | Rocky: zaznacz „Allow root SSH login” przy instalacji; Debian: zainstaluj „SSH server” |
+| `ssh: connect … Connection refused` | brak serwera SSH | Debian: zainstaluj „SSH server” (`apt install openssh-server` z konsoli Proxmoxa) |
+| „potrzebne uprawnienia administratora – uruchom przez sudo” | instalator uruchomiony bez `sudo` | dodaj `sudo` przed `bash`: `… \| sudo bash` |
+| `jan is not in the sudoers file` | konto nie jest w grupie `wheel` | z konsoli Proxmoxa zaloguj się jako root i wpisz `usermod -aG wheel jan`, potem wyloguj się i zaloguj ponownie |
+| `adminaxis login`: błąd certyfikatu (`x509: certificate signed by unknown authority`) | instalacja starszą wersją instalatora | uruchom instalator ponownie (aktualizacja poprawi uprawnienia certyfikatu) |
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
-| `adminaxis: command not found` | bieżąca sesja nie zna jeszcze `/usr/local/bin` | zaloguj się ponownie albo `source /etc/profile.d/adminaxis.sh` |
-| błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `rm -r /var/lib/adminaxis/tls && systemctl restart adminaxis` (powstanie nowy) |
+| błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
 | brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
 
 ## 7. Co zostało przetestowane
@@ -235,4 +250,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** z włączonym **firewalld** i agentem QEMU | ✅ port 8443 otwarty, API osiągalne z zewnątrz, DNS w klastrze działa, wszystkie pody k3s uruchomione |
 | VM KVM, **Debian 12.15** | ✅ instalacja, logowanie CLI, ponowne uruchomienie (także po przerwanej instalacji) |
 | Instalator w kontenerze (LXC, Podman) | ✅ zatrzymuje się z komunikatem „użyj VM” |
+| VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
 | VM na **Proxmoxie** utworzona według punktu 2 | ⚠️ jeszcze nie przetestowane na prawdziwym Proxmoxie (testy były na KVM, z którego korzysta Proxmox) |
