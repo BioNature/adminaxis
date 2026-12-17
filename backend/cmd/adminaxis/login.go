@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -28,43 +29,11 @@ standardowego wejścia.
 Sesja jest zapisywana w ~/.config/adminaxis/cli.json (tylko dla właściciela).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if caCert == "" {
-				// Development default: trust the cert made by "adminaxis serve"
-				// on this machine, if there is one.
-				for _, dir := range []string{defaultDevCertDir(), systemDevCertDir} {
-					p := filepath.Join(dir, server.DevCertFile)
-					if _, err := os.Stat(p); err == nil {
-						caCert = p
-						break
-					}
-				}
-			}
-			if caCert != "" {
-				if abs, err := filepath.Abs(caCert); err == nil {
-					caCert = abs
-				}
-			}
-			pw, err := readPassword(username)
+			pw, err := passwordInput(username)
 			if err != nil {
 				return err
 			}
-			cfg := cliConfig{Server: strings.TrimRight(serverURL, "/"), CACert: caCert}
-			c, err := newConnectClient(cfg)
-			if err != nil {
-				return err
-			}
-			res, err := adminaxisv1connect.NewAuthServiceClient(c).Login(cmd.Context(),
-				&adminaxisv1.LoginRequest{Username: username, Password: pw})
-			if err != nil {
-				return explain(err)
-			}
-			cfg.Token = res.GetSessionToken()
-			if err := saveConfig(cfg); err != nil {
-				return err
-			}
-			fmt.Printf("Zalogowano jako %s. Sesja ważna do %s.\n",
-				res.GetUser().GetUsername(), res.GetExpireTime().AsTime().Local().Format("2006-01-02 15:04"))
-			return nil
+			return doLogin(cmd.Context(), serverURL, caCert, username, pw)
 		},
 	}
 	f := cmd.Flags()
@@ -73,6 +42,52 @@ Sesja jest zapisywana w ~/.config/adminaxis/cli.json (tylko dla właściciela).`
 	f.StringVarP(&username, "username", "u", "admin", "login")
 	return cmd
 }
+
+// doLogin calls AuthService.Login and saves the session for later commands.
+func doLogin(ctx context.Context, serverURL, caCert, username, pw string) error {
+	cfg := cliConfig{Server: strings.TrimRight(serverURL, "/"), CACert: resolveCACert(caCert)}
+	c, err := newConnectClient(cfg)
+	if err != nil {
+		return err
+	}
+	res, err := adminaxisv1connect.NewAuthServiceClient(c).Login(ctx,
+		&adminaxisv1.LoginRequest{Username: username, Password: pw})
+	if err != nil {
+		return explain(err)
+	}
+	cfg.Token = res.GetSessionToken()
+	if err := saveConfig(cfg); err != nil {
+		return err
+	}
+	fmt.Printf("Zalogowano jako %s. Sesja ważna do %s.\n",
+		res.GetUser().GetUsername(), res.GetExpireTime().AsTime().Local().Format("2006-01-02 15:04"))
+	return nil
+}
+
+// resolveCACert returns the CA file to trust: the given one, or by default
+// the development certificate made by "adminaxis serve" on this machine.
+func resolveCACert(caCert string) string {
+	if caCert == "" {
+		for _, dir := range []string{defaultDevCertDir(), systemDevCertDir} {
+			p := filepath.Join(dir, server.DevCertFile)
+			if _, err := os.Stat(p); err == nil {
+				caCert = p
+				break
+			}
+		}
+	}
+	if caCert != "" {
+		if abs, err := filepath.Abs(caCert); err == nil {
+			caCert = abs
+		}
+	}
+	return caCert
+}
+
+// passwordInput asks for a password. The console replaces it when its input
+// is not a terminal, so that the password is read from the same buffer as
+// the commands.
+var passwordInput = readPassword
 
 func readPassword(username string) (string, error) {
 	if term.IsTerminal(int(os.Stdin.Fd())) {

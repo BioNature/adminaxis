@@ -12,7 +12,7 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   user.proto            UserService: ListUsers, GetUser, CreateUser
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
 backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
-  cmd/adminaxis/        komendy: serve, login, logout, whoami, users list
+  cmd/adminaxis/        komendy: serve, login, logout, whoami, users list, konsola
   internal/server/      HTTPS (HTTP/2 + TLS), rejestracja usług, certyfikat deweloperski
   internal/auth/        AuthService, sesje, interceptor autoryzacji
   internal/users/       UserService
@@ -69,17 +69,41 @@ ADMINAXIS_ADMIN_PASSWORD='twoje-haslo' ./adminaxis serve
 - `--debug` loguje każde wywołanie API.
 - `GET /healthz` zwraca `ok` – sprawdzenie, czy proces działa (dla systemd/monitoringu; to nie jest część API).
 
-## CLI
+## CLI i konsola
 
 CLI to cienki klient tego samego API – nie ma własnej logiki.
 
-```bash
-./adminaxis login                     # pyta o hasło; domyślnie https://localhost:8443, login admin
-./adminaxis login --server https://panel.lan:8443 --ca-cert ca.pem -u admin
-./adminaxis whoami
-./adminaxis users list
-./adminaxis logout
+**Konsola:** `adminaxis` uruchomione bez argumentów w terminalu otwiera konsolę. Jeśli nie ma ważnej sesji, najpierw pyta o login i hasło; potem przyjmuje te same polecenia bez przedrostka:
+
 ```
+$ adminaxis
+AdminAxis – konsola. Wpisz help, aby zobaczyć polecenia; exit albo Ctrl+D kończy.
+Logowanie do https://localhost:8443
+Login [admin]:
+Hasło dla admin:
+Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
+adminaxis> users list
+LOGIN  NAZWA                    E-MAIL  UTWORZONO
+admin  Konto 0 (administrator)  -       2026-12-17 15:12
+adminaxis> exit
+```
+
+- **Tab** uzupełnia polecenia i opcje (dwa razy Tab – lista możliwości), **strzałki** przewijają historię (zapisywaną w `~/.config/adminaxis/history`, bez haseł).
+- **Ctrl+C** czyści bieżącą linię albo przerywa działające polecenie, **Ctrl+D** lub `exit` zamyka konsolę.
+- Konsola to tylko inny sposób wpisywania tych samych poleceń: każda linia jest wykonywana dokładnie tak, jak `adminaxis <linia>`. `serve` nie jest dostępne w konsoli.
+
+**Polecenia jednorazowe** (skrypty, automatyzacja) działają jak dotąd:
+
+```bash
+adminaxis login                     # pyta o hasło; domyślnie https://localhost:8443, login admin
+adminaxis login --server https://panel.lan:8443 --ca-cert ca.pem -u admin
+adminaxis whoami
+adminaxis users list
+adminaxis logout
+adminaxis help                      # lista poleceń
+```
+
+W skryptach i potokach samo `adminaxis` nie otwiera konsoli, tylko wypisuje pomoc; konsolę można wymusić poleceniem `adminaxis console` (wtedy czyta polecenia ze standardowego wejścia).
 
 Sesja jest zapisywana w `~/.config/adminaxis/cli.json` (uprawnienia 600).
 Na tej samej maszynie co serwer `login` sam ufa certyfikatowi deweloperskiemu.

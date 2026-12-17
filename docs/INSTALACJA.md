@@ -131,25 +131,45 @@ sudo grep PASSWORD /etc/adminaxis/adminaxis.env
 
 ### Krok 4 – sprawdź, czy działa
 
-W VM, na swoim koncie:
+W VM, na swoim koncie (bez `sudo`) wpisz samo:
 
 ```bash
-adminaxis login               # login: admin, hasło z kroku 3 (bez sudo)
-adminaxis users list
+adminaxis
+```
+
+Otworzy się **konsola AdminAxis**. Za pierwszym razem zapyta o login (Enter = `admin`) i hasło z kroku 3:
+
+```
+AdminAxis – konsola. Wpisz help, aby zobaczyć polecenia; exit albo Ctrl+D kończy.
+Logowanie do https://localhost:8443
+Login [admin]:
+Hasło dla admin:
+Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
+adminaxis> users list
+LOGIN  NAZWA                    E-MAIL  UTWORZONO
+admin  Konto 0 (administrator)  -       2026-12-17 15:12
+adminaxis> exit
+```
+
+Na koniec sprawdź klaster:
+
+```bash
 sudo k3s kubectl get nodes    # STATUS powinien być „Ready”
 ```
 
-Oczekiwany wynik:
-
-```
-Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
-LOGIN  NAZWA                    E-MAIL  UTWORZONO
-admin  Konto 0 (administrator)  -       2026-12-17 15:12
-NAME        STATUS   ROLES           AGE   VERSION
-adminaxis   Ready    control-plane   2m    v1.37.3+k3s1
-```
-
 Gotowe.
+
+### Konsola w skrócie
+
+| Klawisz / polecenie | Działanie |
+|---|---|
+| `help` | lista poleceń; `help users` – opis jednego |
+| **Tab** | uzupełnia polecenie (`us` → `users`); dwa razy Tab – lista możliwości |
+| **↑ / ↓** | poprzednie polecenia (historia zostaje między sesjami) |
+| **Ctrl+C** | czyści linię albo przerywa działające polecenie |
+| `exit`, `quit`, **Ctrl+D** | zamyka konsolę |
+
+Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np. `adminaxis users list`. Przydaje się to w skryptach.
 
 ## 4. Po instalacji
 
@@ -179,7 +199,7 @@ Co wymaga `sudo`, a co nie:
 
 | Bez `sudo` | Z `sudo` |
 |---|---|
-| `adminaxis login`, `adminaxis users list`, `adminaxis whoami`, `adminaxis version` – rozmawiają z API jak każdy inny klient | zarządzanie usługami (`systemctl`, `journalctl`), klaster (`k3s kubectl`), konfiguracja w `/etc/adminaxis/`, instalator |
+| konsola `adminaxis` i polecenia `adminaxis login`, `users list`, `whoami`, `version` – rozmawiają z API jak każdy inny klient | zarządzanie usługami (`systemctl`, `journalctl`), klaster (`k3s kubectl`), konfiguracja w `/etc/adminaxis/`, instalator |
 
 Sesja `adminaxis login` jest zapisywana osobno dla każdego konta systemowego (`~/.config/adminaxis/cli.json`).
 
@@ -250,5 +270,6 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** z włączonym **firewalld** i agentem QEMU | ✅ port 8443 otwarty, API osiągalne z zewnątrz, DNS w klastrze działa, wszystkie pody k3s uruchomione |
 | VM KVM, **Debian 12.15** | ✅ instalacja, logowanie CLI, ponowne uruchomienie (także po przerwanej instalacji) |
 | Instalator w kontenerze (LXC, Podman) | ✅ zatrzymuje się z komunikatem „użyj VM” |
+| Konsola `adminaxis` w prawdziwym terminalu (pty) | ✅ logowanie na starcie (hasło niewidoczne), Tab, dwa razy Tab, historia strzałkami, Ctrl+C czyści linię i przerywa pytanie o hasło, Ctrl+D zamyka, historia bez haseł z prawami 600 |
 | VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
 | VM na **Proxmoxie** utworzona według punktu 2 | ⚠️ jeszcze nie przetestowane na prawdziwym Proxmoxie (testy były na KVM, z którego korzysta Proxmox) |

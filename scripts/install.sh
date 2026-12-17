@@ -493,8 +493,8 @@ printf '  Certyfikat:    %s\n' "$CERT_FILE"
 cat <<EOF
 
   Sprawdzenie na tym serwerze (zwykły użytkownik, bez sudo):
-    adminaxis login          (login: admin, hasło jak wyżej)
-    adminaxis users list
+    adminaxis                otwiera konsolę: login admin, hasło jak wyżej,
+                             potem np. users list, help, exit
 
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi
