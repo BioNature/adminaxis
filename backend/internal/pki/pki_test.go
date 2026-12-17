@@ -59,3 +59,21 @@ func TestEnsureCARefusesHalfCA(t *testing.T) {
 		t.Fatal("EnsureCA overwrote a half-present CA")
 	}
 }
+
+func TestEnsureCAReplacesDamagedCA(t *testing.T) {
+	dir := t.TempDir()
+	// What a power failure can leave behind: both files present but empty.
+	for _, f := range []string{CertFile, KeyFile} {
+		if err := os.WriteFile(filepath.Join(dir, f), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ca, err := EnsureCA(dir)
+	if err != nil || ca == nil {
+		t.Fatalf("EnsureCA on a damaged CA = %v", err)
+	}
+	moved, _ := filepath.Glob(filepath.Join(dir, "*.broken-*"))
+	if len(moved) != 2 {
+		t.Errorf("damaged files kept aside: %v; want 2", moved)
+	}
+}

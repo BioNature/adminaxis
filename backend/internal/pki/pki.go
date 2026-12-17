@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/BioNature/adminaxis/backend/internal/fsutil"
 )
 
 const (
@@ -39,9 +41,18 @@ func EnsureCA(dir string) (*CA, error) {
 	certPEM, certErr := os.ReadFile(certPath)
 	keyPEM, keyErr := os.ReadFile(keyPath)
 	if certErr == nil && keyErr == nil {
-		return parseCA(certPEM, keyPEM)
-	}
-	if !errors.Is(certErr, os.ErrNotExist) || !errors.Is(keyErr, os.ErrNotExist) {
+		ca, err := parseCA(certPEM, keyPEM)
+		if err == nil {
+			return ca, nil
+		}
+		// Damaged (e.g. empty after a power failure). The CA only signs the
+		// internal OpenLDAP certificate, which is re-issued with a new one.
+		for _, p := range []string{certPath, keyPath} {
+			if _, merr := fsutil.MoveAside(p); merr != nil {
+				return nil, fmt.Errorf("uszkodzone CA w %s (%v), nie mogę go odsunąć: %w", dir, err, merr)
+			}
+		}
+	} else if !errors.Is(certErr, os.ErrNotExist) || !errors.Is(keyErr, os.ErrNotExist) {
 		return nil, fmt.Errorf("niekompletne CA w %s (brakuje certyfikatu albo klucza) – nie nadpisuję", dir)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -72,10 +83,10 @@ func EnsureCA(dir string) (*CA, error) {
 		return nil, err
 	}
 	keyPEM = pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
-	if err := os.WriteFile(keyPath, keyPEM, 0o600); err != nil {
+	if err := fsutil.WriteFile(keyPath, keyPEM, 0o600); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(certPath, certPEM, 0o644); err != nil {
+	if err := fsutil.WriteFile(certPath, certPEM, 0o644); err != nil {
 		return nil, err
 	}
 	return parseCA(certPEM, keyPEM)

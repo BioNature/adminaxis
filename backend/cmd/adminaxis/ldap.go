@@ -77,6 +77,9 @@ Istniejących kont i haseł nie zmienia. Można je uruchamiać wielokrotnie.`,
 }
 
 func reportDeploy(r ldapsys.Result) {
+	if r.Recovered {
+		fmt.Println("Odtworzono uszkodzoną konfigurację połączenia z OpenLDAP (konta i hasła bez zmian).")
+	}
 	for _, dn := range r.Created {
 		fmt.Println("  utworzono:", dn)
 	}
@@ -84,7 +87,7 @@ func reportDeploy(r ldapsys.Result) {
 		fmt.Printf("Utworzono konto 0: %s\n", r.Config.AdminUser)
 	}
 	fmt.Printf("OpenLDAP działa: %s (%s), katalog %s\n", r.Config.Addr, r.Config.ServerName, r.Config.BaseDN)
-	if r.AddrChanged {
+	if r.AddrChanged || r.Recovered {
 		restartControlPlane()
 	}
 }
@@ -93,7 +96,7 @@ func reportDeploy(r ldapsys.Result) {
 // address. Nothing happens when the service is not running (installation).
 func restartControlPlane() {
 	if err := exec.Command("systemctl", "try-restart", "adminaxis.service").Run(); err == nil {
-		fmt.Println("Zrestartowano usługę adminaxis (nowy adres OpenLDAP).")
+		fmt.Println("Zrestartowano usługę adminaxis, żeby użyła nowej konfiguracji OpenLDAP.")
 	}
 }
 
@@ -185,10 +188,8 @@ Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-p
 			if err := requireRoot(); err != nil {
 				return err
 			}
-			cfg, err := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
+			// A missing or damaged configuration is rebuilt by Deploy.
+			cfg, _ := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
 			image := cfg.Image
 			if image == "" {
 				image = defaultImage()

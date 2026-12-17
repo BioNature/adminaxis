@@ -15,6 +15,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/BioNature/adminaxis/backend/internal/fsutil"
 )
 
 // Development certificate file names inside the dev-cert directory.
@@ -37,6 +39,21 @@ func EnsureDevCert(dir string) (tls.Certificate, string, error) {
 		}
 	}
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+	if err != nil {
+		// Damaged (e.g. empty after a power failure): make a new one rather
+		// than refuse to start. Clients must trust the new certificate.
+		for _, p := range []string{certPath, keyPath} {
+			if _, statErr := os.Stat(p); statErr == nil {
+				if _, merr := fsutil.MoveAside(p); merr != nil {
+					return tls.Certificate{}, "", fmt.Errorf("uszkodzony certyfikat (%v): %w", err, merr)
+				}
+			}
+		}
+		if err := writeDevCert(dir, certPath, keyPath); err != nil {
+			return tls.Certificate{}, "", err
+		}
+		cert, err = tls.LoadX509KeyPair(certPath, keyPath)
+	}
 	return cert, certPath, err
 }
 
@@ -87,8 +104,8 @@ func writeDevCert(dir, certPath, keyPath string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+	if err := fsutil.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
 		return err
 	}
-	return os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644)
+	return fsutil.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644)
 }

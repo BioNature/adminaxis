@@ -26,6 +26,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
+
+	"github.com/BioNature/adminaxis/backend/internal/fsutil"
 )
 
 const (
@@ -84,11 +86,7 @@ func SaveConfig(path string, c Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsutil.WriteFile(path, append(b, '\n'), 0o600)
 }
 
 // Directory returns a directory client for this configuration.
@@ -140,6 +138,8 @@ type Result struct {
 	AddrChanged  bool
 	AdminCreated bool
 	Created      []string
+	// Recovered is true when a damaged configuration was rebuilt.
+	Recovered bool
 }
 
 func (d *Deployer) logf(format string, a ...any) {
@@ -157,7 +157,20 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		return r, errors.New("potrzebne uprawnienia administratora – uruchom przez sudo")
 	}
 	cfg, err := LoadConfig(d.ConfigPath)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	var syntaxErr *json.SyntaxError
+	switch {
+	case err == nil, errors.Is(err, os.ErrNotExist):
+	case errors.As(err, &syntaxErr) || strings.Contains(err.Error(), "unexpected end of JSON input"):
+		// Damaged, e.g. empty after a power failure. Start from a fresh
+		// configuration: a new service password is set in OpenLDAP below
+		// (directory data is not touched).
+		moved, merr := fsutil.MoveAside(d.ConfigPath)
+		if merr != nil {
+			return r, fmt.Errorf("uszkodzona konfiguracja %s (%v), nie mogę jej odsunąć: %w", d.ConfigPath, err, merr)
+		}
+		d.logf("Konfiguracja %s była uszkodzona – odtwarzam ją (stara kopia: %s).", d.ConfigPath, moved)
+		cfg, r.Recovered = Config{}, true
+	default:
 		return r, err
 	}
 	oldAddr := cfg.Addr
@@ -168,9 +181,11 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		}
 	}
 	cfg.ServiceDN = "cn=adminaxis-control-plane," + cfg.BaseDN
+	newServicePassword := false
 	if cfg.ServicePassword == "" {
 		cfg.ServicePassword = rand.Text() + rand.Text()
 		cfg.ServicePasswordHash = ""
+		newServicePassword = true // OpenLDAP reads it at start: restart below
 	}
 	if cfg.ServicePasswordHash == "" {
 		h, err := password.Hash(cfg.ServicePassword)
@@ -211,10 +226,10 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		if err != nil {
 			return r, err
 		}
-		if err := os.WriteFile(keyPath, keyPEM, 0o600); err != nil {
+		if err := fsutil.WriteFile(keyPath, keyPEM, 0o600); err != nil {
 			return r, err
 		}
-		if err := os.WriteFile(certPath, certPEM, 0o644); err != nil {
+		if err := fsutil.WriteFile(certPath, certPEM, 0o644); err != nil {
 			return r, err
 		}
 		renewed = true
@@ -240,7 +255,7 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 	if _, err := kubectl(ctx, manifest, "apply", "-f", "-"); err != nil {
 		return r, err
 	}
-	if renewed || o.Restart {
+	if renewed || o.Restart || newServicePassword {
 		if _, err := kubectl(ctx, nil, "-n", Namespace, "rollout", "restart", "statefulset/"+Name); err != nil {
 			return r, err
 		}

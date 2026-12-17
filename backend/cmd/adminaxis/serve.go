@@ -119,7 +119,7 @@ func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Di
 		return seedDirectory(adminUser, log)
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis ldap repair", err)
 	}
 	dir, err := cfg.Directory()
 	if err != nil {

@@ -289,12 +289,60 @@ wait_k3s_ready() {
 	fi
 	ok "k3s działa: $($K3S --version | awk 'NR == 1')"
 }
+
+# Ustawienia k3s od AdminAxis – osobny plik, który k3s czyta przy starcie.
+# Traefik (wbudowany router HTTP k3s) jest wyłączony, dopóki moduły go nie
+# potrzebują: inaczej porty 80/443 są otwarte w sieci z pominięciem zapory.
+K3S_DROPIN="/etc/rancher/k3s/config.yaml.d/50-adminaxis.yaml"
+K3S_CONFIG_CHANGED=0
+write_k3s_config() {
+	local want
+	want="$(printf '%s\n' \
+		'# Zarządzane przez instalator AdminAxis – zmiany zostaną nadpisane.' \
+		'# Traefik wyłączony, dopóki moduły nie potrzebują routera HTTP (porty 80/443).' \
+		'disable:' \
+		'  - traefik')"
+	if [[ -f $K3S_DROPIN ]] && [[ "$(cat "$K3S_DROPIN")" == "$want" ]]; then
+		return
+	fi
+	install -d -m 0755 "$(dirname "$K3S_DROPIN")"
+	printf '%s\n' "$want" >"$K3S_DROPIN"
+	chmod 0644 "$K3S_DROPIN"
+	sync # na dysk od razu – nagły zanik prądu nie zostawi pustego pliku
+	K3S_CONFIG_CHANGED=1
+}
+
+# Usuwa Traefika z klastra, w którym już działał (instalacje sprzed v0.3.1).
+remove_traefik() {
+	if $K3S kubectl -n kube-system get helmchart traefik >/dev/null 2>&1 ||
+		$K3S kubectl -n kube-system get helmchart traefik-crd >/dev/null 2>&1; then
+		info "usuwam Traefika z klastra …"
+		$K3S kubectl -n kube-system delete helmchart traefik traefik-crd --ignore-not-found --wait=true --timeout=180s >/dev/null ||
+			warn "nie udało się usunąć Traefika – sprawdź: sudo k3s kubectl -n kube-system get helmchart"
+	fi
+	local gone=0
+	for _ in $(seq 1 36); do
+		if ! $K3S kubectl -n kube-system get service traefik >/dev/null 2>&1; then gone=1; break; fi
+		sleep 5
+	done
+	if [[ $gone -eq 1 ]]; then
+		ok "Traefik wyłączony – porty 80 i 443 zamknięte"
+	else
+		warn "usługa traefik wciąż istnieje – porty 80/443 mogą być otwarte (sprawdź: sudo k3s kubectl -n kube-system get svc)"
+	fi
+}
 if [[ $SKIP_K3S -eq 1 ]]; then
 	step "k3s – pominięte (--skip-k3s)"
 elif [[ -x $K3S ]] && systemctl is-active --quiet k3s; then
 	step "k3s"
 	info "k3s jest już zainstalowany – pomijam instalację"
+	write_k3s_config
+	if [[ $K3S_CONFIG_CHANGED -eq 1 ]]; then
+		info "zmieniono ustawienia k3s ($K3S_DROPIN) – restartuję k3s"
+		systemctl restart k3s
+	fi
 	wait_k3s_ready
+	remove_traefik
 else
 	step "Instalowanie k3s (jeden węzeł)"
 	K3S_ARGS=(server --write-kubeconfig-mode 0600)
@@ -312,7 +360,7 @@ else
 		warn "overlayfs nie działa na tym dysku – k3s użyje trybu \"native\" (wolniejszy, ale działa)"
 	fi
 	rm -rf "$probe"
-
+	write_k3s_config
 
 	info "pobieram instalator k3s z https://get.k3s.io …"
 	k3s_installer="$(mktemp)"
@@ -322,6 +370,7 @@ else
 	rm -f "$k3s_installer"
 
 	wait_k3s_ready
+	remove_traefik
 fi
 
 # --- 4. binarka adminaxis -----------------------------------------------------------
@@ -421,6 +470,7 @@ ADMINAXIS_ADMIN_PASSWORD=${pw}
 ADMINAXIS_ADDR=:${PORT}
 EOF
 	umask 022
+	sync # na dysk od razu – nagły zanik prądu nie zostawi pustego pliku
 	PW_NEW=1
 	ok "zapisano konfigurację w $ENV_FILE (dostęp tylko dla root)"
 fi
@@ -453,6 +503,7 @@ NoNewPrivileges=yes
 [Install]
 WantedBy=multi-user.target
 EOF
+sync
 systemctl daemon-reload
 systemctl enable --quiet adminaxis.service
 if [[ $was_running -eq 1 ]]; then

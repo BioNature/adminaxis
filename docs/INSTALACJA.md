@@ -13,7 +13,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 ```
 Serwer Proxmox (host) – bez zmian
 └── VM „adminaxis” (Rocky Linux 9)
-    ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie)
+    ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie; wbudowany router HTTP Traefik wyłączony)
     │   ├── OpenLDAP – wewnętrzny katalog użytkowników z kontem 0 (tylko wewnątrz VM)
     │   └── w przyszłości: step-ca, moduły
     └── usługa systemd „adminaxis” – Control Plane (API na porcie 8443, HTTPS)
@@ -181,6 +181,7 @@ Te same polecenia działają też jednorazowo, bez wchodzenia do konsoli – np.
 |---|---|
 | Polecenie `adminaxis` (serwer + CLI) | `/usr/local/bin/adminaxis` |
 | Konfiguracja i hasło **początkowe** konta 0 | `/etc/adminaxis/adminaxis.env` (tylko root) |
+| Ustawienia k3s od AdminAxis (np. wyłączony Traefik) | `/etc/rancher/k3s/config.yaml.d/50-adminaxis.yaml` |
 | Konta użytkowników | wewnętrzny OpenLDAP w k3s (przestrzeń nazw `adminaxis-system`), dane w `/var/lib/rancher/k3s/storage/` |
 | Połączenie z OpenLDAP (hasło konta serwisowego) | `/etc/adminaxis/ldap.json` (tylko root) |
 | Tymczasowe wewnętrzne CA (do czasu step-ca) | `/var/lib/adminaxis/ca/` (tylko root) |
@@ -230,6 +231,8 @@ Te polecenia działają lokalnie na serwerze, także gdy logowanie nie działa. 
 | `sudo adminaxis ldap reset-admin-password` | nowe hasło konta 0; jeśli konta 0 brakuje – tworzy je |
 
 OpenLDAP nie jest wystawiony na zewnątrz VM: przyjmuje tylko szyfrowane połączenia (LDAPS) z wnętrza serwera.
+
+Z sieci widać tylko port **8443** (AdminAxis) i **22** (SSH). Traefik – wbudowany w k3s router HTTP, który otwierałby porty 80 i 443 z pominięciem zapory – jest wyłączony, dopóki nie będą go potrzebowały moduły. Instalator wyłącza go także w instalacjach sprzed v0.3.1.
 
 ### Dostęp z innego komputera w sieci
 
@@ -282,6 +285,7 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
 | logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `sudo adminaxis ldap status`, potem `sudo adminaxis ldap repair`; szczegóły: `sudo adminaxis ldap logs` |
+| AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `sudo adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
 | zapomniane hasło konta 0 | – | `sudo adminaxis ldap reset-admin-password` |
 | „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `sudo adminaxis ldap status` i `sudo adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
 | brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
@@ -297,4 +301,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | Konsola `adminaxis` w prawdziwym terminalu (pty) | ✅ logowanie na starcie (hasło niewidoczne), Tab, dwa razy Tab, historia strzałkami, Ctrl+C czyści linię i przerywa pytanie o hasło, Ctrl+D zamyka, historia bez haseł z prawami 600 |
 | VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
 | VM KVM, **Rocky Linux 9.9**, SELinux włączony – **wewnętrzny OpenLDAP** | ✅ instalacja z OpenLDAP w k3s; logowanie konta 0 przez LDAP; nowe konto przez API; konto bez roli administratora nie może zakładać kont; LDAP niewidoczny z zewnątrz; awaria (usunięty kontener) → `ldap status` wykrywa, `ldap repair` naprawia w kilka sekund, konta zostają; `reset-admin-password`; restart VM (logowanie ok. 12 s po starcie, konta zostają); odinstalowanie i czysta reinstalacja |
+| VM KVM, **Rocky Linux 9.9** – v0.3.1 | ✅ czysta instalacja bez Traefika (porty 80/443 zamknięte); instalacja z Traefikiem zaktualizowana – Traefik usunięty, konta zostają; uszkodzony (pusty) `ldap.json` po twardym wyłączeniu VM – `ldap repair` odtwarza konfigurację w 3 s, konta i hasła zostają |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

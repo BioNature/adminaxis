@@ -16,6 +16,8 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+
+	"github.com/BioNature/adminaxis/backend/internal/fsutil"
 )
 
 // cliConfig is what "adminaxis login" remembers between commands. It holds
@@ -65,7 +67,7 @@ func saveConfig(cfg cliConfig) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return fsutil.WriteFile(path, append(data, '\n'), 0o600)
 }
 
 var errNotLoggedIn = errors.New("nie jesteś zalogowany – uruchom: adminaxis login")
