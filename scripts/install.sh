@@ -446,7 +446,9 @@ ok "polecenia adminaxis, k3s i kubectl dostępne także przez sudo"
 # --- 5. usługa systemd --------------------------------------------------------------
 
 step "Konfigurowanie usługi adminaxis"
-install -d -m 0700 "$CONF_DIR"
+# 755: zwykły użytkownik widzi, jakie pliki są w katalogu; same pliki z
+# hasłami (adminaxis.env, ldap.json, directory.json) mają prawa 600.
+install -d -m 0755 "$CONF_DIR"
 # Katalog danych i certyfikat są do odczytu dla wszystkich (klucz – tylko root),
 # żeby "adminaxis login" działał bez sudo.
 install -d -m 0755 "$DATA_DIR"

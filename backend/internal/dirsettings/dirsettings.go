@@ -85,7 +85,7 @@ func (s *Store) Configure(m Mode, now time.Time) (Settings, error) {
 	if err != nil {
 		return s.cur, err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return s.cur, err
 	}
 	if err := fsutil.WriteFile(s.path, append(b, '\n'), 0o600); err != nil {

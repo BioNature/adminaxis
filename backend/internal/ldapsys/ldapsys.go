@@ -84,7 +84,7 @@ func SaveConfig(path string, c Config) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	return fsutil.WriteFile(path, append(b, '\n'), 0o600)
