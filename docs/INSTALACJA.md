@@ -1,6 +1,8 @@
-# Instalacja AdminAxis – jeden węzeł w kontenerze LXC (Proxmox)
+# Instalacja AdminAxis – jeden węzeł w maszynie wirtualnej (Proxmox)
 
-Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Kontener LXC przygotowujesz sam (punkt 2), a AdminAxis instalujesz w nim **jednym poleceniem** (punkt 3). Instalator pobiera AdminAxis z GitHuba, instaluje wszystko, czego potrzebuje, i na końcu sprawdza, czy działa.
+Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM) tworzysz i instalujesz w niej system tak jak każdą inną (punkt 2). AdminAxis instalujesz w niej **jednym poleceniem** (punkt 3). Instalator pobiera AdminAxis z GitHuba, instaluje wszystko, czego potrzebuje, i na końcu sprawdza, czy działa.
+
+**Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
 > **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s i Control Plane z API do logowania i listy użytkowników. **Panelu webowego jeszcze nie ma**, obsługa jest przez polecenie `adminaxis` w terminalu. Użytkownicy są na razie trzymani w pamięci – po restarcie zostaje tylko konto 0 (`admin`). OpenLDAP, step-ca i moduły dojdą w kolejnych wersjach.
 
@@ -9,8 +11,8 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Kontener LXC przygotowu
 ## 1. Co zostanie zainstalowane
 
 ```
-Serwer Proxmox (host)
-└── Twój kontener LXC (uprzywilejowany)
+Serwer Proxmox (host) – bez zmian
+└── VM „adminaxis” (Rocky Linux 9)
     ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie)
     │   └── tu w przyszłości: OpenLDAP, step-ca, moduły
     └── usługa systemd „adminaxis” – Control Plane (API na porcie 8443, HTTPS)
@@ -19,76 +21,65 @@ Serwer Proxmox (host)
 - **k3s** to lekki Kubernetes. AdminAxis od początku działa na nim, żeby później nie przenosić usług pod działającą firmą.
 - **Control Plane** to jeden plik `adminaxis` uruchamiany przez systemd **obok** k3s, nie w nim – bo to on będzie instalował i naprawiał k3s.
 
-## 2. Wymagania wobec kontenera LXC
+> Kontenery LXC nie są obsługiwane – k3s wymagałby w nich zmian w jądrze i konfiguracji hosta Proxmox. Instalator uruchomiony w kontenerze zatrzyma się z komunikatem.
 
-Instalator sam sprawdza te ustawienia. Jeśli czegoś brakuje, **zatrzymuje się przed instalacją** i wypisuje polecenia do wklejenia na hoście.
+## 2. Przygotowanie maszyny wirtualnej
 
-### 2.1. Parametry kontenera
+### 2.1. Parametry VM
 
 | | Minimum | Zalecane |
 |---|---|---|
-| Typ | **uprzywilejowany** (odznaczone „Unprivileged container”) | |
-| System (szablon) | Rocky Linux 9, AlmaLinux 9, Debian 12, Ubuntu 22.04/24.04 | **Rocky Linux 9** (`rockylinux-9-default`) |
-| CPU | 2 rdzenie | 2–4 |
-| RAM | 2 GB | **4 GB**, swap 0 |
+| System | Rocky Linux 9, AlmaLinux 9, RHEL 9, Debian 12, Ubuntu 22.04/24.04 | **Rocky Linux 9 – Minimal** |
+| CPU | 2 rdzenie | 2–4, typ **host** |
+| RAM | 2 GB | **4 GB** |
 | Dysk | 10 GB | **32 GB** |
-| Sieć | dostęp do internetu w trakcie instalacji | stały adres IP (albo rezerwacja DHCP) |
-| Opcje (Options → Features) | **nesting** i **keyctl** zaznaczone | |
+| Sieć | dostęp do internetu w trakcie instalacji | **stały adres IP** (albo rezerwacja DHCP) |
 
-### 2.2. Ustawienia na hoście Proxmox
+### 2.2. Utworzenie VM w Proxmoxie
 
-Wykonaj raz, w konsoli **hosta** (GUI: **Datacenter → nazwa węzła → Shell**). W poleceniach zamień `105` na numer swojego kontenera.
+1. **Obraz systemu:** węzeł → `local` → **ISO Images → Download from URL**, adres:
+   `https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9-latest-x86_64-minimal.iso` → **Query URL** → **Download**.
+2. **Create VM** (prawy górny róg):
 
-**Moduły jądra** (kontener korzysta z jądra hosta, więc ładuje się je na hoście):
+   | Zakładka | Ustawienie |
+   |---|---|
+   | General | Name: `adminaxis` |
+   | OS | ISO image: `Rocky-9-latest-x86_64-minimal.iso`, Type: Linux |
+   | System | zaznacz **Qemu Agent**, resztę zostaw |
+   | Disks | Disk size: **32**, Bus: SCSI (VirtIO SCSI single), zaznacz **Discard** |
+   | CPU | Cores: **2**, Type: **host** |
+   | Memory | **4096** MB |
+   | Network | Bridge: `vmbr0`, Model: VirtIO |
+   | Confirm | zaznacz **Start after created** → **Finish** |
 
-```bash
-printf 'overlay\nbr_netfilter\n' > /etc/modules-load.d/adminaxis-k3s.conf
-modprobe overlay; modprobe br_netfilter
-```
+### 2.3. Instalacja systemu (Rocky Linux 9)
 
-**Opcje kontenera** (to samo co zaznaczenie nesting i keyctl w GUI):
+VM → **Console**, wybierz **Install Rocky Linux 9**, potem w instalatorze:
 
-```bash
-pct set 105 --features nesting=1,keyctl=1
-```
-
-**Dodatkowa konfiguracja LXC** – dopisz na końcu pliku `/etc/pve/lxc/105.conf` (np. `nano /etc/pve/lxc/105.conf`):
-
-```
-lxc.apparmor.profile: unconfined
-lxc.cgroup2.devices.allow: a
-lxc.cap.drop:
-lxc.mount.auto: proc:rw sys:rw
-lxc.mount.entry: /dev/kmsg dev/kmsg none defaults,bind,create=file
-```
-
-albo jednym poleceniem:
-
-```bash
-printf '%s\n' 'lxc.apparmor.profile: unconfined' 'lxc.cgroup2.devices.allow: a' 'lxc.cap.drop:' 'lxc.mount.auto: proc:rw sys:rw' 'lxc.mount.entry: /dev/kmsg dev/kmsg none defaults,bind,create=file' >> /etc/pve/lxc/105.conf
-```
-
-Po zmianach uruchom kontener ponownie: `pct reboot 105` (albo w GUI: **Reboot**).
-
-| Ustawienie | Po co k3s go potrzebuje |
+| Pozycja | Ustawienie |
 |---|---|
-| uprzywilejowany kontener | k3s uruchamia własne kontenery i zarządza siecią – w kontenerze nieuprzywilejowanym brakuje mu uprawnień |
-| nesting, keyctl | kontenery wewnątrz kontenera |
-| `apparmor.profile: unconfined` | domyślny profil AppArmor Proxmoxa blokuje operacje k3s |
-| `cgroup2.devices.allow: a`, `cap.drop:` | dostęp do urządzeń i uprawnień systemowych |
-| `mount.auto: proc:rw sys:rw` | k3s zmienia ustawienia sieci jądra |
-| `/dev/kmsg` | wymaga go kubelet (część k3s) |
-| moduły `overlay`, `br_netfilter` | system plików kontenerów i sieć klastra |
+| Language | dowolny (np. Polski) |
+| Installation Destination | zaznacz dysk → **Done** (podział automatyczny) |
+| Software Selection | **Minimal Install** |
+| Network & Host Name | włącz kartę (**ON**), Host Name: `adminaxis` → **Apply**; najlepiej ustaw stały adres: **Configure → IPv4 Settings → Manual** |
+| Root Password | ustaw hasło i zaznacz **Allow root SSH login with password** |
 
-### Czy uprzywilejowany kontener jest bezpieczny?
+**Begin Installation**, po zakończeniu **Reboot System**. Adres IP VM zobaczysz po zalogowaniu poleceniem `ip -4 addr` (albo w Proxmoxie: VM → **Summary → IPs**, gdy działa agent QEMU).
 
-Jest **słabiej odizolowany od hosta** – root w kontenerze jest bardzo blisko roota na Proxmoxie. Na start, w zaufanej sieci firmowej (LAN), jest to akceptowalne. **Docelowo, u klienta, zalecana jest maszyna wirtualna** – ten sam instalator działa w niej bez żadnych zmian (punkt 6).
+> Debian 12 też działa: z instalatora `netinst` wybierz tylko **SSH server** i **standard system utilities** (bez środowiska graficznego).
 
-## 3. Instalacja
+## 3. Instalacja AdminAxis
 
-### Krok 1 – wejdź do kontenera jako root
+### Krok 1 – połącz się z VM przez SSH
 
-W GUI: kontener → **Console** (zaloguj się jako `root`), albo na hoście Proxmox: `pct enter 105`.
+Z własnego komputera (Windows: PowerShell, macOS/Linux: Terminal):
+
+```bash
+ssh root@ADRES_IP_VM
+```
+
+> Konsola Proxmoxa (noVNC) też działa, ale nie da się do niej wygodnie wklejać tekstu – SSH jest wygodniejsze.
+> Jeśli logujesz się jako zwykły użytkownik, najpierw przejdź na roota: `sudo -i`.
 
 ### Krok 2 – uruchom instalator
 
@@ -96,23 +87,19 @@ W GUI: kontener → **Console** (zaloguj się jako `root`), albo na hoście Prox
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
 ```
 
-> Jeśli pojawi się `curl: command not found`, najpierw: `dnf -y install curl` (Rocky/Alma) albo `apt-get update && apt-get install -y curl` (Debian/Ubuntu).
->
 > Wolisz przejrzeć skrypt przed uruchomieniem? `curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh -o install.sh`, potem `less install.sh` (wyjście: `q`) i `bash install.sh`.
 
-Instalator działa sam, zwykle 2–5 minut (zależnie od łącza):
+Instalator działa sam, zwykle 1–3 minuty (zależnie od łącza):
 
 ```
-[1] Sprawdzanie systemu              ← system, RAM, dysk, porty, ustawienia LXC
-[2] Instalowanie pakietów
-[3] Instalowanie k3s (jeden węzeł)
+[1] Sprawdzanie systemu              ← system, RAM, dysk, porty
+[2] Instalowanie pakietów            ← m.in. agent QEMU dla Proxmoxa
+[3] Instalowanie k3s (jeden węzeł)   ← na Rocky także polityki SELinux dla k3s
 [4] Pobieranie AdminAxis             ← z GitHub Releases, ze sprawdzeniem sumy SHA-256
 [5] Konfigurowanie usługi adminaxis
-[6] Zapora sieciowa
+[6] Zapora sieciowa                  ← otwiera port 8443
 [7] Sprawdzanie działania
 ```
-
-Jeśli w kroku [1] kontener nie spełnia wymagań, zobaczysz listę braków i gotowe polecenia dla hosta – wykonaj je, zrestartuj kontener i uruchom instalator jeszcze raz.
 
 ### Krok 3 – zapisz dane logowania
 
@@ -130,7 +117,7 @@ Na końcu zobaczysz:
   SHA-256:       A5:E5:E9:…
 ```
 
-**Zapisz hasło w menedżerze haseł.** Gdybyś je zgubił, odczytasz je w kontenerze:
+**Zapisz hasło w menedżerze haseł.** Gdybyś je zgubił, odczytasz je w VM:
 
 ```bash
 grep PASSWORD /etc/adminaxis/adminaxis.env
@@ -138,7 +125,7 @@ grep PASSWORD /etc/adminaxis/adminaxis.env
 
 ### Krok 4 – sprawdź, czy działa
 
-W kontenerze:
+W VM:
 
 ```bash
 adminaxis login               # login: admin, hasło z kroku 3
@@ -146,7 +133,7 @@ adminaxis users list
 k3s kubectl get nodes         # STATUS powinien być „Ready”
 ```
 
-> Jeśli `adminaxis: command not found` – zamknij konsolę i otwórz ją ponownie (albo wpisz `source /etc/profile.d/adminaxis.sh`).
+> Jeśli `adminaxis: command not found` – zaloguj się ponownie (`exit`, potem znów `ssh root@…`) albo wpisz `source /etc/profile.d/adminaxis.sh`.
 
 Oczekiwany wynik:
 
@@ -155,7 +142,7 @@ Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
 LOGIN  NAZWA                    E-MAIL  UTWORZONO
 admin  Konto 0 (administrator)  -       2026-12-17 15:12
 NAME        STATUS   ROLES           AGE   VERSION
-adminaxis   Ready    control-plane   4m    v1.37.3+k3s1
+adminaxis   Ready    control-plane   2m    v1.37.3+k3s1
 ```
 
 Gotowe.
@@ -173,7 +160,7 @@ Gotowe.
 | k3s | usługa `k3s.service`, dane w `/var/lib/rancher/k3s/` |
 | Log instalacji | `/var/log/adminaxis-install.log` (tylko root – zawiera hasło) |
 
-### Codzienne polecenia (w kontenerze, jako root)
+### Codzienne polecenia (w VM, jako root)
 
 ```bash
 systemctl status adminaxis      # czy Control Plane działa
@@ -186,22 +173,26 @@ adminaxis version               # zainstalowana wersja
 ### Zmiana hasła konta 0
 
 ```bash
-nano /etc/adminaxis/adminaxis.env      # zmień ADMINAXIS_ADMIN_PASSWORD=…
+nano /etc/adminaxis/adminaxis.env      # zmień ADMINAXIS_ADMIN_PASSWORD=…  (na Rocky Minimal: vi albo dnf -y install nano)
 systemctl restart adminaxis
 ```
 
 ### Dostęp z innego komputera w sieci
 
-API jest dostępne pod `https://<adres-kontenera>:8443`. Certyfikat jest na razie samopodpisany (docelowo wyda go step-ca), więc na drugim komputerze trzeba wskazać go ręcznie:
+API jest dostępne pod `https://<adres-VM>:8443`. Certyfikat jest na razie samopodpisany (docelowo wyda go step-ca), więc na drugim komputerze trzeba wskazać go ręcznie:
 
 ```bash
-scp root@<adres-kontenera>:/var/lib/adminaxis/tls/cert.pem adminaxis-ca.pem
-adminaxis login --server https://<adres-kontenera>:8443 --ca-cert adminaxis-ca.pem
+scp root@<adres-VM>:/var/lib/adminaxis/tls/cert.pem adminaxis-ca.pem
+adminaxis login --server https://<adres-VM>:8443 --ca-cert adminaxis-ca.pem
 ```
+
+### Kopia zapasowa
+
+Najprościej całą VM: Proxmox → VM → **Backup → Backup now** (albo zaplanowane zadanie w **Datacenter → Backup**).
 
 ## 5. Aktualizacja i odinstalowanie
 
-**Aktualizacja** – uruchom instalator jeszcze raz (w kontenerze):
+**Aktualizacja** – uruchom instalator jeszcze raz (w VM):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
@@ -209,41 +200,39 @@ curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/in
 
 Pobierze najnowszą wersję, zrestartuje usługę i **zachowa hasło konta 0**. k3s, który już działa, zostaje bez zmian. Konkretna wersja: `… | bash -s -- --version v0.1.0`.
 
-**Odinstalowanie** (w kontenerze):
+**Odinstalowanie** (w VM):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash -s -- --uninstall       # tylko AdminAxis
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash -s -- --uninstall-all   # AdminAxis + k3s
 ```
 
-Albo usuń cały kontener w Proxmoxie. Moduły jądra na hoście możesz zostawić (nie przeszkadzają) albo usunąć plik `/etc/modules-load.d/adminaxis-k3s.conf`.
+Albo usuń całą VM w Proxmoxie.
 
 Wszystkie opcje instalatora: `bash install.sh --help`.
 
-## 6. Maszyna wirtualna albo zwykły serwer
-
-Zamiast LXC możesz użyć VM (zalecane docelowo) albo fizycznego serwera z systemem z tabeli w punkcie 2.1. Punkt 2.2 wtedy pomijasz – wystarczy krok 2 z punktu 3, wykonany jako `root` (albo po `sudo -i`). Na Rocky/RHEL instalator sam doinstaluje polityki SELinux dla k3s.
-
-## 7. Gdy coś pójdzie nie tak
+## 6. Gdy coś pójdzie nie tak
 
 Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg jest w `/var/log/adminaxis-install.log`. Instalator można bezpiecznie uruchamiać wiele razy – po poprawce po prostu uruchom go jeszcze raz.
 
 | Komunikat / objaw | Przyczyna | Co zrobić |
 |---|---|---|
-| „to jest NIEuprzywilejowany kontener LXC” | kontener utworzony z zaznaczonym „Unprivileged container” | tej opcji nie da się zmienić w istniejącym kontenerze – utwórz nowy z odznaczoną opcją albo przywróć kopię zapasową jako uprzywilejowany |
-| „Kontener LXC nie jest gotowy dla k3s” + lista | brak ustawień z punktu 2.2 | wykonaj wypisane polecenia na hoście, `pct reboot <NUMER>`, uruchom instalator ponownie |
-| „overlayfs nie działa – tryb native” | dysk kontenera na starszym ZFS | to tylko ostrzeżenie, instalacja działa dalej (wolniej startują kontenery w k3s) |
-| „k3s nie osiągnął stanu Ready” | zwykle ustawienia LXC albo brak internetu | sprawdź punkt 2.2 i `journalctl -u k3s -n 50`, uruchom instalator ponownie |
-| `curl: (6) Could not resolve host` | brak DNS / internetu w kontenerze | sprawdź `ping 1.1.1.1` i ustawienia DNS kontenera (GUI: kontener → DNS) |
+| „AdminAxis nie instaluje się w kontenerze” | instalator uruchomiony w LXC albo Dockerze | użyj VM (punkt 2) |
+| „za mało pamięci RAM” / „za mało miejsca na dysku” | za małe zasoby VM | Proxmox → VM → **Hardware**: zwiększ Memory albo **Disk Action → Resize** |
+| „k3s nie osiągnął stanu Ready” | zwykle brak internetu albo za mało zasobów | sprawdź `ping 1.1.1.1` i `journalctl -u k3s -n 50`, uruchom instalator ponownie |
+| `curl: (6) Could not resolve host` | brak DNS / internetu w VM | sprawdź `ping 1.1.1.1` i ustawienia sieci (`nmtui` na Rocky) |
+| `ssh: connect … Connection refused` | brak serwera SSH albo zablokowany root | Rocky: zaznacz „Allow root SSH login” przy instalacji; Debian: zainstaluj „SSH server” |
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
-| `adminaxis: command not found` | bieżąca sesja terminala nie zna jeszcze `/usr/local/bin` | zamknij i otwórz konsolę albo `source /etc/profile.d/adminaxis.sh` |
+| `adminaxis: command not found` | bieżąca sesja nie zna jeszcze `/usr/local/bin` | zaloguj się ponownie albo `source /etc/profile.d/adminaxis.sh` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `rm -r /var/lib/adminaxis/tls && systemctl restart adminaxis` (powstanie nowy) |
+| brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
 
-## 8. Co zostało przetestowane
+## 7. Co zostało przetestowane
 
 | Środowisko | Wynik |
 |---|---|
-| VM KVM, **Rocky Linux 9.9**, SELinux włączony | ✅ instalacja (ok. 70 s), logowanie CLI, dostęp z zewnątrz, restart VM, ponowne uruchomienie, odinstalowanie |
+| VM KVM, **Rocky Linux 9.9**, SELinux włączony | ✅ instalacja (ok. 70 s) z pobraniem z GitHub Releases, logowanie CLI, dostęp z zewnątrz, restart VM, ponowne uruchomienie, odinstalowanie |
+| VM KVM, **Rocky Linux 9.9** z włączonym **firewalld** i agentem QEMU | ✅ port 8443 otwarty, API osiągalne z zewnątrz, DNS w klastrze działa, wszystkie pody k3s uruchomione |
 | VM KVM, **Debian 12.15** | ✅ instalacja, logowanie CLI, ponowne uruchomienie (także po przerwanej instalacji) |
-| Wykrywanie braków w konfiguracji LXC | ✅ sprawdzone w kontenerach testowych (nieuprzywilejowany, AppArmor, `/proc/sys`, moduły jądra) |
-| **Proxmox LXC** – pełna instalacja | ⚠️ **jeszcze nie przetestowane na prawdziwym Proxmoxie** – ustawienia LXC pochodzą z dokumentacji k3s i Proxmoxa. W razie problemu zachowaj `/var/log/adminaxis-install.log` i wynik instalatora. |
+| Instalator w kontenerze (LXC, Podman) | ✅ zatrzymuje się z komunikatem „użyj VM” |
+| VM na **Proxmoxie** utworzona według punktu 2 | ⚠️ jeszcze nie przetestowane na prawdziwym Proxmoxie (testy były na KVM, z którego korzysta Proxmox) |

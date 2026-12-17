@@ -20,13 +20,13 @@ backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
   internal/password/    hashowanie haseł (argon2id)
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
-scripts/install.sh    instalator: k3s + AdminAxis w kontenerze LXC albo VM
+scripts/install.sh    instalator: k3s + AdminAxis w VM albo na serwerze
 docs/INSTALACJA.md    instrukcja instalacji
 ```
 
 ## Instalacja na serwerze
 
-Jeden węzeł k3s w przygotowanym kontenerze LXC na Proxmoxie (albo w VM). Wymagania wobec kontenera i instrukcja krok po kroku: **[docs/INSTALACJA.md](docs/INSTALACJA.md)**. W skrócie, w kontenerze jako root:
+Jeden węzeł k3s w maszynie wirtualnej (np. VM w Proxmoxie, Rocky Linux 9) albo na zwykłym serwerze. Kontenery LXC nie są obsługiwane. Przygotowanie VM i instrukcja krok po kroku: **[docs/INSTALACJA.md](docs/INSTALACJA.md)**. W skrócie, w VM jako root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BioNature/adminaxis/main/scripts/install.sh | bash
