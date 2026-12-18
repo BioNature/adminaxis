@@ -6,6 +6,7 @@ import 'gen/adminaxis/v1/auth.pb.dart';
 import 'src/api.dart';
 import 'src/session.dart';
 import 'src/screens/account.dart';
+import 'src/screens/directory.dart';
 import 'src/screens/login.dart';
 import 'src/screens/menu.dart';
 import 'src/screens/set_password.dart';
@@ -20,7 +21,7 @@ Future<void> main() async {
 
 enum _Stage { starting, login, setPassword, home }
 
-enum _Page { menu, account }
+enum _Page { menu, account, directory }
 
 /// The whole panel. It keeps only what the screens share: the theme, who is
 /// logged in, and which screen is shown. Everything else is the API's.
@@ -164,7 +165,16 @@ class _PanelAppState extends State<PanelApp> {
             ),
             Expanded(
               child: switch (_page) {
-                _Page.menu => MenuScreen(me: me, onOpenAccount: () => setState(() => _page = _Page.account)),
+                _Page.menu => MenuScreen(
+                  me: me,
+                  onOpenAccount: () => setState(() => _page = _Page.account),
+                  onOpenDirectory: () => setState(() => _page = _Page.directory),
+                ),
+                _Page.directory => DirectoryScreen(
+                  api: widget.api,
+                  onSessionExpired: _sessionExpired,
+                  onBack: () => setState(() => _page = _Page.menu),
+                ),
                 _Page.account => AccountScreen(
                   api: widget.api,
                   me: me,

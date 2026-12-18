@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Thin outline icons in the style of the mockup (24×24 grid, round caps).
-enum LineIcon { user, logout, back, forward, refresh }
+enum LineIcon { user, users, logout, back, forward, refresh }
 
 class LineIconView extends StatelessWidget {
   const LineIconView(this.icon, {super.key, required this.size, required this.color, this.stroke = 2});
@@ -44,6 +44,23 @@ class _LineIconPainter extends CustomPainter {
             ..lineTo(9, 15)
             ..arcToPoint(const Offset(5, 19), radius: r4, clockwise: false)
             ..lineTo(5, 21),
+          p,
+        );
+      case LineIcon.users: // the mockup's "Użytkownicy" tile
+        canvas.drawCircle(const Offset(9, 8), 4, p);
+        canvas.drawPath(
+          Path()
+            ..moveTo(2, 21)
+            ..lineTo(2, 20)
+            ..arcToPoint(const Offset(8, 14), radius: const Radius.circular(6))
+            ..lineTo(10, 14)
+            ..arcToPoint(const Offset(16, 20), radius: const Radius.circular(6))
+            ..lineTo(16, 21)
+            ..moveTo(16, 4)
+            ..arcToPoint(const Offset(16, 12), radius: r4)
+            ..moveTo(22, 21)
+            ..lineTo(22, 20)
+            ..arcToPoint(const Offset(18, 14.3), radius: const Radius.circular(6), clockwise: false),
           p,
         );
       case LineIcon.logout:

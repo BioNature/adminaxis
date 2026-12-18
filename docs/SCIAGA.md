@@ -53,7 +53,7 @@ Po instalacji (i po aktualizacji z wersji < 0.4.0) AdminAxis jest **nieskonfigur
 directory-services status            # pokaże: nieskonfigurowana
 users list                  # błąd: baza nie jest skonfigurowana – tak ma być
 directory-services setup internal    # tryb 1 – wewnętrzny OpenLDAP (wybór jest jednorazowy!)
-# albo tryb 2 – Active Directory (opis w INSTALACJA.md, „Tryb 2”):
+# albo tryb 2 – Active Directory (opis w INSTALACJA.md, „Tryb 2”; najpierw z --test = bez zapisu):
 directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
 directory-services status            # tryb 1, data wyboru, dostępne role
 ```
@@ -191,7 +191,8 @@ Do sprawdzenia:
 - logowanie: puste pola, złe hasło, dobre hasło; przełącznik DARK/LIGHT (zapamiętuje się);
 - konto z hasłem tymczasowym (`users create` / `users reset-password`): panel prosi o własne hasło, pokazuje wymagania domeny i od razu loguje;
 - odświeżenie strony (F5) – sesja zostaje; ikona w prawym górnym rogu wylogowuje;
-- kafelek **Moje konto**: dane, zmiana komórki, zmiana hasła, zgłoszenie zmiany imienia/nazwiska/stanowiska i jego wycofanie; zatwierdzenie w konsoli (`users approve NR`) widać w panelu po odświeżeniu.
+- kafelek **Moje konto**: dane, zmiana komórki, zmiana hasła, zgłoszenie zmiany imienia/nazwiska/stanowiska i jego wycofanie; zatwierdzenie w konsoli (`users approve NR`) widać w panelu po odświeżeniu;
+- kafelek **Użytkownicy** (tylko konto 0 – `admin`): przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
 
 ## 9. Z innego komputera w LAN (opcjonalnie)
 

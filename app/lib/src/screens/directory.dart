@@ -1,0 +1,789 @@
+import 'package:flutter/material.dart';
+
+import '../../gen/adminaxis/v1/directory.pb.dart';
+import '../api.dart';
+import '../file_pick.dart';
+import '../theme.dart';
+import '../widgets/brand.dart';
+import '../widgets/chrome.dart';
+import '../widgets/controls.dart';
+import '../widgets/icons.dart';
+
+/// "Użytkownicy" for SuperAdmin (account 0): where the accounts come from.
+/// Not configured: choose the built-in directory or Active Directory (the
+/// mode is chosen once). Active Directory: the connection, tested before it
+/// is saved (ConfigureDirectory with validate_only), and its state later.
+class DirectoryScreen extends StatefulWidget {
+  const DirectoryScreen({super.key, required this.api, required this.onSessionExpired, required this.onBack});
+
+  final Api api;
+  final VoidCallback onSessionExpired;
+  final VoidCallback onBack;
+
+  @override
+  State<DirectoryScreen> createState() => _DirectoryScreenState();
+}
+
+enum _View { overview, adForm }
+
+class _DirectoryScreenState extends State<DirectoryScreen> {
+  DirectorySettings? _settings;
+  DirectoryCheck? _check;
+  String? _loadError;
+  bool _loading = true;
+  _View _view = _View.overview;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final res = await widget.api.directory.getDirectorySettings(GetDirectorySettingsRequest(checkConnection: true));
+      if (!mounted) return;
+      setState(() {
+        _settings = res.settings;
+        _check = res.hasCheck_2() ? res.check_2 : null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (!mounted) return;
+      setState(() {
+        _loadError = explain(e);
+        _loading = false;
+      });
+    }
+  }
+
+  void _saved(ConfigureDirectoryResponse res) {
+    setState(() {
+      _settings = res.settings;
+      _check = res.hasCheck_2() ? res.check_2 : null;
+      _view = _View.overview;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final side = sidePadding(context);
+    final st = _settings;
+    Widget body;
+    if (_loading && st == null) {
+      body = Text('Wczytywanie…', style: AaText.body(p));
+    } else if (st == null) {
+      body = AaError(_loadError ?? 'Nie udało się wczytać ustawień.');
+    } else if (_view == _View.adForm) {
+      final editing = st.mode == DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY;
+      body = _AdForm(
+        api: widget.api,
+        saved: editing ? st.activeDirectory : null,
+        availableRoles: st.availableRoles,
+        onSessionExpired: widget.onSessionExpired,
+        onSaved: _saved,
+        onCancel: () => setState(() => _view = _View.overview),
+      );
+    } else {
+      body = switch (st.mode) {
+        DirectoryMode.DIRECTORY_MODE_UNSPECIFIED => _SourceChoice(
+          api: widget.api,
+          onSessionExpired: widget.onSessionExpired,
+          onChooseAd: () => setState(() => _view = _View.adForm),
+          onSaved: _saved,
+        ),
+        DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY => _AdOverview(
+          settings: st,
+          check: _check,
+          checking: _loading,
+          onRecheck: _load,
+          onEdit: () => setState(() => _view = _View.adForm),
+        ),
+        DirectoryMode.DIRECTORY_MODE_INTERNAL => Panel(
+          title: 'Źródło kont',
+          child: Text(
+            'Konta są w wbudowanym katalogu AdminAxis (tryb 1). Zakłada się je w konsoli: users create '
+            '(w panelu wkrótce).',
+            style: AaText.body(p),
+          ),
+        ),
+        _ => Panel(
+          title: 'Źródło kont',
+          child: Text('Tryb ${st.mode.value} – ten panel go jeszcze nie obsługuje.', style: AaText.body(p)),
+        ),
+      };
+    }
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(side, 24, side, 48),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AaIconButton(icon: LineIcon.back, tooltip: 'Menu główne', onPressed: widget.onBack),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const AccentBar(),
+                      const SizedBox(height: 8),
+                      Semantics(header: true, child: Text('Użytkownicy', style: AaText.h1(p))),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              body,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// First configuration: where do the accounts come from?
+class _SourceChoice extends StatefulWidget {
+  const _SourceChoice({
+    required this.api,
+    required this.onSessionExpired,
+    required this.onChooseAd,
+    required this.onSaved,
+  });
+
+  final Api api;
+  final VoidCallback onSessionExpired;
+  final VoidCallback onChooseAd;
+  final ValueChanged<ConfigureDirectoryResponse> onSaved;
+
+  @override
+  State<_SourceChoice> createState() => _SourceChoiceState();
+}
+
+class _SourceChoiceState extends State<_SourceChoice> {
+  bool _confirmInternal = false;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _chooseInternal() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.api.directory.configureDirectory(
+        ConfigureDirectoryRequest(internal: InternalDirectory()),
+      );
+      widget.onSaved(res);
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = explain(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final options = [
+      _Option(
+        title: 'Active Directory',
+        text:
+            'Ludzie logują się kontami z domeny Windows. AdminAxis łączy się z kontrolerem domeny przez LDAPS '
+            'i widzi tylko wskazaną gałąź (OU).',
+        action: AaButton(label: 'Podłącz Active Directory', onPressed: widget.onChooseAd),
+      ),
+      _Option(
+        title: 'Wbudowany katalog',
+        text: 'Konta zakłada się w AdminAxis (katalog OpenLDAP na tym serwerze). Dla firm bez domeny Windows.',
+        action: _confirmInternal
+            ? Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  AaButton(label: 'Potwierdzam', busyLabel: 'Zapisywanie…', busy: _busy, onPressed: _chooseInternal),
+                  AaButton(
+                    label: 'Anuluj',
+                    kind: AaButtonKind.secondary,
+                    onPressed: _busy ? null : () => setState(() => _confirmInternal = false),
+                  ),
+                ],
+              )
+            : AaButton(
+                label: 'Wybierz',
+                kind: AaButtonKind.secondary,
+                onPressed: () => setState(() => _confirmInternal = true),
+              ),
+        note: _confirmInternal ? 'Na pewno? Tego wyboru nie da się później zmienić bez migracji.' : null,
+      ),
+    ];
+    return Panel(
+      title: 'Źródło kont',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Skąd mają pochodzić konta osób, które logują się do AdminAxis? Wybiera się raz; późniejsza zmiana '
+            'to osobna migracja. Konto 0 (admin) działa zawsze, niezależnie od wyboru.',
+            style: AaText.body(p),
+          ),
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (context, box) {
+              if (box.maxWidth < 760) {
+                return Column(children: [options[0], const SizedBox(height: 16), options[1]]);
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: options[0]),
+                    const SizedBox(width: 16),
+                    Expanded(child: options[1]),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (_error != null) ...[const SizedBox(height: 16), AaError(_error!)],
+        ],
+      ),
+    );
+  }
+}
+
+class _Option extends StatelessWidget {
+  const _Option({required this.title, required this.text, required this.action, this.note});
+
+  final String title;
+  final String text;
+  final Widget action;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AaText.h2(p)),
+          const SizedBox(height: 10),
+          Text(text, style: AaText.body(p)),
+          const SizedBox(height: 20),
+          if (note != null) ...[
+            Text(note!, style: AaText.body(p).copyWith(color: AaPalette.warning)),
+            const SizedBox(height: 12),
+          ],
+          action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Active Directory configured: the saved connection and a live test.
+class _AdOverview extends StatelessWidget {
+  const _AdOverview({
+    required this.settings,
+    required this.check,
+    required this.checking,
+    required this.onRecheck,
+    required this.onEdit,
+  });
+
+  final DirectorySettings settings;
+  final DirectoryCheck? check;
+  final bool checking;
+  final VoidCallback onRecheck;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final ad = settings.activeDirectory;
+    final rows = <(String, String)>[
+      ('Tryb', '2 – konto 0 + Active Directory'),
+      ('Kontroler', ad.address),
+      ('Nazwa w certyfikacie', ad.serverName),
+      ('Gałąź startowa', ad.baseDn),
+      ('Konto serwisowe', ad.bindUser),
+      ('Certyfikat CA', ad.caCertPem.isEmpty ? 'zaufane CA systemu' : 'zapisany w AdminAxis'),
+      if (settings.hasConfigureTime()) ('Wybrano', _date(settings.configureTime.toDateTime().toLocal())),
+    ];
+    final connection = Panel(
+      title: 'Połączenie z Active Directory',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (k, v) in rows) _Row(k, v),
+          const SizedBox(height: 14),
+          AaButton(label: 'Zmień ustawienia', kind: AaButtonKind.secondary, onPressed: onEdit),
+        ],
+      ),
+    );
+    final state = Panel(
+      title: 'Stan',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  checking ? 'Sprawdzanie połączenia…' : 'Wynik ostatniego testu',
+                  style: AaText.label(p),
+                ),
+              ),
+              AaIconButton(icon: LineIcon.refresh, tooltip: 'Sprawdź ponownie', onPressed: onRecheck),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (check != null) CheckView(check: check!, availableRoles: settings.availableRoles),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 1000
+          ? Column(children: [connection, const SizedBox(height: 24), state])
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: connection),
+                const SizedBox(width: 24),
+                Expanded(child: state),
+              ],
+            ),
+    );
+  }
+}
+
+String _date(DateTime d) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
+class _Row extends StatelessWidget {
+  const _Row(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 170, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
+          Expanded(child: SelectableText(value.isEmpty ? '—' : value, style: AaText.value(p))),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a test of Active Directory found (same facts as the CLI prints).
+class CheckView extends StatelessWidget {
+  const CheckView({super.key, required this.check, required this.availableRoles});
+
+  final DirectoryCheck check;
+  final List<String> availableRoles;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    if (check.error.isNotEmpty) {
+      return AaError(explainMessage('active directory test failed: ${check.error}'));
+    }
+    bool has(List<String> xs, String x) => xs.any((g) => g.toLowerCase() == x.toLowerCase());
+    final withRole = [
+      for (final g in check.roleGroups)
+        if (has(availableRoles, g)) g,
+    ];
+    final undefined = [
+      for (final g in check.roleGroups)
+        if (!has(availableRoles, g)) g,
+    ];
+    final missing = [
+      for (final r in availableRoles)
+        if (!has(check.roleGroups, r)) r,
+    ];
+    final ok = TextStyle(color: p.success);
+    const warn = TextStyle(color: AaPalette.warning);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Fact('Połączenie', Text('działa', style: AaText.value(p).merge(ok))),
+        _Fact('Kont w gałęzi startowej', Text('${check.userCount}', style: AaText.value(p))),
+        _Fact(
+          'Zapis kont',
+          check.writable
+              ? Text('tak – zakładanie, zmiany, hasła, wyłączanie', style: AaText.value(p).merge(ok))
+              : Text(
+                  'nie – AdminAxis tylko czyta katalog. Żeby zakładać i zmieniać konta, uruchom na kontrolerze '
+                  'skrypt delegacji uprawnień ad-delegation.ps1 (katalog scripts w repozytorium AdminAxis).',
+                  style: AaText.value(p).merge(warn),
+                ),
+        ),
+        _Fact('Grupy ról w AD', Text(withRole.isEmpty ? '—' : withRole.join(', '), style: AaText.value(p))),
+        for (final r in missing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Rola $r nie ma grupy w gałęzi startowej – utwórz w AD grupę $r i dodaj do niej osoby.',
+              style: AaText.body(p).merge(warn),
+            ),
+          ),
+        if (undefined.isNotEmpty)
+          Text(
+            'Grupy ${undefined.join(', ')} mają przedrostek AA, ale w AdminAxis nie ma takich ról – nic nie dają.',
+            style: AaText.label(p),
+          ),
+      ],
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 170, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
+          Expanded(child: value),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Active Directory connection form: test first, then save.
+class _AdForm extends StatefulWidget {
+  const _AdForm({
+    required this.api,
+    required this.saved,
+    required this.availableRoles,
+    required this.onSessionExpired,
+    required this.onSaved,
+    required this.onCancel,
+  });
+
+  final Api api;
+
+  /// The saved connection when changing it; null the first time.
+  final ActiveDirectory? saved;
+  final List<String> availableRoles;
+  final VoidCallback onSessionExpired;
+  final ValueChanged<ConfigureDirectoryResponse> onSaved;
+  final VoidCallback onCancel;
+
+  @override
+  State<_AdForm> createState() => _AdFormState();
+}
+
+class _AdFormState extends State<_AdForm> {
+  late final _address = TextEditingController(text: widget.saved?.address ?? '');
+  late final _serverName = TextEditingController(text: widget.saved?.serverName ?? '');
+  late final _bindUser = TextEditingController(text: widget.saved?.bindUser ?? '');
+  final _password = TextEditingController();
+  late final _baseDn = TextEditingController(text: widget.saved?.baseDn ?? '');
+  String? _caName, _caPem;
+  DirectoryCheck? _check;
+  String? _checkedFor; // the values the last successful test used
+  String? _error;
+  bool _testing = false, _saving = false;
+
+  bool get _editing => widget.saved != null;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_address, _serverName, _bindUser, _password, _baseDn]) {
+      c.addListener(_changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_address, _serverName, _bindUser, _password, _baseDn]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _changed() {
+    if (_checkedFor != null && _checkedFor != _values) setState(() {});
+  }
+
+  String get _values =>
+      [_address.text, _serverName.text, _bindUser.text, _password.text, _baseDn.text, _caPem ?? ''].join('\u0000');
+
+  ConfigureDirectoryRequest _request({required bool validateOnly}) => ConfigureDirectoryRequest(
+    activeDirectory: ActiveDirectory(
+      address: _address.text.trim(),
+      serverName: _serverName.text.trim(),
+      bindUser: _bindUser.text.trim(),
+      bindPassword: _password.text,
+      baseDn: _baseDn.text.trim(),
+      caCertPem: _caPem ?? '',
+    ),
+    validateOnly: validateOnly,
+  );
+
+  Future<void> _pickCa() async {
+    final f = await pickFile(accept: '.cer,.crt,.pem,.der');
+    if (f == null || !mounted) return;
+    setState(() {
+      _caName = f.name;
+      _caPem = certificatePem(f.bytes);
+    });
+  }
+
+  Future<void> _test() async {
+    final values = _values;
+    setState(() {
+      _testing = true;
+      _error = null;
+      _check = null;
+    });
+    try {
+      final res = await widget.api.directory.configureDirectory(_request(validateOnly: true));
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _check = res.check_2;
+        _checkedFor = values;
+      });
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (!mounted) return;
+      setState(() {
+        _testing = false;
+        _checkedFor = null;
+        _error = explain(e);
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.api.directory.configureDirectory(_request(validateOnly: false));
+      widget.onSaved(res);
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = explain(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final tested = _checkedFor != null && _checkedFor == _values && _check != null;
+    Widget step(String n, String title) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: Text(
+        '$n. $title',
+        style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
+      ),
+    );
+    const fieldWidth = BoxConstraints(maxWidth: 420);
+
+    final form = Panel(
+      title: _editing ? 'Zmiana połączenia z Active Directory' : 'Podłączenie Active Directory',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          step('1', 'Kontroler domeny'),
+          ConstrainedBox(
+            constraints: fieldWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AaField(
+                  label: 'Adres',
+                  controller: _address,
+                  autofocus: !_editing,
+                  help: 'IP albo nazwa kontrolera; port domyślnie 636 (LDAPS)',
+                ),
+                const SizedBox(height: 16),
+                AaField(
+                  label: 'Nazwa w certyfikacie (opcjonalnie)',
+                  controller: _serverName,
+                  help: 'np. DC01.firma.lan – potrzebna, gdy adres to IP',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          step('2', 'Certyfikat urzędu certyfikacji (CA)'),
+          Text(
+            'Plik certyfikatu CA, które wystawiło certyfikat kontrolera. Na kontrolerze z usługą certyfikatów '
+            '(PowerShell jako administrator): certutil -ca.cert C:\\firma-ca.cer',
+            style: AaText.body(p).copyWith(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AaButton(label: 'Wybierz plik', kind: AaButtonKind.secondary, compact: true, onPressed: _pickCa),
+              Text(
+                _caName ??
+                    (_editing && widget.saved!.caCertPem.isNotEmpty
+                        ? 'bez zmian – zostaje zapisany certyfikat'
+                        : 'nie wybrano pliku'),
+                style: AaText.body(p).copyWith(color: _caName == null ? p.muted : p.body),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          step('3', 'Konto serwisowe'),
+          ConstrainedBox(
+            constraints: fieldWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AaField(
+                  label: 'Login',
+                  controller: _bindUser,
+                  help: 'np. svc-adminaxis@firma.lan – zwykłe konto domenowe wystarczy',
+                ),
+                const SizedBox(height: 16),
+                AaField(
+                  label: 'Hasło',
+                  controller: _password,
+                  obscure: true,
+                  autofillHints: const [],
+                  help: _editing ? 'puste pole – zostaje zapisane hasło' : null,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          step('4', 'Gałąź startowa'),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: AaField(
+              label: 'Jednostka organizacyjna (DN)',
+              controller: _baseDn,
+              help: 'np. OU=Biuro,OU=Firma,DC=firma,DC=lan – AdminAxis widzi tylko konta i grupy w niej i niżej',
+            ),
+          ),
+          const SizedBox(height: 28),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              AaButton(
+                label: 'Sprawdź połączenie',
+                busyLabel: 'Sprawdzanie…',
+                busy: _testing,
+                kind: tested ? AaButtonKind.secondary : AaButtonKind.primary,
+                onPressed: _saving ? null : _test,
+              ),
+              AaButton(
+                label: 'Anuluj',
+                kind: AaButtonKind.secondary,
+                onPressed: _testing || _saving ? null : widget.onCancel,
+              ),
+            ],
+          ),
+          if (_error != null) ...[const SizedBox(height: 16), AaError(_error!)],
+        ],
+      ),
+    );
+
+    final result = Panel(
+      title: 'Wynik testu',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_check == null)
+            Text(
+              'Najpierw sprawdź połączenie. Test łączy się z kontrolerem, loguje kontem serwisowym i czyta gałąź '
+              'startową – niczego nie zapisuje.',
+              style: AaText.body(p),
+            ),
+          if (_check != null) ...[
+            CheckView(check: _check!, availableRoles: widget.availableRoles),
+            if (!tested) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Dane w formularzu zmieniły się od testu – sprawdź ponownie.',
+                style: AaText.body(p).copyWith(color: AaPalette.warning),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Text(
+              _editing
+                  ? 'Zapis zmienia ustawienia połączenia. Serwer sprawdzi je jeszcze raz.'
+                  : 'Zapis wybiera tryb 2 (konto 0 + Active Directory) – raz na stałe. Konto 0 (admin) działa dalej.',
+              style: AaText.body(p),
+            ),
+            const SizedBox(height: 14),
+            AaButton(
+              label: _editing ? 'Zapisz zmiany' : 'Zapisz i włącz',
+              busyLabel: 'Zapisywanie…',
+              busy: _saving,
+              onPressed: tested && !_testing ? _save : null,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 1000
+          ? Column(children: [form, const SizedBox(height: 24), result])
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 3, child: form),
+                const SizedBox(width: 24),
+                Expanded(flex: 2, child: result),
+              ],
+            ),
+    );
+  }
+}

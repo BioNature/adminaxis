@@ -22,7 +22,11 @@ class AaField extends StatelessWidget {
     this.keyboardType,
     this.maxLength,
     this.enabled = true,
+    this.help,
   });
+
+  /// Short hint under the field, e.g. an example value.
+  final String? help;
 
   final String label;
   final TextEditingController controller;
@@ -94,6 +98,7 @@ class AaField extends StatelessWidget {
             ),
           ),
         ),
+        if (help != null) ...[const SizedBox(height: 6), Text(help!, style: AaText.label(p).copyWith(fontSize: 12))],
       ],
     );
   }

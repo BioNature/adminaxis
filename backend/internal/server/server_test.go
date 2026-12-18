@@ -377,6 +377,20 @@ func TestUnconfiguredDirectory(t *testing.T) {
 	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{})
 	wantCode(t, err, connect.CodeInvalidArgument)
 
+	// validate_only checks and saves nothing.
+	internal := &adminaxisv1.ConfigureDirectoryRequest_Internal{Internal: &adminaxisv1.InternalDirectory{}}
+	ad := &adminaxisv1.ConfigureDirectoryRequest_ActiveDirectory{ActiveDirectory: &adminaxisv1.ActiveDirectory{
+		Address: "127.0.0.1:1", BaseDn: "DC=firma,DC=lan", BindUser: "svc@firma.lan", BindPassword: "p"}}
+	if v, err := dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{Source: internal, ValidateOnly: true}); err != nil ||
+		v.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED {
+		t.Fatalf("validate internal = %v, %v", v, err)
+	}
+	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{Source: ad, ValidateOnly: true})
+	wantCode(t, err, connect.CodeFailedPrecondition) // nothing listens there
+	if st, _ := dirClient.GetDirectorySettings(t.Context(), &adminaxisv1.GetDirectorySettingsRequest{}); st.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED {
+		t.Fatalf("validate_only saved something: %v", st)
+	}
+
 	res, err := dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{
 		Source: &adminaxisv1.ConfigureDirectoryRequest_Internal{Internal: &adminaxisv1.InternalDirectory{}},
 	})
@@ -387,6 +401,11 @@ func TestUnconfiguredDirectory(t *testing.T) {
 		Source: &adminaxisv1.ConfigureDirectoryRequest_Internal{Internal: &adminaxisv1.InternalDirectory{}},
 	})
 	wantCode(t, err, connect.CodeFailedPrecondition)
+	// Also when only testing, and before connecting to the controller.
+	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{Source: ad, ValidateOnly: true})
+	if ce := new(connect.Error); !errors.As(err, &ce) || !strings.Contains(ce.Message(), "already configured") {
+		t.Fatalf("validate after configure = %v", err)
+	}
 
 	// Now everything works, and ewa can log in.
 	if _, err := adminUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{}); err != nil {

@@ -4,7 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart';
 
 import 'package:adminaxis_panel/gen/adminaxis/v1/user.pb.dart';
+
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:adminaxis_panel/src/api.dart';
+import 'package:adminaxis_panel/src/file_pick.dart';
 import 'package:adminaxis_panel/src/widgets/password_rules.dart';
 
 void main() {
@@ -42,5 +47,36 @@ void main() {
     expect(all, contains('inne niż 24 ostatnich haseł'));
     expect(all.last, endsWith('po 1 dniu'));
     expect(PasswordRules.lines(p, withMinAge: false).any((l) => l.contains('dniu')), isFalse);
+  });
+
+  test('certificate files: PEM as is, DER wrapped', () {
+    const pem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+    expect(certificatePem(Uint8List.fromList(utf8.encode(pem))), pem);
+    final der = Uint8List.fromList(List.generate(100, (i) => i));
+    final out = certificatePem(der);
+    expect(out, startsWith('-----BEGIN CERTIFICATE-----\n'));
+    final body = out.split('\n').where((l) => l.isNotEmpty && !l.startsWith('-----')).toList();
+    expect(body.first.length, 64);
+    expect(base64.decode(body.join()), der);
+  });
+
+  test('Active Directory test errors are explained', () {
+    expect(
+      explain(
+        ConnectException(
+          Code.failedPrecondition,
+          'active directory test failed: certificate of 10.0.0.1:636 was issued by "Firma CA", which is not trusted: add that CA\'s certificate',
+        ),
+      ),
+      'Certyfikat kontrolera 10.0.0.1:636 wystawiło CA „Firma CA”, któremu AdminAxis nie ufa. Dodaj plik certyfikatu tego CA.',
+    );
+    expect(
+      explainMessage('active directory test failed: service account login refused: check the user and password'),
+      startsWith('Kontroler odrzucił logowanie'),
+    );
+    expect(
+      explainMessage('user directory already configured; changing the mode is a migration'),
+      startsWith('Baza użytkowników jest już'),
+    );
   });
 }

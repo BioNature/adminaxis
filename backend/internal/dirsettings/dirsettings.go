@@ -96,14 +96,25 @@ func (s *Store) Configured() bool { return s.Get().Mode != Unconfigured }
 // (modes 2 and 3).
 func (m Mode) External() bool { return m == ActiveDirectory || m == ExternalLDAP }
 
+// Allows reports whether Configure would accept the mode: ErrAlreadyConfigured
+// when another mode was chosen before.
+func (s *Store) Allows(next Mode) error { return allows(s.Get().Mode, next) }
+
+func allows(cur, next Mode) error {
+	if cur != Unconfigured && !(cur.External() && next == cur) {
+		return ErrAlreadyConfigured
+	}
+	return nil
+}
+
 // Configure chooses the mode and saves it durably. The mode is chosen once
 // (changing it is a migration); afterwards only the connection settings of
 // an external directory may change, e.g. a new service account password.
 func (s *Store) Configure(next Settings, now time.Time) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur.Mode != Unconfigured && !(s.cur.Mode.External() && next.Mode == s.cur.Mode) {
-		return s.cur, ErrAlreadyConfigured
+	if err := allows(s.cur.Mode, next.Mode); err != nil {
+		return s.cur, err
 	}
 	next.ConfiguredAt = now.UTC()
 	if s.cur.Mode != Unconfigured {

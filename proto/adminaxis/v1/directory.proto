@@ -79,6 +79,11 @@ message ConfigureDirectoryRequest {
     // Mode 2. External OpenLDAP follows later.
     ActiveDirectory active_directory = 2;
   }
+  // Only test the settings (an external directory: connect, log in as the
+  // service account, read the start branch) and answer what was found;
+  // nothing is saved. Lets a person check before the mode, which is chosen
+  // once, is set.
+  bool validate_only = 3;
 }
 
 // InternalDirectory has no settings: the internal OpenLDAP is created by the

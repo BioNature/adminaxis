@@ -106,7 +106,6 @@ func adSettings(in *adminaxisv1.ActiveDirectory, saved *dirsettings.ADConfig) (*
 func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.ConfigureDirectoryRequest) (*adminaxisv1.ConfigureDirectoryResponse, error) {
 	cur := s.store.Get()
 	var next dirsettings.Settings
-	var check *adminaxisv1.DirectoryCheck
 	switch src := req.GetSource().(type) {
 	case *adminaxisv1.ConfigureDirectoryRequest_Internal:
 		// The internal OpenLDAP is created by the installer and role groups
@@ -117,25 +116,34 @@ func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.Confi
 		if err != nil {
 			return nil, err
 		}
-		if cur.Mode == dirsettings.Internal {
-			// Refused by the store below, before connecting anywhere.
-			next = dirsettings.Settings{Mode: dirsettings.ActiveDirectory, AD: ad}
-			break
-		}
-		c, err := dirsource.Test(ctx, ad)
-		if err != nil {
-			s.log.WarnContext(ctx, "active directory test failed", "addr", ad.Addr, "err", err)
-			return nil, connect.NewError(connect.CodeFailedPrecondition, "active directory test failed: "+err.Error())
-		}
-		check = checkProto(c, nil)
 		next = dirsettings.Settings{Mode: dirsettings.ActiveDirectory, AD: ad}
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, "choose a directory source")
 	}
+	// Refused before connecting anywhere.
+	if err := s.store.Allows(next.Mode); errors.Is(err, dirsettings.ErrAlreadyConfigured) {
+		return nil, errAlreadyConfigured()
+	}
+	var check *adminaxisv1.DirectoryCheck
+	if next.Mode == dirsettings.ActiveDirectory {
+		c, err := dirsource.Test(ctx, next.AD)
+		if err != nil {
+			s.log.WarnContext(ctx, "active directory test failed", "addr", next.AD.Addr, "err", err)
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "active directory test failed: "+err.Error())
+		}
+		check = checkProto(c, nil)
+	}
+	if req.GetValidateOnly() {
+		s.log.InfoContext(ctx, "user directory settings tested", "mode", string(next.Mode))
+		out, err := s.toProto(ctx, cur)
+		if err != nil {
+			return nil, err
+		}
+		return &adminaxisv1.ConfigureDirectoryResponse{Settings: out, Check: check}, nil
+	}
 	st, err := s.store.Configure(next, s.now())
 	if errors.Is(err, dirsettings.ErrAlreadyConfigured) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			"user directory already configured; changing the mode is a migration")
+		return nil, errAlreadyConfigured()
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not save directory settings").WithCause(err)
@@ -151,6 +159,10 @@ func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.Confi
 		return nil, err
 	}
 	return &adminaxisv1.ConfigureDirectoryResponse{Settings: out, Check: check}, nil
+}
+
+func errAlreadyConfigured() error {
+	return connect.NewError(connect.CodeFailedPrecondition, "user directory already configured; changing the mode is a migration")
 }
 
 var modes = map[dirsettings.Mode]adminaxisv1.DirectoryMode{

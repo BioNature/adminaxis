@@ -4,6 +4,7 @@ import 'package:connectrpc/protocol/connect.dart' as protocol;
 
 import '../gen/adminaxis/v1/auth.connect.client.dart';
 import '../gen/adminaxis/v1/change_request.connect.client.dart';
+import '../gen/adminaxis/v1/directory.connect.client.dart';
 import '../gen/adminaxis/v1/user.connect.client.dart';
 import 'http_io.dart' if (dart.library.js_interop) 'http_web.dart' as http;
 
@@ -23,6 +24,7 @@ class Api {
   AuthServiceClient get auth => AuthServiceClient(_transport);
   UserServiceClient get users => UserServiceClient(_transport);
   ChangeRequestServiceClient get requests => ChangeRequestServiceClient(_transport);
+  DirectoryServiceClient get directory => DirectoryServiceClient(_transport);
 }
 
 /// Server message for a temporary password (Login → failed_precondition).
@@ -80,6 +82,9 @@ String explain(Object e, {bool passwordChange = false}) {
   }
 }
 
+/// A server message in Polish (the message itself when unknown).
+String explainMessage(String msg) => _translate(msg) ?? msg;
+
 String? _translate(String msg) {
   for (final (re, pl) in _messages) {
     final m = re.firstMatch(msg);
@@ -91,6 +96,65 @@ String? _translate(String msg) {
 }
 
 final _messages = <(RegExp, String)>[
+  // Connecting Active Directory (DirectoryService.ConfigureDirectory).
+  (
+    RegExp(r'^active directory test failed: certificate of (.*) was issued by "(.*)", which is not trusted.*'),
+    r'Certyfikat kontrolera $1 wystawiło CA „$2”, któremu AdminAxis nie ufa. Dodaj plik certyfikatu tego CA.',
+  ),
+  (
+    RegExp(r'^active directory test failed: certificate of (.*) is for (.*), not "(.*)".*'),
+    r'Certyfikat kontrolera $1 jest wystawiony na $2, a nie na „$3”. Wpisz jedną z tych nazw w polu „Nazwa w certyfikacie”.',
+  ),
+  (
+    RegExp(r'^active directory test failed: certificate of (.*) not accepted: (.*)'),
+    r'Certyfikat kontrolera $1 nie został przyjęty: $2',
+  ),
+  (
+    RegExp(r'^active directory test failed: service account login refused.*'),
+    'Kontroler odrzucił logowanie konta serwisowego. Sprawdź login i hasło.',
+  ),
+  (
+    RegExp(r'^active directory test failed: start branch "(.*)" not found$'),
+    r'Nie ma gałęzi startowej „$1”. Sprawdź jej zapis.',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot search the start branch: (.*)'),
+    r'Nie da się przeszukać gałęzi startowej: $1',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): no answer.*'),
+    r'Kontroler $1 nie odpowiada (wyłączony, zły adres albo blokuje go zapora).',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): connection refused.*'),
+    r'Kontroler $1 odrzuca połączenie: serwer działa, ale usługa LDAPS na tym porcie nie odpowiada.',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): unknown host name'),
+    r'Nieznana nazwa kontrolera $1. Sprawdź adres albo DNS.',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): no route.*'),
+    r'Brak drogi do kontrolera $1. Sprawdź sieć.',
+  ),
+  (
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): (.*)'),
+    r'Nie mogę połączyć się z kontrolerem $1 przez LDAPS: $2',
+  ),
+  (RegExp(r'^active directory test failed: (.*)'), r'Test połączenia z Active Directory nie powiódł się: $1'),
+  (
+    RegExp(r'^active directory: start branch must be a DN.*'),
+    'Gałąź startowa musi być zapisana jako DN, np. OU=Biuro,OU=Firma,DC=firma,DC=lan.',
+  ),
+  (RegExp(r'^active directory: service account and its password are required$'), 'Podaj konto serwisowe i jego hasło.'),
+  (RegExp(r'^active directory: address is required$'), 'Podaj adres kontrolera domeny.'),
+  (RegExp(r'^active directory: address "(.*)" has no host$'), r'Adres „$1” nie zawiera nazwy ani IP kontrolera.'),
+  (RegExp(r'^active directory: CA certificate.*'), 'Wybrany plik nie jest certyfikatem (oczekiwany PEM albo DER).'),
+  (RegExp(r'^active directory: (.*)'), r'Active Directory: $1'),
+  (
+    RegExp(r'^user directory already configured.*'),
+    'Baza użytkowników jest już wybrana. Zmiana trybu to osobna migracja.',
+  ),
   (RegExp(r'^username and password are required$'), 'Wpisz login i hasło.'),
   (RegExp(r'^username, current and new password are required$'), 'Wypełnij wszystkie pola.'),
   (RegExp(r'^new password must differ from the current one$'), 'Nowe hasło musi być inne niż obecne.'),

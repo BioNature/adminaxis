@@ -332,7 +332,12 @@ type ConfigureDirectoryRequest struct {
 	//
 	//	*ConfigureDirectoryRequest_Internal
 	//	*ConfigureDirectoryRequest_ActiveDirectory
-	Source        isConfigureDirectoryRequest_Source `protobuf_oneof:"source"`
+	Source isConfigureDirectoryRequest_Source `protobuf_oneof:"source"`
+	// Only test the settings (an external directory: connect, log in as the
+	// service account, read the start branch) and answer what was found;
+	// nothing is saved. Lets a person check before the mode, which is chosen
+	// once, is set.
+	ValidateOnly  bool `protobuf:"varint,3,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +395,13 @@ func (x *ConfigureDirectoryRequest) GetActiveDirectory() *ActiveDirectory {
 		}
 	}
 	return nil
+}
+
+func (x *ConfigureDirectoryRequest) GetValidateOnly() bool {
+	if x != nil {
+		return x.ValidateOnly
+	}
+	return false
 }
 
 type isConfigureDirectoryRequest_Source interface {
@@ -623,10 +635,11 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"user_count\x18\x02 \x01(\x05R\tuserCount\x12\x1f\n" +
 	"\vrole_groups\x18\x03 \x03(\tR\n" +
 	"roleGroups\x12\x1a\n" +
-	"\bwritable\x18\x04 \x01(\bR\bwritable\"\xb0\x01\n" +
+	"\bwritable\x18\x04 \x01(\bR\bwritable\"\xd5\x01\n" +
 	"\x19ConfigureDirectoryRequest\x12=\n" +
 	"\binternal\x18\x01 \x01(\v2\x1f.adminaxis.v1.InternalDirectoryH\x00R\binternal\x12J\n" +
-	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectoryB\b\n" +
+	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectory\x12#\n" +
+	"\rvalidate_only\x18\x03 \x01(\bR\fvalidateOnlyB\b\n" +
 	"\x06source\"\x13\n" +
 	"\x11InternalDirectory\"\xc7\x01\n" +
 	"\x0fActiveDirectory\x12\x18\n" +

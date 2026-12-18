@@ -368,10 +368,12 @@ class ConfigureDirectoryRequest extends $pb.GeneratedMessage {
   factory ConfigureDirectoryRequest({
     InternalDirectory? internal,
     ActiveDirectory? activeDirectory,
+    $core.bool? validateOnly,
   }) {
     final result = ConfigureDirectoryRequest._();
     if (internal != null) result.internal = internal;
     if (activeDirectory != null) result.activeDirectory = activeDirectory;
+    if (validateOnly != null) result.validateOnly = validateOnly;
     return result;
   }
 
@@ -399,6 +401,7 @@ class ConfigureDirectoryRequest extends $pb.GeneratedMessage {
         subBuilder: InternalDirectory.$_createMessage)
     ..aOM<ActiveDirectory>(2, _omitFieldNames ? '' : 'activeDirectory',
         subBuilder: ActiveDirectory.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'validateOnly')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -458,6 +461,19 @@ class ConfigureDirectoryRequest extends $pb.GeneratedMessage {
   void clearActiveDirectory() => $_clearField(2);
   @$pb.TagNumber(2)
   ActiveDirectory ensureActiveDirectory() => $_ensure(1);
+
+  /// Only test the settings (an external directory: connect, log in as the
+  /// service account, read the start branch) and answer what was found;
+  /// nothing is saved. Lets a person check before the mode, which is chosen
+  /// once, is set.
+  @$pb.TagNumber(3)
+  $core.bool get validateOnly => $_getBF(2);
+  @$pb.TagNumber(3)
+  set validateOnly($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasValidateOnly() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearValidateOnly() => $_clearField(3);
 }
 
 /// InternalDirectory has no settings: the internal OpenLDAP is created by the

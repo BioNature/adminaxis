@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/pem"
 	"fmt"
 	"os"
 	"slices"
@@ -164,6 +166,7 @@ func orDash(xs []string) string {
 
 func newSetupADCmd() *cobra.Command {
 	var addr, serverName, base, bindUser, caFile string
+	var testOnly bool
 	cmd := &cobra.Command{
 		Use:   "ad",
 		Short: "Tryb 2: konto 0 + ludzie z Active Directory (LDAPS)",
@@ -173,10 +176,11 @@ serwisowego jest pobierane z terminala (bez wyświetlania) albo z pierwszej
 linii standardowego wejścia.
 
 Ponowne uruchomienie zmienia ustawienia (np. nowe hasło konta serwisowego);
-pominięte --ca-cert i puste hasło zostawiają zapisane.
+pominięte --ca-cert i puste hasło zostawiają zapisane. Z --test tylko
+sprawdza i pokazuje wynik – niczego nie zapisuje (tryb wybiera się raz).
 
 Plik certyfikatu CA na kontrolerze z AD CS (PowerShell jako administrator):
-  certutil -ca.cert C:\firma-ca.cer        (potem: certutil -encode C:\firma-ca.cer C:\firma-ca.crt)
+  certutil -ca.cert C:\firma-ca.cer        (PEM albo DER – oba działają)
 
 Przykład:
   directory-services setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
@@ -190,7 +194,7 @@ Przykład:
 				if err != nil {
 					return fmt.Errorf("certyfikat CA: %w", err)
 				}
-				caPEM = string(b)
+				caPEM = certPEM(b)
 			}
 			dc, err := directoryClient()
 			if err != nil {
@@ -204,9 +208,16 @@ Przykład:
 				Source: &adminaxisv1.ConfigureDirectoryRequest_ActiveDirectory{ActiveDirectory: &adminaxisv1.ActiveDirectory{
 					Address: addr, ServerName: serverName, BaseDn: base, BindUser: bindUser, BindPassword: pw, CaCertPem: caPEM,
 				}},
+				ValidateOnly: testOnly,
 			})
 			if err != nil {
 				return explain(err)
+			}
+			if testOnly {
+				fmt.Println("Test połączenia z Active Directory udany – niczego nie zapisano.")
+				printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles())
+				fmt.Println("Zapis: to samo polecenie bez --test.")
+				return nil
 			}
 			fmt.Println("Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.")
 			printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles())
@@ -219,9 +230,19 @@ Przykład:
 	f.StringVar(&serverName, "server-name", "", "nazwa w certyfikacie kontrolera, np. DC01.firma.lan (domyślnie: adres)")
 	f.StringVar(&base, "base", "", "gałąź startowa, np. OU=Biuro,OU=Firma,DC=firma,DC=lan")
 	f.StringVar(&bindUser, "bind-user", "", "konto serwisowe, np. svc-adminaxis@firma.lan")
-	f.StringVar(&caFile, "ca-cert", "", "plik certyfikatu CA, które wystawiło certyfikat kontrolera (PEM)")
+	f.StringVar(&caFile, "ca-cert", "", "plik certyfikatu CA, które wystawiło certyfikat kontrolera (PEM albo DER)")
+	f.BoolVar(&testOnly, "test", false, "tylko sprawdź połączenie, nic nie zapisuj")
 	for _, n := range []string{"address", "base", "bind-user"} {
 		_ = cmd.MarkFlagRequired(n)
 	}
 	return cmd
+}
+
+// certPEM accepts a certificate file as PEM or as DER (what Windows exports
+// by default) and gives PEM; the server checks that it is a certificate.
+func certPEM(b []byte) string {
+	if bytes.Contains(b, []byte("-----BEGIN")) {
+		return string(b)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: b}))
 }

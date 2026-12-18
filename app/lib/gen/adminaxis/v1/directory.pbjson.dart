@@ -158,6 +158,7 @@ const ConfigureDirectoryRequest$json = {
       '9': 0,
       '10': 'activeDirectory'
     },
+    {'1': 'validate_only', '3': 3, '4': 1, '5': 8, '10': 'validateOnly'},
   ],
   '8': [
     {'1': 'source'},
@@ -168,8 +169,8 @@ const ConfigureDirectoryRequest$json = {
 final $typed_data.Uint8List configureDirectoryRequestDescriptor = $convert.base64Decode(
     'ChlDb25maWd1cmVEaXJlY3RvcnlSZXF1ZXN0Ej0KCGludGVybmFsGAEgASgLMh8uYWRtaW5heG'
     'lzLnYxLkludGVybmFsRGlyZWN0b3J5SABSCGludGVybmFsEkoKEGFjdGl2ZV9kaXJlY3RvcnkY'
-    'AiABKAsyHS5hZG1pbmF4aXMudjEuQWN0aXZlRGlyZWN0b3J5SABSD2FjdGl2ZURpcmVjdG9yeU'
-    'IICgZzb3VyY2U=');
+    'AiABKAsyHS5hZG1pbmF4aXMudjEuQWN0aXZlRGlyZWN0b3J5SABSD2FjdGl2ZURpcmVjdG9yeR'
+    'IjCg12YWxpZGF0ZV9vbmx5GAMgASgIUgx2YWxpZGF0ZU9ubHlCCAoGc291cmNl');
 
 @$core.Deprecated('Use internalDirectoryDescriptor instead')
 const InternalDirectory$json = {

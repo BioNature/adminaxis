@@ -4,7 +4,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 
 **Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
-> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie i „Moje konto”. step-ca i moduły dojdą w kolejnych wersjach.
+> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” i wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
 
 ---
 
@@ -184,14 +184,16 @@ AdminAxis łączy się z AD wyłącznie przez **LDAPS** (port 636). Domyślnie t
    certutil -ca.cert C:\firma-ca.cer
    certutil -encode C:\firma-ca.cer C:\firma-ca.crt
    ```
-   Plik `firma-ca.crt` skopiuj na serwer AdminAxis.
+   Plik `firma-ca.crt` skopiuj na serwer AdminAxis. (Panel i konsola przyjmują też sam plik `firma-ca.cer` – format DER – bez kroku z `-encode`.)
 5. **(Opcjonalnie) prawo do zarządzania kontami.** Żeby zakładać, zmieniać, wyłączać i usuwać konta oraz resetować hasła z AdminAxis, uruchom na kontrolerze (PowerShell jako administrator domeny) skrypt z repozytorium:
    ```powershell
    .d-delegation.ps1 -BaseDN "OU=Biuro,OU=Firma,DC=firma,DC=lan" -ServiceAccount svc-adminaxis
    ```
    Skrypt daje kontu serwisowemu prawa **tylko w gałęzi startowej** (zakładanie i usuwanie kont, zmiana ich danych i stanu, reset hasła, członkostwo w grupach gałęzi) i zakłada brakującą grupę `AAAdmin`. Konto serwisowe nadal nie należy do żadnej grupy administracyjnej. Konta chronione przez AD (administratorzy domeny) i tak są poza zasięgiem. Odebranie praw: ten sam skrypt z `-Remove`. Wynik widać w `directory-services status` („Zapis kont: tak”).
 
-**Podłączenie** (jako konto 0, w konsoli):
+**Podłączenie w panelu** (jako konto 0): kafelek **Użytkownicy** → „Podłącz Active Directory” → wypełnij adres kontrolera, nazwę z certyfikatu, plik certyfikatu CA (przycisk „Wybierz plik”), konto serwisowe i gałąź startową → **Sprawdź połączenie**. Test niczego nie zapisuje; pokazuje liczbę kont w gałęzi, czy AdminAxis może zapisywać konta i które grupy ról są w AD. Dopiero potem **Zapisz i włącz** (wybór trybu jest jednorazowy). Ten sam kafelek pokazuje później stan połączenia i pozwala zmienić ustawienia (np. nowe hasło konta serwisowego; puste pole hasła i brak nowego pliku CA zostawiają zapisane).
+
+**Podłączenie w konsoli** (jako konto 0):
 
 ```
 adminaxis> directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
@@ -202,6 +204,7 @@ Grupy ról w AD:    AAAdmin
 Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NAZWA
 ```
 
+- `--test` tylko sprawdza połączenie i pokazuje wynik – niczego nie zapisuje; to samo polecenie bez `--test` zapisuje.
 - `--server-name` to nazwa z certyfikatu kontrolera; potrzebna, gdy `--address` to adres IP (certyfikaty kontrolerów zwykle nie zawierają IP).
 - **Przed zapisaniem** AdminAxis sprawdza certyfikat, konto serwisowe i gałąź startową, a w razie problemu mówi wprost, co poprawić (np. „certyfikat jest wystawiony na DC01.firma.lan, a nie na …”).
 - Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory-services setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
