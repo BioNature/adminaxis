@@ -75,22 +75,63 @@ func (s *Service) definitions(ctx context.Context) ([]rbac.Role, error) {
 	return defs, nil
 }
 
-// memberCounts counts the people in each role group (account 0 excluded).
-func (s *Service) memberCounts(ctx context.Context) (func(string) int32, error) {
+// view is what the directory says about the roles: how many people each
+// has and whether its group exists.
+type view struct {
+	count func(role string) int32
+	state func(role string) adminaxisv1.RoleGroupState
+	// unavailable: the external directory did not answer; counts are 0 and
+	// states unknown, so that the definitions can still be shown.
+	unavailable bool
+}
+
+func (s *Service) directoryView(ctx context.Context) (view, error) {
+	external := s.settings.Get().Mode.External()
 	users, err := s.dir.ListUsers(ctx)
-	if err != nil {
-		s.log.ErrorContext(ctx, "list users failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
-	}
-	return func(role string) int32 {
-		var n int32
-		for _, u := range users {
-			if !u.AccountZero && u.HasGroup(role) {
-				n++
-			}
+	var names []string
+	if err == nil && external {
+		if gl, ok := s.dir.(directory.GroupLister); ok {
+			names, err = gl.GroupNames(ctx)
 		}
-		return n
+	}
+	if err != nil {
+		s.log.ErrorContext(ctx, "reading the directory failed", "err", err)
+		if !errors.Is(err, directory.ErrExternalUnavailable) {
+			return view{}, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
+		}
+		return view{
+			count:       func(string) int32 { return 0 },
+			state:       func(string) adminaxisv1.RoleGroupState { return adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN },
+			unavailable: true,
+		}, nil
+	}
+	return view{
+		count: func(role string) int32 {
+			var n int32
+			for _, u := range users {
+				if !u.AccountZero && u.HasGroup(role) {
+					n++
+				}
+			}
+			return n
+		},
+		state: func(role string) adminaxisv1.RoleGroupState {
+			switch {
+			case !external:
+				return adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MANAGED
+			case slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, role) }):
+				return adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_EXISTS
+			default:
+				return adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING
+			}
+		},
 	}, nil
+}
+
+func (v view) role(r rbac.Role) *adminaxisv1.Role {
+	out := toProto(r, v.count(r.Name))
+	out.GroupState = v.state(r.Name)
+	return out
 }
 
 func toProto(r rbac.Role, members int32) *adminaxisv1.Role {
@@ -118,39 +159,15 @@ func (s *Service) ListRoles(ctx context.Context, _ *adminaxisv1.ListRolesRequest
 	if err != nil {
 		return nil, err
 	}
-	count, err := s.memberCounts(ctx)
+	v, err := s.directoryView(ctx)
 	if err != nil {
 		return nil, err
 	}
-	exists, err := s.groupExists(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res := &adminaxisv1.ListRolesResponse{Roles: []*adminaxisv1.Role{superAdminRole()}}
+	res := &adminaxisv1.ListRolesResponse{Roles: []*adminaxisv1.Role{superAdminRole()}, DirectoryUnavailable: v.unavailable}
 	for _, r := range defs {
-		p := toProto(r, count(r.Name))
-		p.GroupExists = exists(r.Name)
-		res.Roles = append(res.Roles, p)
+		res.Roles = append(res.Roles, v.role(r))
 	}
 	return res, nil
-}
-
-// groupExists tells whether a role has its group. AdminAxis manages the
-// groups in mode 1 (created with the first member), so there it is always
-// true; an external directory is asked.
-func (s *Service) groupExists(ctx context.Context) (func(string) bool, error) {
-	gl, ok := s.dir.(directory.GroupLister)
-	if !ok || !s.settings.Get().Mode.External() {
-		return func(string) bool { return true }, nil
-	}
-	names, err := gl.GroupNames(ctx)
-	if err != nil {
-		s.log.ErrorContext(ctx, "list role groups failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
-	}
-	return func(role string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, role) })
-	}, nil
 }
 
 // find returns the stored role called name.
@@ -167,33 +184,27 @@ func (s *Service) find(ctx context.Context, name string) (rbac.Role, error) {
 }
 
 // answer returns the stored role called name with its member count.
-func (s *Service) answer(ctx context.Context, name string) (*adminaxisv1.Role, error) {
+func (s *Service) answer(ctx context.Context, name string) (*adminaxisv1.Role, bool, error) {
 	r, err := s.find(ctx, name)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	count, err := s.memberCounts(ctx)
+	v, err := s.directoryView(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	exists, err := s.groupExists(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := toProto(r, count(r.Name))
-	out.GroupExists = exists(r.Name)
-	return out, nil
+	return v.role(r), v.unavailable, nil
 }
 
 func (s *Service) GetRole(ctx context.Context, req *adminaxisv1.GetRoleRequest) (*adminaxisv1.GetRoleResponse, error) {
 	if isSuperAdmin(req.GetName()) {
 		return &adminaxisv1.GetRoleResponse{Role: superAdminRole()}, nil
 	}
-	r, err := s.answer(ctx, req.GetName())
+	r, unavailable, err := s.answer(ctx, req.GetName())
 	if err != nil {
 		return nil, err
 	}
-	return &adminaxisv1.GetRoleResponse{Role: r}, nil
+	return &adminaxisv1.GetRoleResponse{Role: r, DirectoryUnavailable: unavailable}, nil
 }
 
 func callerAccess(ctx context.Context) (principal.Principal, error) {
@@ -264,7 +275,7 @@ func (s *Service) CreateRole(ctx context.Context, req *adminaxisv1.CreateRoleReq
 		return nil, connect.NewError(connect.CodeUnavailable, "role store unavailable")
 	}
 	s.log.InfoContext(ctx, "role created", "role", r.Name, "permissions", perms, "by", p.User.Username)
-	out, err := s.answer(ctx, r.Name)
+	out, _, err := s.answer(ctx, r.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +352,7 @@ func (s *Service) UpdateRole(ctx context.Context, req *adminaxisv1.UpdateRoleReq
 		}
 		if err != nil {
 			s.log.ErrorContext(ctx, "rename role group failed", "err", err)
-			return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+			return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 		}
 	}
 	err = s.roles.Update(ctx, old.Name, upd)
@@ -360,7 +371,7 @@ func (s *Service) UpdateRole(ctx context.Context, req *adminaxisv1.UpdateRoleReq
 		return nil, connect.NewError(connect.CodeUnavailable, "role store unavailable")
 	}
 	s.log.InfoContext(ctx, "role changed", "role", old.Name, "name", upd.Name, "permissions", upd.Granted(), "by", p.User.Username)
-	out, err := s.answer(ctx, upd.Name)
+	out, _, err := s.answer(ctx, upd.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -385,11 +396,14 @@ func (s *Service) DeleteRole(ctx context.Context, req *adminaxisv1.DeleteRoleReq
 	if !p.Access.HasAll(r.Granted()) {
 		return nil, errBeyondOwn(r.Name)
 	}
-	count, err := s.memberCounts(ctx)
+	v, err := s.directoryView(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if n := count(r.Name); n > 0 && !req.GetForce() {
+	if v.unavailable && !req.GetForce() {
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "the directory does not answer, so it is unknown who has role %q; delete with force to delete it anyway", r.Name)
+	}
+	if n := v.count(r.Name); n > 0 && !req.GetForce() {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "role %q has %d members; delete with force to take it away from them", r.Name, n)
 	}
 	// The definition goes first: from that moment the role grants nothing.

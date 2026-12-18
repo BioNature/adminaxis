@@ -59,7 +59,8 @@ directory status            # tryb 1, data wyboru, dostępne role
 ```
 users create jan --name "Jan Kowalski" --email jan@firma.pl --role AAAdmin
 users create ewa --name "Ewa Nowak"          # bez roli: widoczna, ale nie zaloguje się
-users list                                    # kolumna ROLE
+users list                                    # kolumny ROLE i STAN
+users show jan                                # role i uprawnienia jednej osoby
 users set-roles ewa AAAdmin                   # nadanie roli
 users set-roles ewa                           # odebranie wszystkich ról
 ```

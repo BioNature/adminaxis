@@ -188,8 +188,10 @@ func explain(err error) error {
 		var ce *connect.Error
 		if errors.As(err, &ce) {
 			switch ce.Message() {
+			case "external directory unavailable":
+				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory status")
 			case "user directory unavailable":
-				return errors.New("katalog użytkowników nie odpowiada – sprawdź: directory status (Active Directory) albo na serwerze: sudo adminaxis ldap status")
+				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
 			case "session store unavailable", "role store unavailable":
 				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			}
@@ -223,12 +225,17 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^built-in roles cannot be (deleted|renamed)$`), `roli wbudowanej nie można usunąć ani zmienić jej nazwy`},
 	{regexp.MustCompile(`^SuperAdmin is the role of account 0.*`), `SuperAdmin to rola konta 0 – nie można jej zmienić`},
 	{regexp.MustCompile(`^role "(.*)" has (\d+) members; .*`), `rolę "$1" ma $2 os. – żeby ją usunąć i im odebrać, dodaj --force`},
+	{regexp.MustCompile(`^the directory does not answer, so it is unknown who has role "(.*)"; .*`), `katalog nie odpowiada, więc nie wiadomo, kto ma rolę "$1" – żeby mimo to ją usunąć, dodaj --force`},
 	{regexp.MustCompile(`^a directory group named "(.*)" already exists$`), `w katalogu jest już grupa "$1" – wybierz inną nazwę`},
 	{regexp.MustCompile(`^active directory test failed: certificate of (.*) was issued by "(.*)", which is not trusted.*`), `certyfikat kontrolera $1 wystawiło CA „$2”, któremu AdminAxis nie ufa – podaj plik certyfikatu tego CA (--ca-cert)`},
 	{regexp.MustCompile(`^active directory test failed: certificate of (.*) is for (.*), not "(.*)".*`), `certyfikat kontrolera $1 jest wystawiony na $2, a nie na „$3” – podaj tę nazwę w --server-name`},
 	{regexp.MustCompile(`^active directory test failed: service account login refused.*`), `kontroler odrzucił logowanie konta serwisowego – sprawdź --bind-user i hasło`},
 	{regexp.MustCompile(`^active directory test failed: start branch "(.*)" not found$`), `nie ma gałęzi startowej „$1” – sprawdź --base`},
-	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): (.*)`), `nie mogę połączyć się z kontrolerem $1 przez LDAPS (port 636): $2`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): no answer.*`), `kontroler $1 nie odpowiada (wyłączony, zły adres albo blokuje zapora)`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): connection refused.*`), `kontroler $1 odrzuca połączenie – serwer działa, ale usługa LDAPS na tym porcie nie odpowiada`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): unknown host name`), `nieznana nazwa kontrolera $1 – sprawdź adres albo DNS`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): no route.*`), `brak drogi do kontrolera $1 – sprawdź sieć`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): (.*)`), `nie mogę połączyć się z kontrolerem $1 przez LDAPS: $2`},
 	{regexp.MustCompile(`^active directory test failed: (.*)`), `test połączenia z Active Directory nie powiódł się: $1`},
 	{regexp.MustCompile(`^active directory: start branch must be a DN.*`), `gałąź startowa musi być w postaci DN, np. "OU=Biuro,DC=firma,DC=lan"`},
 	{regexp.MustCompile(`^active directory: service account and its password are required$`), `podaj konto serwisowe (--bind-user) i jego hasło`},

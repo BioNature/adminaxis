@@ -207,7 +207,11 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 - Zmiana grup w AD dociera do zalogowanych osób w ciągu **najwyżej minuty**; odebranie ostatniej roli albo wyłączenie konta kończy sesję.
 - Konta wyłączone, zablokowane i z wymuszoną zmianą hasła dostają czytelny komunikat (np. „hasło trzeba najpierw zmienić w domenie”).
 - Konta i grupy zakłada się w AD – `users create` i `users set-roles` są w trybie 2 niedostępne.
-- Gdy AD nie odpowiada, konto 0 dalej działa; `directory status` pokazuje, co jest nie tak.
+- **Gdy AD nie odpowiada** (kontroler wyłączony, awaria sieci):
+  - nikt nie jest wylogowywany – sesje czekają, a po powrocie kontrolera (AdminAxis sprawdza go co 5 s) wszyscy pracują dalej bez ponownego logowania;
+  - zalogowani przez najwyżej minutę pracują normalnie, potem dostają odpowiedź „katalog zewnętrzny (Active Directory) nie odpowiada” – od razu, bez czekania;
+  - nowe logowania osób z AD są niemożliwe (hasło sprawdza AD);
+  - konto 0 działa w pełni: widzi role (grupy i liczba osób jako „?”) i siebie, a `directory status` pokazuje przyczynę, np. „kontroler nie odpowiada (wyłączony, zły adres albo blokuje zapora)”.
 
 Na koniec sprawdź klaster:
 
@@ -231,6 +235,7 @@ Uprawnienia w AdminAxis nadają **role**. Rola to nazwa z przedrostkiem `AA` i z
 - Nadanie / odebranie roli: `users set-roles jan AARegistrar` / `users set-roles jan`. Odebranie roli (albo jej usunięcie) kończy otwartą sesję od razu.
 - Nikt nie nada, nie zmieni ani nie usunie roli, która ma uprawnienia, jakich sam nie ma.
 - Lista ról: `roles list`, szczegóły: `roles show AARegistrar`, wszystkie uprawnienia: `roles permissions`.
+- Osoba z jej rolami i uprawnieniami: `users show LOGIN`.
 - Po aktualizacji z wersji 0.4–0.5 dawna rola `AASuper` sama zmienia się w `AAAdmin` (osoby zachowują dostęp).
 
 ### Konsola w skrócie

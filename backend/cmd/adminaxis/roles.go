@@ -92,19 +92,35 @@ func newRolesListCmd() *cobra.Command {
 			if err != nil {
 				return explain(err)
 			}
+			// The group column matters only with an external directory.
+			external := false
+			for _, r := range res.GetRoles() {
+				if s := r.GetGroupState(); s != adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNSPECIFIED && s != adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MANAGED {
+					external = true
+				}
+			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "ROLA\tOSOBY\tUPRAWNIENIA\tOPIS")
+			if external {
+				fmt.Fprintln(w, "ROLA\tGRUPA W KATALOGU\tOSOBY\tUPRAWNIENIA\tOPIS")
+			} else {
+				fmt.Fprintln(w, "ROLA\tOSOBY\tUPRAWNIENIA\tOPIS")
+			}
 			var missing []string
 			for _, r := range res.GetRoles() {
-				title := roleTitle(r)
-				if lacksGroup(r) {
-					title += " (brak grupy w katalogu!)"
+				if r.GetGroupState() == adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING {
 					missing = append(missing, r.GetName())
 				}
-				fmt.Fprintf(w, "%s\t%d\t%s\t%s\n", title, r.GetMemberCount(), permissionSummary(r), r.GetDescription())
+				group := ""
+				if external {
+					group = groupLabel(r) + "\t"
+				}
+				fmt.Fprintf(w, "%s\t%s%s\t%s\t%s\n", roleTitle(r), group, memberLabel(r, res.GetDirectoryUnavailable()), permissionSummary(r), shorten(r.GetDescription(), 60))
 			}
 			if err := w.Flush(); err != nil {
 				return err
+			}
+			if res.GetDirectoryUnavailable() {
+				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupy nieznane.\nDefinicje ról są pełne. Przyczyna: directory status")
 			}
 			if len(missing) > 0 {
 				fmt.Printf("\nRole bez grupy nikomu nic nie dają. Administrator domeny tworzy w gałęzi startowej\ngrupy o tych nazwach (sAMAccountName) i dodaje do nich osoby: %s\n", strings.Join(missing, ", "))
@@ -133,6 +149,9 @@ func newRolesShowCmd() *cobra.Command {
 				return err
 			}
 			printRole(res.GetRole(), modules)
+			if res.GetDirectoryUnavailable() {
+				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupa nieznane (przyczyna: directory status).")
+			}
 			return nil
 		},
 	}
@@ -143,9 +162,15 @@ func printRole(r *adminaxisv1.Role, modules []*adminaxisv1.Module) {
 	if r.GetDescription() != "" {
 		fmt.Printf("Opis:   %s\n", r.GetDescription())
 	}
-	fmt.Printf("Osoby:  %d\n", r.GetMemberCount())
-	if lacksGroup(r) {
-		fmt.Printf("Grupa:  brak w katalogu – utwórz w gałęzi startowej grupę %s i dodaj do niej osoby\n", r.GetName())
+	unknown := r.GetGroupState() == adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN
+	fmt.Printf("Osoby:  %s\n", memberLabel(r, unknown))
+	switch r.GetGroupState() {
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_EXISTS:
+		fmt.Printf("Grupa:  %s w gałęzi startowej katalogu (osoby dodaje administrator domeny)\n", r.GetName())
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING:
+		fmt.Printf("Grupa:  BRAK – utwórz w gałęzi startowej grupę %s i dodaj do niej osoby\n", r.GetName())
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN:
+		fmt.Println("Grupa:  nie wiadomo – katalog nie odpowiada")
 	}
 	if r.GetAllPermissions() {
 		fmt.Println("Uprawnienia: wszystkie (także modułów dodanych później)")
@@ -217,7 +242,7 @@ Przykład:
 				return explain(err)
 			}
 			fmt.Printf("Utworzono rolę %s, uprawnienia: %s\n", res.GetRole().GetName(), permissionSummary(res.GetRole()))
-			if lacksGroup(res.GetRole()) {
+			if res.GetRole().GetGroupState() == adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING {
 				fmt.Printf("Osoby są w katalogu zewnętrznym: administrator domeny tworzy w gałęzi startowej\ngrupę %s i dodaje do niej osoby (grupy zagnieżdżone też się liczą).\n", res.GetRole().GetName())
 			} else {
 				fmt.Printf("Nadaj ją osobie: users set-roles LOGIN %s\n", res.GetRole().GetName())
@@ -302,8 +327,31 @@ trzeba dodać --force – te osoby od razu ją tracą.`,
 	return cmd
 }
 
-// lacksGroup: with an external directory a role works only when the
-// directory has a group with its name (SuperAdmin is not a group).
-func lacksGroup(r *adminaxisv1.Role) bool {
-	return !r.GetGroupExists() && r.GetName() != "SuperAdmin"
+// groupLabel says whether a role has its group in an external directory.
+func groupLabel(r *adminaxisv1.Role) string {
+	switch r.GetGroupState() {
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_EXISTS:
+		return "jest"
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING:
+		return "BRAK!"
+	case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN:
+		return "? (brak odpowiedzi)"
+	default:
+		return "–"
+	}
+}
+
+func memberLabel(r *adminaxisv1.Role, unknown bool) string {
+	if unknown && r.GetName() != "SuperAdmin" {
+		return "?"
+	}
+	return fmt.Sprint(r.GetMemberCount())
+}
+
+// shorten cuts long text for a table column.
+func shorten(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
 }

@@ -30,6 +30,8 @@ class User extends $pb.GeneratedMessage {
     $core.bool? accountZero,
     $core.Iterable<$core.String>? undefinedRoleGroups,
     $core.bool? disabled,
+    $core.Iterable<$core.String>? permissions,
+    $core.String? directoryId,
   }) {
     final result = User._();
     if (username != null) result.username = username;
@@ -41,6 +43,8 @@ class User extends $pb.GeneratedMessage {
     if (undefinedRoleGroups != null)
       result.undefinedRoleGroups.addAll(undefinedRoleGroups);
     if (disabled != null) result.disabled = disabled;
+    if (permissions != null) result.permissions.addAll(permissions);
+    if (directoryId != null) result.directoryId = directoryId;
     return result;
   }
 
@@ -66,6 +70,8 @@ class User extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'accountZero')
     ..pPS(7, _omitFieldNames ? '' : 'undefinedRoleGroups')
     ..aOB(8, _omitFieldNames ? '' : 'disabled')
+    ..pPS(9, _omitFieldNames ? '' : 'permissions')
+    ..aOS(10, _omitFieldNames ? '' : 'directoryId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -162,6 +168,22 @@ class User extends $pb.GeneratedMessage {
   $core.bool hasDisabled() => $_has(7);
   @$pb.TagNumber(8)
   void clearDisabled() => $_clearField(8);
+
+  /// Output only. Permissions the user's roles give (all of them for
+  /// SuperAdmin and AAAdmin), e.g. "users.view".
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.String> get permissions => $_getList(8);
+
+  /// Output only. Permanent id of the account in an external directory
+  /// (objectGUID in Active Directory); empty in the internal one.
+  @$pb.TagNumber(10)
+  $core.String get directoryId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set directoryId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasDirectoryId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearDirectoryId() => $_clearField(10);
 }
 
 class ListUsersRequest extends $pb.GeneratedMessage {
@@ -208,9 +230,12 @@ class ListUsersRequest extends $pb.GeneratedMessage {
 class ListUsersResponse extends $pb.GeneratedMessage {
   factory ListUsersResponse({
     $core.Iterable<User>? users,
+    $core.bool? directoryUnavailable,
   }) {
     final result = ListUsersResponse._();
     if (users != null) result.users.addAll(users);
+    if (directoryUnavailable != null)
+      result.directoryUnavailable = directoryUnavailable;
     return result;
   }
 
@@ -229,6 +254,7 @@ class ListUsersResponse extends $pb.GeneratedMessage {
       createEmptyInstance: ListUsersResponse.$_createMessage)
     ..pPM<User>(1, _omitFieldNames ? '' : 'users',
         subBuilder: User.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'directoryUnavailable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -255,6 +281,16 @@ class ListUsersResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<User> get users => $_getList(0);
+
+  /// The external directory did not answer: users holds only account 0.
+  @$pb.TagNumber(2)
+  $core.bool get directoryUnavailable => $_getBF(1);
+  @$pb.TagNumber(2)
+  set directoryUnavailable($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDirectoryUnavailable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDirectoryUnavailable() => $_clearField(2);
 }
 
 class GetUserRequest extends $pb.GeneratedMessage {

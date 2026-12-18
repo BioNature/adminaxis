@@ -43,6 +43,8 @@ const User$json = {
       '10': 'undefinedRoleGroups'
     },
     {'1': 'disabled', '3': 8, '4': 1, '5': 8, '10': 'disabled'},
+    {'1': 'permissions', '3': 9, '4': 3, '5': 9, '10': 'permissions'},
+    {'1': 'directory_id', '3': 10, '4': 1, '5': 9, '10': 'directoryId'},
   ],
 };
 
@@ -53,7 +55,8 @@ final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'CzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWUSFAoFcm9sZXMYBSADKA'
     'lSBXJvbGVzEiEKDGFjY291bnRfemVybxgGIAEoCFILYWNjb3VudFplcm8SMgoVdW5kZWZpbmVk'
     'X3JvbGVfZ3JvdXBzGAcgAygJUhN1bmRlZmluZWRSb2xlR3JvdXBzEhoKCGRpc2FibGVkGAggAS'
-    'gIUghkaXNhYmxlZA==');
+    'gIUghkaXNhYmxlZBIgCgtwZXJtaXNzaW9ucxgJIAMoCVILcGVybWlzc2lvbnMSIQoMZGlyZWN0'
+    'b3J5X2lkGAogASgJUgtkaXJlY3RvcnlJZA==');
 
 @$core.Deprecated('Use listUsersRequestDescriptor instead')
 const ListUsersRequest$json = {
@@ -76,13 +79,21 @@ const ListUsersResponse$json = {
       '6': '.adminaxis.v1.User',
       '10': 'users'
     },
+    {
+      '1': 'directory_unavailable',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'directoryUnavailable'
+    },
   ],
 };
 
 /// Descriptor for `ListUsersResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listUsersResponseDescriptor = $convert.base64Decode(
     'ChFMaXN0VXNlcnNSZXNwb25zZRIoCgV1c2VycxgBIAMoCzISLmFkbWluYXhpcy52MS5Vc2VyUg'
-    'V1c2Vycw==');
+    'V1c2VycxIzChVkaXJlY3RvcnlfdW5hdmFpbGFibGUYAiABKAhSFGRpcmVjdG9yeVVuYXZhaWxh'
+    'Ymxl');
 
 @$core.Deprecated('Use getUserRequestDescriptor instead')
 const GetUserRequest$json = {

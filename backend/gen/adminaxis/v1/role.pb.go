@@ -23,6 +23,68 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// RoleGroupState tells whether a role has its directory group.
+type RoleGroupState int32
+
+const (
+	// Not applicable (SuperAdmin is not a group).
+	RoleGroupState_ROLE_GROUP_STATE_UNSPECIFIED RoleGroupState = 0
+	// Mode 1: AdminAxis creates the group with the role's first member.
+	RoleGroupState_ROLE_GROUP_STATE_MANAGED RoleGroupState = 1
+	// External directory: the group exists in the start branch.
+	RoleGroupState_ROLE_GROUP_STATE_EXISTS RoleGroupState = 2
+	// External directory: no such group in the start branch – the role gives
+	// nothing until the directory's administrator creates it.
+	RoleGroupState_ROLE_GROUP_STATE_MISSING RoleGroupState = 3
+	// External directory not reachable right now.
+	RoleGroupState_ROLE_GROUP_STATE_UNKNOWN RoleGroupState = 4
+)
+
+// Enum value maps for RoleGroupState.
+var (
+	RoleGroupState_name = map[int32]string{
+		0: "ROLE_GROUP_STATE_UNSPECIFIED",
+		1: "ROLE_GROUP_STATE_MANAGED",
+		2: "ROLE_GROUP_STATE_EXISTS",
+		3: "ROLE_GROUP_STATE_MISSING",
+		4: "ROLE_GROUP_STATE_UNKNOWN",
+	}
+	RoleGroupState_value = map[string]int32{
+		"ROLE_GROUP_STATE_UNSPECIFIED": 0,
+		"ROLE_GROUP_STATE_MANAGED":     1,
+		"ROLE_GROUP_STATE_EXISTS":      2,
+		"ROLE_GROUP_STATE_MISSING":     3,
+		"ROLE_GROUP_STATE_UNKNOWN":     4,
+	}
+)
+
+func (x RoleGroupState) Enum() *RoleGroupState {
+	p := new(RoleGroupState)
+	*p = x
+	return p
+}
+
+func (x RoleGroupState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RoleGroupState) Descriptor() protoreflect.EnumDescriptor {
+	return file_adminaxis_v1_role_proto_enumTypes[0].Descriptor()
+}
+
+func (RoleGroupState) Type() protoreflect.EnumType {
+	return &file_adminaxis_v1_role_proto_enumTypes[0]
+}
+
+func (x RoleGroupState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RoleGroupState.Descriptor instead.
+func (RoleGroupState) EnumDescriptor() ([]byte, []int) {
+	return file_adminaxis_v1_role_proto_rawDescGZIP(), []int{0}
+}
+
 // Module is a part of AdminAxis that permissions are granted for.
 type Module struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -160,11 +222,8 @@ type Role struct {
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// Output only.
 	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	// Output only. With an external directory: whether a group with the
-	// role's name exists in the start branch (it must be created there by the
-	// directory's administrator). Always true in mode 1, where AdminAxis
-	// manages the groups.
-	GroupExists   bool `protobuf:"varint,9,opt,name=group_exists,json=groupExists,proto3" json:"group_exists,omitempty"`
+	// Output only. Whether the directory has a group with the role's name.
+	GroupState    RoleGroupState `protobuf:"varint,9,opt,name=group_state,json=groupState,proto3,enum=adminaxis.v1.RoleGroupState" json:"group_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -255,11 +314,11 @@ func (x *Role) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *Role) GetGroupExists() bool {
+func (x *Role) GetGroupState() RoleGroupState {
 	if x != nil {
-		return x.GroupExists
+		return x.GroupState
 	}
-	return false
+	return RoleGroupState_ROLE_GROUP_STATE_UNSPECIFIED
 }
 
 type ListPermissionsRequest struct {
@@ -379,10 +438,13 @@ func (*ListRolesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListRolesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Roles         []*Role                `protobuf:"bytes,1,rep,name=roles,proto3" json:"roles,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Roles []*Role                `protobuf:"bytes,1,rep,name=roles,proto3" json:"roles,omitempty"`
+	// The user directory did not answer: member counts are 0 and group
+	// states unknown; the definitions are complete.
+	DirectoryUnavailable bool `protobuf:"varint,2,opt,name=directory_unavailable,json=directoryUnavailable,proto3" json:"directory_unavailable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ListRolesResponse) Reset() {
@@ -420,6 +482,13 @@ func (x *ListRolesResponse) GetRoles() []*Role {
 		return x.Roles
 	}
 	return nil
+}
+
+func (x *ListRolesResponse) GetDirectoryUnavailable() bool {
+	if x != nil {
+		return x.DirectoryUnavailable
+	}
+	return false
 }
 
 type GetRoleRequest struct {
@@ -467,10 +536,12 @@ func (x *GetRoleRequest) GetName() string {
 }
 
 type GetRoleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Role          *Role                  `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Role  *Role                  `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
+	// As in ListRolesResponse.
+	DirectoryUnavailable bool `protobuf:"varint,2,opt,name=directory_unavailable,json=directoryUnavailable,proto3" json:"directory_unavailable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetRoleResponse) Reset() {
@@ -508,6 +579,13 @@ func (x *GetRoleResponse) GetRole() *Role {
 		return x.Role
 	}
 	return nil
+}
+
+func (x *GetRoleResponse) GetDirectoryUnavailable() bool {
+	if x != nil {
+		return x.DirectoryUnavailable
+	}
+	return false
 }
 
 type CreateRoleRequest struct {
@@ -809,7 +887,7 @@ const file_adminaxis_v1_role_proto_rawDesc = "" +
 	"\n" +
 	"Permission\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xe1\x02\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xfd\x02\n" +
 	"\x04Role\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
@@ -820,18 +898,21 @@ const file_adminaxis_v1_role_proto_rawDesc = "" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12;\n" +
 	"\vupdate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"updateTime\x12!\n" +
-	"\fgroup_exists\x18\t \x01(\bR\vgroupExists\"\x18\n" +
+	"updateTime\x12=\n" +
+	"\vgroup_state\x18\t \x01(\x0e2\x1c.adminaxis.v1.RoleGroupStateR\n" +
+	"groupState\"\x18\n" +
 	"\x16ListPermissionsRequest\"I\n" +
 	"\x17ListPermissionsResponse\x12.\n" +
 	"\amodules\x18\x01 \x03(\v2\x14.adminaxis.v1.ModuleR\amodules\"\x12\n" +
-	"\x10ListRolesRequest\"=\n" +
+	"\x10ListRolesRequest\"r\n" +
 	"\x11ListRolesResponse\x12(\n" +
-	"\x05roles\x18\x01 \x03(\v2\x12.adminaxis.v1.RoleR\x05roles\"$\n" +
+	"\x05roles\x18\x01 \x03(\v2\x12.adminaxis.v1.RoleR\x05roles\x123\n" +
+	"\x15directory_unavailable\x18\x02 \x01(\bR\x14directoryUnavailable\"$\n" +
 	"\x0eGetRoleRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"9\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"n\n" +
 	"\x0fGetRoleResponse\x12&\n" +
-	"\x04role\x18\x01 \x01(\v2\x12.adminaxis.v1.RoleR\x04role\";\n" +
+	"\x04role\x18\x01 \x01(\v2\x12.adminaxis.v1.RoleR\x04role\x123\n" +
+	"\x15directory_unavailable\x18\x02 \x01(\bR\x14directoryUnavailable\";\n" +
 	"\x11CreateRoleRequest\x12&\n" +
 	"\x04role\x18\x01 \x01(\v2\x12.adminaxis.v1.RoleR\x04role\"<\n" +
 	"\x12CreateRoleResponse\x12&\n" +
@@ -846,7 +927,13 @@ const file_adminaxis_v1_role_proto_rawDesc = "" +
 	"\x11DeleteRoleRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05force\x18\x02 \x01(\bR\x05force\"\x14\n" +
-	"\x12DeleteRoleResponse2\x85\x04\n" +
+	"\x12DeleteRoleResponse*\xa9\x01\n" +
+	"\x0eRoleGroupState\x12 \n" +
+	"\x1cROLE_GROUP_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18ROLE_GROUP_STATE_MANAGED\x10\x01\x12\x1b\n" +
+	"\x17ROLE_GROUP_STATE_EXISTS\x10\x02\x12\x1c\n" +
+	"\x18ROLE_GROUP_STATE_MISSING\x10\x03\x12\x1c\n" +
+	"\x18ROLE_GROUP_STATE_UNKNOWN\x10\x042\x85\x04\n" +
 	"\vRoleService\x12c\n" +
 	"\x0fListPermissions\x12$.adminaxis.v1.ListPermissionsRequest\x1a%.adminaxis.v1.ListPermissionsResponse\"\x03\x90\x02\x01\x12Q\n" +
 	"\tListRoles\x12\x1e.adminaxis.v1.ListRolesRequest\x1a\x1f.adminaxis.v1.ListRolesResponse\"\x03\x90\x02\x01\x12K\n" +
@@ -870,55 +957,58 @@ func file_adminaxis_v1_role_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_role_proto_rawDescData
 }
 
+var file_adminaxis_v1_role_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_adminaxis_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_adminaxis_v1_role_proto_goTypes = []any{
-	(*Module)(nil),                  // 0: adminaxis.v1.Module
-	(*Permission)(nil),              // 1: adminaxis.v1.Permission
-	(*Role)(nil),                    // 2: adminaxis.v1.Role
-	(*ListPermissionsRequest)(nil),  // 3: adminaxis.v1.ListPermissionsRequest
-	(*ListPermissionsResponse)(nil), // 4: adminaxis.v1.ListPermissionsResponse
-	(*ListRolesRequest)(nil),        // 5: adminaxis.v1.ListRolesRequest
-	(*ListRolesResponse)(nil),       // 6: adminaxis.v1.ListRolesResponse
-	(*GetRoleRequest)(nil),          // 7: adminaxis.v1.GetRoleRequest
-	(*GetRoleResponse)(nil),         // 8: adminaxis.v1.GetRoleResponse
-	(*CreateRoleRequest)(nil),       // 9: adminaxis.v1.CreateRoleRequest
-	(*CreateRoleResponse)(nil),      // 10: adminaxis.v1.CreateRoleResponse
-	(*UpdateRoleRequest)(nil),       // 11: adminaxis.v1.UpdateRoleRequest
-	(*UpdateRoleResponse)(nil),      // 12: adminaxis.v1.UpdateRoleResponse
-	(*DeleteRoleRequest)(nil),       // 13: adminaxis.v1.DeleteRoleRequest
-	(*DeleteRoleResponse)(nil),      // 14: adminaxis.v1.DeleteRoleResponse
-	(*timestamppb.Timestamp)(nil),   // 15: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),   // 16: google.protobuf.FieldMask
+	(RoleGroupState)(0),             // 0: adminaxis.v1.RoleGroupState
+	(*Module)(nil),                  // 1: adminaxis.v1.Module
+	(*Permission)(nil),              // 2: adminaxis.v1.Permission
+	(*Role)(nil),                    // 3: adminaxis.v1.Role
+	(*ListPermissionsRequest)(nil),  // 4: adminaxis.v1.ListPermissionsRequest
+	(*ListPermissionsResponse)(nil), // 5: adminaxis.v1.ListPermissionsResponse
+	(*ListRolesRequest)(nil),        // 6: adminaxis.v1.ListRolesRequest
+	(*ListRolesResponse)(nil),       // 7: adminaxis.v1.ListRolesResponse
+	(*GetRoleRequest)(nil),          // 8: adminaxis.v1.GetRoleRequest
+	(*GetRoleResponse)(nil),         // 9: adminaxis.v1.GetRoleResponse
+	(*CreateRoleRequest)(nil),       // 10: adminaxis.v1.CreateRoleRequest
+	(*CreateRoleResponse)(nil),      // 11: adminaxis.v1.CreateRoleResponse
+	(*UpdateRoleRequest)(nil),       // 12: adminaxis.v1.UpdateRoleRequest
+	(*UpdateRoleResponse)(nil),      // 13: adminaxis.v1.UpdateRoleResponse
+	(*DeleteRoleRequest)(nil),       // 14: adminaxis.v1.DeleteRoleRequest
+	(*DeleteRoleResponse)(nil),      // 15: adminaxis.v1.DeleteRoleResponse
+	(*timestamppb.Timestamp)(nil),   // 16: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),   // 17: google.protobuf.FieldMask
 }
 var file_adminaxis_v1_role_proto_depIdxs = []int32{
-	1,  // 0: adminaxis.v1.Module.permissions:type_name -> adminaxis.v1.Permission
-	15, // 1: adminaxis.v1.Role.create_time:type_name -> google.protobuf.Timestamp
-	15, // 2: adminaxis.v1.Role.update_time:type_name -> google.protobuf.Timestamp
-	0,  // 3: adminaxis.v1.ListPermissionsResponse.modules:type_name -> adminaxis.v1.Module
-	2,  // 4: adminaxis.v1.ListRolesResponse.roles:type_name -> adminaxis.v1.Role
-	2,  // 5: adminaxis.v1.GetRoleResponse.role:type_name -> adminaxis.v1.Role
-	2,  // 6: adminaxis.v1.CreateRoleRequest.role:type_name -> adminaxis.v1.Role
-	2,  // 7: adminaxis.v1.CreateRoleResponse.role:type_name -> adminaxis.v1.Role
-	2,  // 8: adminaxis.v1.UpdateRoleRequest.role:type_name -> adminaxis.v1.Role
-	16, // 9: adminaxis.v1.UpdateRoleRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 10: adminaxis.v1.UpdateRoleResponse.role:type_name -> adminaxis.v1.Role
-	3,  // 11: adminaxis.v1.RoleService.ListPermissions:input_type -> adminaxis.v1.ListPermissionsRequest
-	5,  // 12: adminaxis.v1.RoleService.ListRoles:input_type -> adminaxis.v1.ListRolesRequest
-	7,  // 13: adminaxis.v1.RoleService.GetRole:input_type -> adminaxis.v1.GetRoleRequest
-	9,  // 14: adminaxis.v1.RoleService.CreateRole:input_type -> adminaxis.v1.CreateRoleRequest
-	11, // 15: adminaxis.v1.RoleService.UpdateRole:input_type -> adminaxis.v1.UpdateRoleRequest
-	13, // 16: adminaxis.v1.RoleService.DeleteRole:input_type -> adminaxis.v1.DeleteRoleRequest
-	4,  // 17: adminaxis.v1.RoleService.ListPermissions:output_type -> adminaxis.v1.ListPermissionsResponse
-	6,  // 18: adminaxis.v1.RoleService.ListRoles:output_type -> adminaxis.v1.ListRolesResponse
-	8,  // 19: adminaxis.v1.RoleService.GetRole:output_type -> adminaxis.v1.GetRoleResponse
-	10, // 20: adminaxis.v1.RoleService.CreateRole:output_type -> adminaxis.v1.CreateRoleResponse
-	12, // 21: adminaxis.v1.RoleService.UpdateRole:output_type -> adminaxis.v1.UpdateRoleResponse
-	14, // 22: adminaxis.v1.RoleService.DeleteRole:output_type -> adminaxis.v1.DeleteRoleResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	2,  // 0: adminaxis.v1.Module.permissions:type_name -> adminaxis.v1.Permission
+	16, // 1: adminaxis.v1.Role.create_time:type_name -> google.protobuf.Timestamp
+	16, // 2: adminaxis.v1.Role.update_time:type_name -> google.protobuf.Timestamp
+	0,  // 3: adminaxis.v1.Role.group_state:type_name -> adminaxis.v1.RoleGroupState
+	1,  // 4: adminaxis.v1.ListPermissionsResponse.modules:type_name -> adminaxis.v1.Module
+	3,  // 5: adminaxis.v1.ListRolesResponse.roles:type_name -> adminaxis.v1.Role
+	3,  // 6: adminaxis.v1.GetRoleResponse.role:type_name -> adminaxis.v1.Role
+	3,  // 7: adminaxis.v1.CreateRoleRequest.role:type_name -> adminaxis.v1.Role
+	3,  // 8: adminaxis.v1.CreateRoleResponse.role:type_name -> adminaxis.v1.Role
+	3,  // 9: adminaxis.v1.UpdateRoleRequest.role:type_name -> adminaxis.v1.Role
+	17, // 10: adminaxis.v1.UpdateRoleRequest.update_mask:type_name -> google.protobuf.FieldMask
+	3,  // 11: adminaxis.v1.UpdateRoleResponse.role:type_name -> adminaxis.v1.Role
+	4,  // 12: adminaxis.v1.RoleService.ListPermissions:input_type -> adminaxis.v1.ListPermissionsRequest
+	6,  // 13: adminaxis.v1.RoleService.ListRoles:input_type -> adminaxis.v1.ListRolesRequest
+	8,  // 14: adminaxis.v1.RoleService.GetRole:input_type -> adminaxis.v1.GetRoleRequest
+	10, // 15: adminaxis.v1.RoleService.CreateRole:input_type -> adminaxis.v1.CreateRoleRequest
+	12, // 16: adminaxis.v1.RoleService.UpdateRole:input_type -> adminaxis.v1.UpdateRoleRequest
+	14, // 17: adminaxis.v1.RoleService.DeleteRole:input_type -> adminaxis.v1.DeleteRoleRequest
+	5,  // 18: adminaxis.v1.RoleService.ListPermissions:output_type -> adminaxis.v1.ListPermissionsResponse
+	7,  // 19: adminaxis.v1.RoleService.ListRoles:output_type -> adminaxis.v1.ListRolesResponse
+	9,  // 20: adminaxis.v1.RoleService.GetRole:output_type -> adminaxis.v1.GetRoleResponse
+	11, // 21: adminaxis.v1.RoleService.CreateRole:output_type -> adminaxis.v1.CreateRoleResponse
+	13, // 22: adminaxis.v1.RoleService.UpdateRole:output_type -> adminaxis.v1.UpdateRoleResponse
+	15, // 23: adminaxis.v1.RoleService.DeleteRole:output_type -> adminaxis.v1.DeleteRoleResponse
+	18, // [18:24] is the sub-list for method output_type
+	12, // [12:18] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_role_proto_init() }
@@ -931,13 +1021,14 @@ func file_adminaxis_v1_role_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_role_proto_rawDesc), len(file_adminaxis_v1_role_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_adminaxis_v1_role_proto_goTypes,
 		DependencyIndexes: file_adminaxis_v1_role_proto_depIdxs,
+		EnumInfos:         file_adminaxis_v1_role_proto_enumTypes,
 		MessageInfos:      file_adminaxis_v1_role_proto_msgTypes,
 	}.Build()
 	File_adminaxis_v1_role_proto = out.File

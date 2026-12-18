@@ -80,7 +80,7 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 		return nil, connect.NewError(connect.CodePermissionDenied, "password must be changed in the user directory first")
 	case err != nil:
 		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	access, err := ResolveAccess(ctx, user, s.roles)
 	if err != nil {

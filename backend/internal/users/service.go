@@ -113,11 +113,14 @@ func (s *Service) ListUsers(ctx context.Context, _ *adminaxisv1.ListUsersRequest
 		return nil, err
 	}
 	list, err := s.dir.ListUsers(ctx)
+	partial := err != nil && errors.Is(err, directory.ErrExternalUnavailable) && len(list) > 0
 	if err != nil {
 		s.log.ErrorContext(ctx, "list users failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		if !partial {
+			return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
+		}
 	}
-	res := &adminaxisv1.ListUsersResponse{Users: make([]*adminaxisv1.User, 0, len(list))}
+	res := &adminaxisv1.ListUsersResponse{Users: make([]*adminaxisv1.User, 0, len(list)), DirectoryUnavailable: partial}
 	for _, u := range list {
 		res.Users = append(res.Users, ToProto(u, rbac.Resolve(u.AccountZero, u.Groups, defs)))
 	}
@@ -143,7 +146,7 @@ func (s *Service) GetUser(ctx context.Context, req *adminaxisv1.GetUserRequest) 
 	}
 	if err != nil {
 		s.log.ErrorContext(ctx, "get user failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	out, err := s.answer(ctx, u)
 	if err != nil {
@@ -199,7 +202,7 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 	}
 	if err != nil {
 		s.log.ErrorContext(ctx, "create user failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	s.log.InfoContext(ctx, "user created", "user", u.Username, "roles", u.Groups, "by", caller(ctx))
 	created, err := s.dir.GetUser(ctx, u.Username)
@@ -227,7 +230,7 @@ func (s *Service) UpdateUserRoles(ctx context.Context, req *adminaxisv1.UpdateUs
 	}
 	if err != nil {
 		s.log.ErrorContext(ctx, "get user failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	if u.AccountZero {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "account 0 always has every permission; its roles cannot be changed")
@@ -246,11 +249,11 @@ func (s *Service) UpdateUserRoles(ctx context.Context, req *adminaxisv1.UpdateUs
 	groups := append(names(want), have.UndefinedGroups...)
 	if err := s.dir.SetGroups(ctx, u.Username, groups); err != nil {
 		s.log.ErrorContext(ctx, "set roles failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	u, err = s.dir.GetUser(ctx, u.Username)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	after := rbac.Resolve(false, u.Groups, defs)
 	s.log.InfoContext(ctx, "user roles changed", "user", u.Username, "roles", after.Roles, "by", caller(ctx))
@@ -276,6 +279,8 @@ func ToProto(u directory.User, access rbac.Access) *adminaxisv1.User {
 		AccountZero:         u.AccountZero,
 		UndefinedRoleGroups: access.UndefinedGroups,
 		Disabled:            u.Disabled,
+		Permissions:         access.Permissions(),
+		DirectoryId:         u.ID,
 	}
 	if !u.CreatedAt.IsZero() {
 		out.CreateTime = timestamppb.New(u.CreatedAt)

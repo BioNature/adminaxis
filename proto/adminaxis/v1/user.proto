@@ -46,12 +46,20 @@ message User {
   repeated string undefined_role_groups = 7;
   // Disabled in the user directory: visible, but cannot log in.
   bool disabled = 8;
+  // Output only. Permissions the user's roles give (all of them for
+  // SuperAdmin and AAAdmin), e.g. "users.view".
+  repeated string permissions = 9;
+  // Output only. Permanent id of the account in an external directory
+  // (objectGUID in Active Directory); empty in the internal one.
+  string directory_id = 10;
 }
 
 message ListUsersRequest {}
 
 message ListUsersResponse {
   repeated User users = 1;
+  // The external directory did not answer: users holds only account 0.
+  bool directory_unavailable = 2;
 }
 
 message GetUserRequest {

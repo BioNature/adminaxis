@@ -16,7 +16,7 @@ func newUsersCmd() *cobra.Command {
 		Use:   "users",
 		Short: "Zarządzanie użytkownikami",
 	}
-	cmd.AddCommand(newUsersListCmd(), newUsersCreateCmd(), newUsersSetRolesCmd())
+	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersSetRolesCmd())
 	return cmd
 }
 
@@ -57,19 +57,119 @@ func newUsersListCmd() *cobra.Command {
 				return explain(err)
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "LOGIN\tNAZWA\tE-MAIL\tROLE\tUTWORZONO")
+			fmt.Fprintln(w, "LOGIN\tNAZWA\tROLE\tSTAN\tE-MAIL")
+			var undefined []string
 			for _, u := range res.GetUsers() {
-				created := "-"
-				if u.GetCreateTime() != nil {
-					created = u.GetCreateTime().AsTime().Local().Format("2006-01-02 15:04")
+				roles := strings.Join(u.GetRoles(), ", ")
+				if u.GetAccountZero() {
+					roles = "SuperAdmin (konto 0)"
 				}
-				email := u.GetEmail()
-				if email == "" {
-					email = "-"
+				if roles == "" {
+					roles = "–"
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", u.GetUsername(), u.GetDisplayName(), email, roleLabel(u), created)
+				if g := u.GetUndefinedRoleGroups(); len(g) > 0 {
+					undefined = append(undefined, u.GetUsername()+" ("+strings.Join(g, ", ")+")")
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", u.GetUsername(), u.GetDisplayName(), roles, userState(u), orDash(nonEmpty(u.GetEmail())))
 			}
-			return w.Flush()
+			if err := w.Flush(); err != nil {
+				return err
+			}
+			fmt.Printf("\nOsób: %d. Szczegóły i uprawnienia osoby: users show LOGIN\n", len(res.GetUsers()))
+			if len(undefined) > 0 {
+				fmt.Printf("Grupy AA… bez definicji roli (nic nie dają): %s\n", strings.Join(undefined, "; "))
+			}
+			if res.GetDirectoryUnavailable() {
+				fmt.Println("\nUWAGA: katalog zewnętrzny (Active Directory) nie odpowiada – widać tylko konto 0.\nPrzyczyna: directory status")
+			}
+			return nil
+		},
+	}
+}
+
+// userState says whether the person can log in.
+func userState(u *adminaxisv1.User) string {
+	switch {
+	case u.GetDisabled():
+		return "konto wyłączone"
+	case u.GetAccountZero() || len(u.GetRoles()) > 0:
+		return "może się logować"
+	default:
+		return "tylko widoczne (bez roli)"
+	}
+}
+
+func nonEmpty(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return []string{s}
+}
+
+func newUsersShowCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "show LOGIN",
+		Short: "Pokazuje osobę: role, stan i uprawnienia",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_, _, uc, err := loggedInClients()
+			if err != nil {
+				return err
+			}
+			res, err := uc.GetUser(cmd.Context(), &adminaxisv1.GetUserRequest{Username: args[0]})
+			if err != nil {
+				return explain(err)
+			}
+			u := res.GetUser()
+			fmt.Printf("Login:        %s\n", u.GetUsername())
+			fmt.Printf("Nazwa:        %s\n", u.GetDisplayName())
+			fmt.Printf("E-mail:       %s\n", orDash(nonEmpty(u.GetEmail())))
+			fmt.Printf("Stan:         %s\n", userState(u))
+			fmt.Printf("Role:         %s\n", roleLabel(u))
+			if g := u.GetUndefinedRoleGroups(); len(g) > 0 {
+				fmt.Printf("Grupy AA… bez definicji roli (nic nie dają): %s\n", strings.Join(g, ", "))
+			}
+			if u.GetDirectoryId() != "" {
+				fmt.Printf("Id w katalogu: %s\n", u.GetDirectoryId())
+			}
+			if u.GetCreateTime() != nil {
+				fmt.Printf("Utworzono:    %s\n", u.GetCreateTime().AsTime().Local().Format("2006-01-02 15:04"))
+			}
+			// The titles are only for display; the permissions come from the server.
+			var modules []*adminaxisv1.Module
+			if rc, err := roleClient(); err == nil {
+				_, modules, _ = permissionTitles(cmd.Context(), rc)
+			}
+			has := map[string]bool{}
+			for _, p := range u.GetPermissions() {
+				has[p] = true
+			}
+			switch {
+			case u.GetAccountZero():
+				fmt.Println("Uprawnienia:  wszystkie oraz operacje zastrzeżone dla SuperAdmina")
+				return nil
+			case len(has) == 0:
+				fmt.Println("Uprawnienia:  brak")
+				return nil
+			case modules == nil:
+				fmt.Printf("Uprawnienia:  %s\n", strings.Join(u.GetPermissions(), ", "))
+				return nil
+			}
+			fmt.Println("Uprawnienia (suma uprawnień ról):")
+			for _, m := range modules {
+				fmt.Printf("  %s\n", m.GetDisplayName())
+				for _, p := range m.GetPermissions() {
+					mark := "[ ]"
+					if has[p.GetId()] {
+						mark = "[x]"
+					}
+					fmt.Printf("    %s %-18s %s\n", mark, p.GetId(), p.GetDisplayName())
+				}
+			}
+			if u.GetDisabled() {
+				fmt.Println("(konto wyłączone – uprawnienia zadziałają po włączeniu konta)")
+			}
+			return nil
 		},
 	}
 }

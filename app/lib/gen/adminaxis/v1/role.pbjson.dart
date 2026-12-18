@@ -20,6 +20,25 @@ import 'package:protobuf/well_known_types/google/protobuf/field_mask.pbjson.dart
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
 
+@$core.Deprecated('Use roleGroupStateDescriptor instead')
+const RoleGroupState$json = {
+  '1': 'RoleGroupState',
+  '2': [
+    {'1': 'ROLE_GROUP_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'ROLE_GROUP_STATE_MANAGED', '2': 1},
+    {'1': 'ROLE_GROUP_STATE_EXISTS', '2': 2},
+    {'1': 'ROLE_GROUP_STATE_MISSING', '2': 3},
+    {'1': 'ROLE_GROUP_STATE_UNKNOWN', '2': 4},
+  ],
+};
+
+/// Descriptor for `RoleGroupState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List roleGroupStateDescriptor = $convert.base64Decode(
+    'Cg5Sb2xlR3JvdXBTdGF0ZRIgChxST0xFX0dST1VQX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYUk'
+    '9MRV9HUk9VUF9TVEFURV9NQU5BR0VEEAESGwoXUk9MRV9HUk9VUF9TVEFURV9FWElTVFMQAhIc'
+    'ChhST0xFX0dST1VQX1NUQVRFX01JU1NJTkcQAxIcChhST0xFX0dST1VQX1NUQVRFX1VOS05PV0'
+    '4QBA==');
+
 @$core.Deprecated('Use moduleDescriptor instead')
 const Module$json = {
   '1': 'Module',
@@ -83,7 +102,14 @@ const Role$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'updateTime'
     },
-    {'1': 'group_exists', '3': 9, '4': 1, '5': 8, '10': 'groupExists'},
+    {
+      '1': 'group_state',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.adminaxis.v1.RoleGroupState',
+      '10': 'groupState'
+    },
   ],
 };
 
@@ -94,8 +120,8 @@ final $typed_data.Uint8List roleDescriptor = $convert.base64Decode(
     'bnMYBCABKAhSDmFsbFBlcm1pc3Npb25zEhgKB2J1aWx0aW4YBSABKAhSB2J1aWx0aW4SIQoMbW'
     'VtYmVyX2NvdW50GAYgASgFUgttZW1iZXJDb3VudBI7CgtjcmVhdGVfdGltZRgHIAEoCzIaLmdv'
     'b2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWUSOwoLdXBkYXRlX3RpbWUYCCABKA'
-    'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgp1cGRhdGVUaW1lEiEKDGdyb3VwX2V4aXN0'
-    'cxgJIAEoCFILZ3JvdXBFeGlzdHM=');
+    'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgp1cGRhdGVUaW1lEj0KC2dyb3VwX3N0YXRl'
+    'GAkgASgOMhwuYWRtaW5heGlzLnYxLlJvbGVHcm91cFN0YXRlUgpncm91cFN0YXRl');
 
 @$core.Deprecated('Use listPermissionsRequestDescriptor instead')
 const ListPermissionsRequest$json = {
@@ -148,13 +174,21 @@ const ListRolesResponse$json = {
       '6': '.adminaxis.v1.Role',
       '10': 'roles'
     },
+    {
+      '1': 'directory_unavailable',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'directoryUnavailable'
+    },
   ],
 };
 
 /// Descriptor for `ListRolesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listRolesResponseDescriptor = $convert.base64Decode(
     'ChFMaXN0Um9sZXNSZXNwb25zZRIoCgVyb2xlcxgBIAMoCzISLmFkbWluYXhpcy52MS5Sb2xlUg'
-    'Vyb2xlcw==');
+    'Vyb2xlcxIzChVkaXJlY3RvcnlfdW5hdmFpbGFibGUYAiABKAhSFGRpcmVjdG9yeVVuYXZhaWxh'
+    'Ymxl');
 
 @$core.Deprecated('Use getRoleRequestDescriptor instead')
 const GetRoleRequest$json = {
@@ -180,13 +214,20 @@ const GetRoleResponse$json = {
       '6': '.adminaxis.v1.Role',
       '10': 'role'
     },
+    {
+      '1': 'directory_unavailable',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'directoryUnavailable'
+    },
   ],
 };
 
 /// Descriptor for `GetRoleResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getRoleResponseDescriptor = $convert.base64Decode(
     'Cg9HZXRSb2xlUmVzcG9uc2USJgoEcm9sZRgBIAEoCzISLmFkbWluYXhpcy52MS5Sb2xlUgRyb2'
-    'xl');
+    'xlEjMKFWRpcmVjdG9yeV91bmF2YWlsYWJsZRgCIAEoCFIUZGlyZWN0b3J5VW5hdmFpbGFibGU=');
 
 @$core.Deprecated('Use createRoleRequestDescriptor instead')
 const CreateRoleRequest$json = {

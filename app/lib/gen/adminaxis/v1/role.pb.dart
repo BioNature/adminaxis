@@ -19,7 +19,11 @@ import 'package:protobuf/well_known_types/google/protobuf/field_mask.pb.dart'
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $0;
 
+import 'role.pbenum.dart';
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'role.pbenum.dart';
 
 /// Module is a part of AdminAxis that permissions are granted for.
 class Module extends $pb.GeneratedMessage {
@@ -178,7 +182,7 @@ class Role extends $pb.GeneratedMessage {
     $core.int? memberCount,
     $0.Timestamp? createTime,
     $0.Timestamp? updateTime,
-    $core.bool? groupExists,
+    RoleGroupState? groupState,
   }) {
     final result = Role._();
     if (name != null) result.name = name;
@@ -189,7 +193,7 @@ class Role extends $pb.GeneratedMessage {
     if (memberCount != null) result.memberCount = memberCount;
     if (createTime != null) result.createTime = createTime;
     if (updateTime != null) result.updateTime = updateTime;
-    if (groupExists != null) result.groupExists = groupExists;
+    if (groupState != null) result.groupState = groupState;
     return result;
   }
 
@@ -216,7 +220,8 @@ class Role extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'updateTime',
         subBuilder: $0.Timestamp.$_createMessage)
-    ..aOB(9, _omitFieldNames ? '' : 'groupExists')
+    ..aE<RoleGroupState>(9, _omitFieldNames ? '' : 'groupState',
+        enumValues: RoleGroupState.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -318,18 +323,15 @@ class Role extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   $0.Timestamp ensureUpdateTime() => $_ensure(7);
 
-  /// Output only. With an external directory: whether a group with the
-  /// role's name exists in the start branch (it must be created there by the
-  /// directory's administrator). Always true in mode 1, where AdminAxis
-  /// manages the groups.
+  /// Output only. Whether the directory has a group with the role's name.
   @$pb.TagNumber(9)
-  $core.bool get groupExists => $_getBF(8);
+  RoleGroupState get groupState => $_getN(8);
   @$pb.TagNumber(9)
-  set groupExists($core.bool value) => $_setBool(8, value);
+  set groupState(RoleGroupState value) => $_setField(9, value);
   @$pb.TagNumber(9)
-  $core.bool hasGroupExists() => $_has(8);
+  $core.bool hasGroupState() => $_has(8);
   @$pb.TagNumber(9)
-  void clearGroupExists() => $_clearField(9);
+  void clearGroupState() => $_clearField(9);
 }
 
 class ListPermissionsRequest extends $pb.GeneratedMessage {
@@ -473,9 +475,12 @@ class ListRolesRequest extends $pb.GeneratedMessage {
 class ListRolesResponse extends $pb.GeneratedMessage {
   factory ListRolesResponse({
     $core.Iterable<Role>? roles,
+    $core.bool? directoryUnavailable,
   }) {
     final result = ListRolesResponse._();
     if (roles != null) result.roles.addAll(roles);
+    if (directoryUnavailable != null)
+      result.directoryUnavailable = directoryUnavailable;
     return result;
   }
 
@@ -494,6 +499,7 @@ class ListRolesResponse extends $pb.GeneratedMessage {
       createEmptyInstance: ListRolesResponse.$_createMessage)
     ..pPM<Role>(1, _omitFieldNames ? '' : 'roles',
         subBuilder: Role.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'directoryUnavailable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -520,6 +526,17 @@ class ListRolesResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<Role> get roles => $_getList(0);
+
+  /// The user directory did not answer: member counts are 0 and group
+  /// states unknown; the definitions are complete.
+  @$pb.TagNumber(2)
+  $core.bool get directoryUnavailable => $_getBF(1);
+  @$pb.TagNumber(2)
+  set directoryUnavailable($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDirectoryUnavailable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDirectoryUnavailable() => $_clearField(2);
 }
 
 class GetRoleRequest extends $pb.GeneratedMessage {
@@ -582,9 +599,12 @@ class GetRoleRequest extends $pb.GeneratedMessage {
 class GetRoleResponse extends $pb.GeneratedMessage {
   factory GetRoleResponse({
     Role? role,
+    $core.bool? directoryUnavailable,
   }) {
     final result = GetRoleResponse._();
     if (role != null) result.role = role;
+    if (directoryUnavailable != null)
+      result.directoryUnavailable = directoryUnavailable;
     return result;
   }
 
@@ -603,6 +623,7 @@ class GetRoleResponse extends $pb.GeneratedMessage {
       createEmptyInstance: GetRoleResponse.$_createMessage)
     ..aOM<Role>(1, _omitFieldNames ? '' : 'role',
         subBuilder: Role.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'directoryUnavailable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -637,6 +658,16 @@ class GetRoleResponse extends $pb.GeneratedMessage {
   void clearRole() => $_clearField(1);
   @$pb.TagNumber(1)
   Role ensureRole() => $_ensure(0);
+
+  /// As in ListRolesResponse.
+  @$pb.TagNumber(2)
+  $core.bool get directoryUnavailable => $_getBF(1);
+  @$pb.TagNumber(2)
+  set directoryUnavailable($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDirectoryUnavailable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDirectoryUnavailable() => $_clearField(2);
 }
 
 class CreateRoleRequest extends $pb.GeneratedMessage {

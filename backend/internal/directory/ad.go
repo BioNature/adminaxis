@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
@@ -34,8 +35,14 @@ type ADConfig struct {
 	// BindPassword are the read-only service account.
 	BindUser     string
 	BindPassword string
-	// Timeout bounds connecting and every request; default 10 s.
+	// Timeout bounds every request; default 10 s.
 	Timeout time.Duration
+	// DialTimeout bounds connecting; default 5 s.
+	DialTimeout time.Duration
+	// RetryEvery: while the controller cannot be reached, requests fail at
+	// once and the controller is tried again in the background at most
+	// this often; default 5 s.
+	RetryEvery time.Duration
 }
 
 // AD is a read-only Directory backed by Active Directory. People are found
@@ -45,6 +52,12 @@ type ADConfig struct {
 // sAMAccountName) in the start branch; nested membership counts.
 type AD struct {
 	cfg ADConfig
+	now func() time.Time
+
+	mu      sync.Mutex
+	downErr error     // last connection error while down; nil when up
+	lastTry time.Time // when the controller was last tried while down
+	probing bool      // a background try is running
 }
 
 var _ Directory = (*AD)(nil)
@@ -54,7 +67,13 @@ func NewAD(cfg ADConfig) *AD {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 10 * time.Second
 	}
-	return &AD{cfg: cfg}
+	if cfg.DialTimeout == 0 {
+		cfg.DialTimeout = 5 * time.Second
+	}
+	if cfg.RetryEvery == 0 {
+		cfg.RetryEvery = 5 * time.Second
+	}
+	return &AD{cfg: cfg, now: time.Now}
 }
 
 // inChain is LDAP_MATCHING_RULE_IN_CHAIN: membership through nested groups.
@@ -65,9 +84,60 @@ const uacDisabled = 0x2
 
 var adUserAttrs = []string{"sAMAccountName", "displayName", "cn", "mail", "whenCreated", "objectGUID", "userAccountControl"}
 
+// dial connects to the controller. Once it could not be reached, requests
+// fail at once (people get an answer immediately instead of waiting for the
+// timeout on every click) and the controller is tried in the background,
+// started by a request at most every RetryEvery; when it answers again,
+// the next request goes through.
 func (d *AD) dial() (*ldap.Conn, error) {
+	d.mu.Lock()
+	if d.downErr != nil {
+		err := d.downErr
+		if !d.probing && d.now().Sub(d.lastTry) >= d.cfg.RetryEvery {
+			d.probing, d.lastTry = true, d.now()
+			go d.probe()
+		}
+		d.mu.Unlock()
+		return nil, err
+	}
+	d.mu.Unlock()
+	conn, err := d.connect()
+	if err != nil && isNetworkError(err) {
+		d.mu.Lock()
+		d.downErr, d.lastTry = err, d.now()
+		d.mu.Unlock()
+	}
+	return conn, err
+}
+
+// probe tries the controller once, in the background.
+func (d *AD) probe() {
+	conn, err := d.connect()
+	if err == nil {
+		conn.Close()
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.probing, d.lastTry = false, d.now()
+	switch {
+	case err == nil:
+		d.downErr = nil
+	case isNetworkError(err):
+		d.downErr = err
+	default:
+		d.downErr = nil // reachable; the error is about something else
+	}
+}
+
+func isNetworkError(err error) bool {
+	var nerr net.Error
+	var oerr *net.OpError
+	return errors.As(err, &nerr) || errors.As(err, &oerr)
+}
+
+func (d *AD) connect() (*ldap.Conn, error) {
 	conn, err := ldap.DialURL("ldaps://"+d.cfg.Addr,
-		ldap.DialWithDialer(&net.Dialer{Timeout: d.cfg.Timeout}),
+		ldap.DialWithDialer(&net.Dialer{Timeout: d.cfg.DialTimeout}),
 		ldap.DialWithTLSConfig(&tls.Config{
 			ServerName: d.cfg.ServerName,
 			RootCAs:    d.cfg.RootCAs,
@@ -75,7 +145,7 @@ func (d *AD) dial() (*ldap.Conn, error) {
 			MinVersion: tls.VersionTLS12,
 		}))
 	if err != nil {
-		return nil, fmt.Errorf("ad: connect %s: %w", d.cfg.Addr, err)
+		return nil, fmt.Errorf("%w: connect %s: %w", ErrExternalUnavailable, d.cfg.Addr, err)
 	}
 	conn.SetTimeout(d.cfg.Timeout)
 	return conn, nil
@@ -93,9 +163,9 @@ func (d *AD) service() (*ldap.Conn, error) {
 	if err := conn.Bind(d.cfg.BindUser, d.cfg.BindPassword); err != nil {
 		conn.Close()
 		if ldap.IsErrorWithCode(err, ldap.LDAPResultInvalidCredentials) {
-			return nil, fmt.Errorf("%w: %v", errServiceBind, err)
+			return nil, fmt.Errorf("%w: %w: %v", ErrExternalUnavailable, errServiceBind, err)
 		}
-		return nil, fmt.Errorf("ad: service account bind: %w", err)
+		return nil, fmt.Errorf("%w: service account bind: %w", ErrExternalUnavailable, err)
 	}
 	return conn, nil
 }
@@ -119,14 +189,7 @@ func (d *AD) searchUsers(conn *ldap.Conn, filter string, limit int) ([]*ldap.Ent
 	req := ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, limit,
 		int(d.cfg.Timeout.Seconds()), false,
 		"(&(objectCategory=person)(objectClass=user)"+filter+")", adUserAttrs, nil)
-	if limit > 0 {
-		res, err := conn.Search(req)
-		if err != nil {
-			return nil, err
-		}
-		return res.Entries, nil
-	}
-	res, err := conn.SearchWithPaging(req, 500)
+	res, err := search(conn, req)
 	if err != nil {
 		return nil, err
 	}
@@ -153,10 +216,10 @@ func (d *AD) lookup(conn *ldap.Conn, username string) (*ldap.Entry, error) {
 // groupsOf returns the role groups (sAMAccountName) the entry belongs to,
 // directly or through nested groups.
 func (d *AD) groupsOf(conn *ldap.Conn, dn string) ([]string, error) {
-	res, err := conn.SearchWithPaging(ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
+	res, err := search(conn, ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
 		int(d.cfg.Timeout.Seconds()), false,
 		"(&(objectClass=group)(sAMAccountName="+rolePrefix+"*)(member:"+inChain+":="+ldap.EscapeFilter(dn)+"))",
-		[]string{"sAMAccountName"}, nil), 500)
+		[]string{"sAMAccountName"}, nil))
 	if err != nil {
 		return nil, fmt.Errorf("ad: read groups: %w", err)
 	}
@@ -288,10 +351,10 @@ func (d *AD) ListUsers(context.Context) ([]User, error) {
 	}
 	member := map[string][]string{} // user DN (lowercase) -> groups
 	for _, g := range groups {
-		res, err := conn.SearchWithPaging(ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
+		res, err := search(conn, ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
 			int(d.cfg.Timeout.Seconds()), false,
 			"(&(objectCategory=person)(objectClass=user)(memberOf:"+inChain+":="+ldap.EscapeFilter(g.dn)+"))",
-			[]string{"dn"}, nil), 500)
+			[]string{"dn"}, nil))
 		if err != nil {
 			return nil, fmt.Errorf("ad: read members of %s: %w", g.name, err)
 		}
@@ -318,9 +381,9 @@ func (d *AD) RoleGroups(context.Context) ([]adGroup, error) {
 		return nil, err
 	}
 	defer conn.Close()
-	res, err := conn.SearchWithPaging(ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
+	res, err := search(conn, ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
 		int(d.cfg.Timeout.Seconds()), false,
-		"(&(objectClass=group)(sAMAccountName="+rolePrefix+"*))", []string{"sAMAccountName"}, nil), 500)
+		"(&(objectClass=group)(sAMAccountName="+rolePrefix+"*))", []string{"sAMAccountName"}, nil))
 	if err != nil {
 		return nil, fmt.Errorf("ad: read role groups: %w", err)
 	}
@@ -370,7 +433,7 @@ func (d *AD) Test(ctx context.Context) (Check, error) {
 		case errors.As(err, &cerr):
 			return Check{}, fmt.Errorf("certificate of %s not accepted: %v", d.cfg.Addr, cerr.Err)
 		}
-		return Check{}, fmt.Errorf("cannot connect to %s (LDAPS): %v", d.cfg.Addr, errors.Unwrap(err))
+		return Check{}, fmt.Errorf("cannot connect to %s (LDAPS): %v", d.cfg.Addr, connectReason(err))
 	}
 	conn.Close()
 	conn, err = d.service()
@@ -399,3 +462,40 @@ func (d *AD) CreateUser(context.Context, User) error            { return ErrRead
 func (d *AD) SetGroups(context.Context, string, []string) error { return ErrReadOnly }
 func (d *AD) RenameGroup(context.Context, string, string) error { return ErrReadOnly }
 func (d *AD) DeleteGroup(context.Context, string) error         { return ErrReadOnly }
+
+// connectReason is the network reason of a failed connection, in words a
+// person can act on.
+func connectReason(err error) string {
+	var nerr net.Error
+	switch {
+	case errors.As(err, &nerr) && nerr.Timeout():
+		return "no answer (controller off, wrong address or a firewall)"
+	case strings.Contains(err.Error(), "connection refused"):
+		return "connection refused (the controller is up, but LDAPS on this port does not answer)"
+	case strings.Contains(err.Error(), "no such host"):
+		return "unknown host name"
+	case strings.Contains(err.Error(), "no route to host") || strings.Contains(err.Error(), "network is unreachable"):
+		return "no route to the controller"
+	}
+	msg := err.Error()
+	if i := strings.LastIndex(msg, ": "); i >= 0 {
+		msg = msg[i+2:]
+	}
+	return msg
+}
+
+// search runs req without paging first: paged searches keep their state on
+// the controller, in a pool shared by all clients, and when connections
+// are cut it can fill up – AD then answers "Not enough space". Paging is
+// used only when the result is larger than the controller sends at once
+// (MaxPageSize, 1000 by default). A transient "Other" error is retried once.
+func search(conn *ldap.Conn, req *ldap.SearchRequest) (*ldap.SearchResult, error) {
+	res, err := conn.Search(req)
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultOther) {
+		res, err = conn.Search(req)
+	}
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) && req.SizeLimit == 0 {
+		return conn.SearchWithPaging(req, 500)
+	}
+	return res, err
+}

@@ -100,7 +100,7 @@ func NewInterceptor(sessions SessionStore, dir directory.Directory, roles rbac.S
 			}
 			if err != nil {
 				log.ErrorContext(ctx, "directory lookup failed", "user", username, "err", err)
-				return connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+				return connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 			}
 			access, err := ResolveAccess(ctx, user, roles)
 			if err != nil {

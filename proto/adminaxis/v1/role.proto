@@ -73,11 +73,23 @@ message Role {
   google.protobuf.Timestamp create_time = 7;
   // Output only.
   google.protobuf.Timestamp update_time = 8;
-  // Output only. With an external directory: whether a group with the
-  // role's name exists in the start branch (it must be created there by the
-  // directory's administrator). Always true in mode 1, where AdminAxis
-  // manages the groups.
-  bool group_exists = 9;
+  // Output only. Whether the directory has a group with the role's name.
+  RoleGroupState group_state = 9;
+}
+
+// RoleGroupState tells whether a role has its directory group.
+enum RoleGroupState {
+  // Not applicable (SuperAdmin is not a group).
+  ROLE_GROUP_STATE_UNSPECIFIED = 0;
+  // Mode 1: AdminAxis creates the group with the role's first member.
+  ROLE_GROUP_STATE_MANAGED = 1;
+  // External directory: the group exists in the start branch.
+  ROLE_GROUP_STATE_EXISTS = 2;
+  // External directory: no such group in the start branch – the role gives
+  // nothing until the directory's administrator creates it.
+  ROLE_GROUP_STATE_MISSING = 3;
+  // External directory not reachable right now.
+  ROLE_GROUP_STATE_UNKNOWN = 4;
 }
 
 message ListPermissionsRequest {}
@@ -90,6 +102,9 @@ message ListRolesRequest {}
 
 message ListRolesResponse {
   repeated Role roles = 1;
+  // The user directory did not answer: member counts are 0 and group
+  // states unknown; the definitions are complete.
+  bool directory_unavailable = 2;
 }
 
 message GetRoleRequest {
@@ -98,6 +113,8 @@ message GetRoleRequest {
 
 message GetRoleResponse {
   Role role = 1;
+  // As in ListRolesResponse.
+  bool directory_unavailable = 2;
 }
 
 message CreateRoleRequest {

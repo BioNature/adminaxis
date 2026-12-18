@@ -2,6 +2,8 @@ package directory
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -47,11 +49,12 @@ func (c *Combined) ListUsers(ctx context.Context) ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
+	out := []User{zero}
 	people, err := c.people.ListUsers(ctx)
 	if err != nil {
-		return nil, err
+		// Account 0 is known even when the external directory is down.
+		return out, err
 	}
-	out := []User{zero}
 	for _, u := range people {
 		if !c.isZero(u.Username) {
 			out = append(out, u)
@@ -205,7 +208,9 @@ func (s *Switchable) GroupNames(ctx context.Context) ([]string, error) {
 // Unavailable is a directory that answers err to everything: an external
 // directory whose settings cannot be used. Account 0 keeps working through
 // Combined.
-func Unavailable(err error) Directory { return unavailable{err} }
+func Unavailable(err error) Directory {
+	return unavailable{fmt.Errorf("%w: %w", ErrExternalUnavailable, err)}
+}
 
 type unavailable struct{ err error }
 
@@ -218,3 +223,14 @@ func (u unavailable) CreateUser(context.Context, User) error            { return
 func (u unavailable) SetGroups(context.Context, string, []string) error { return u.err }
 func (u unavailable) RenameGroup(context.Context, string, string) error { return u.err }
 func (u unavailable) DeleteGroup(context.Context, string) error         { return u.err }
+
+// UnavailableError is the API error for a directory that did not answer:
+// "external directory unavailable" for AD (and later external OpenLDAP),
+// "user directory unavailable" for the internal OpenLDAP. The clients tell
+// the person where to look.
+func UnavailableError(err error) string {
+	if errors.Is(err, ErrExternalUnavailable) {
+		return "external directory unavailable"
+	}
+	return "user directory unavailable"
+}

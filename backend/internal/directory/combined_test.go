@@ -3,6 +3,9 @@ package directory
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,5 +70,74 @@ func TestADBindReasons(t *testing.T) {
 		if validLogin(login) != ok {
 			t.Errorf("validLogin(%q) != %v", login, ok)
 		}
+	}
+}
+
+func TestADRemembersOutage(t *testing.T) {
+	// A closed local port: connection refused at once.
+	d := NewAD(ADConfig{Addr: "127.0.0.1:1", BindUser: "x", BindPassword: "y", RetryEvery: 5 * time.Second})
+	now := time.Now()
+	d.now = func() time.Time { return now }
+	_, err := d.GetUser(context.Background(), "anna")
+	if !errors.Is(err, ErrExternalUnavailable) {
+		t.Fatalf("first error = %v", err)
+	}
+	if d.downErr == nil {
+		t.Fatal("outage not remembered")
+	}
+	// Point it at something that would hang: remembered, so no attempt.
+	d.cfg.Addr = "192.0.2.1:636"
+	start := time.Now()
+	if _, err := d.GetUser(context.Background(), "anna"); !errors.Is(err, ErrExternalUnavailable) || time.Since(start) > time.Second {
+		t.Fatalf("remembered outage: %v after %v", err, time.Since(start))
+	}
+	// After RetryEvery a request still fails at once but starts a
+	// background try; when the controller answers again, requests work.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close() // "up": accepts, then the TLS handshake fails
+		}
+	}()
+	d.mu.Lock()
+	d.cfg.Addr = ln.Addr().String()
+	now = now.Add(6 * time.Second)
+	d.mu.Unlock()
+	if _, err := d.GetUser(context.Background(), "anna"); !errors.Is(err, ErrExternalUnavailable) {
+		t.Fatalf("during outage: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		d.mu.Lock()
+		up := d.downErr == nil && !d.probing
+		d.mu.Unlock()
+		if up {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("background try did not notice the controller is back")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := NewAD(ADConfig{Addr: "127.0.0.1:1", BindUser: "x", BindPassword: "y"}).Test(context.Background()); err == nil || !strings.Contains(err.Error(), "connection refused (the controller is up") {
+		t.Errorf("Test reason = %v", err)
+	}
+	if UnavailableError(fmt.Errorf("x: %w", ErrExternalUnavailable)) != "external directory unavailable" || UnavailableError(errors.New("x")) != "user directory unavailable" {
+		t.Error("UnavailableError")
+	}
+	// Combined still lists account 0.
+	h, _ := password.Hash("haslo-konta-zero")
+	c := NewCombined(NewMemory(User{Username: "admin", PasswordHash: h, AccountZero: true}), d, "admin")
+	list, err := c.ListUsers(context.Background())
+	if !errors.Is(err, ErrExternalUnavailable) || len(list) != 1 || !list[0].AccountZero {
+		t.Fatalf("ListUsers during outage = %v, %v", list, err)
 	}
 }

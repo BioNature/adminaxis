@@ -29,6 +29,9 @@ var (
 	// ErrReadOnly is returned by changes to an external directory, which
 	// AdminAxis only reads for now.
 	ErrReadOnly = errors.New("directory: read-only")
+	// ErrExternalUnavailable wraps errors of an external directory that
+	// cannot be reached or used right now (account 0 keeps working).
+	ErrExternalUnavailable = errors.New("directory: external directory unavailable")
 )
 
 // User is a user account as stored in the directory.

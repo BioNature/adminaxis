@@ -45,7 +45,13 @@ type User struct {
 	// AdminAxis yet. They grant nothing; shown as a warning.
 	UndefinedRoleGroups []string `protobuf:"bytes,7,rep,name=undefined_role_groups,json=undefinedRoleGroups,proto3" json:"undefined_role_groups,omitempty"`
 	// Disabled in the user directory: visible, but cannot log in.
-	Disabled      bool `protobuf:"varint,8,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	Disabled bool `protobuf:"varint,8,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	// Output only. Permissions the user's roles give (all of them for
+	// SuperAdmin and AAAdmin), e.g. "users.view".
+	Permissions []string `protobuf:"bytes,9,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// Output only. Permanent id of the account in an external directory
+	// (objectGUID in Active Directory); empty in the internal one.
+	DirectoryId   string `protobuf:"bytes,10,opt,name=directory_id,json=directoryId,proto3" json:"directory_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -136,6 +142,20 @@ func (x *User) GetDisabled() bool {
 	return false
 }
 
+func (x *User) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *User) GetDirectoryId() string {
+	if x != nil {
+		return x.DirectoryId
+	}
+	return ""
+}
+
 type ListUsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -173,10 +193,12 @@ func (*ListUsersRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListUsersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Users         []*User                `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Users []*User                `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	// The external directory did not answer: users holds only account 0.
+	DirectoryUnavailable bool `protobuf:"varint,2,opt,name=directory_unavailable,json=directoryUnavailable,proto3" json:"directory_unavailable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ListUsersResponse) Reset() {
@@ -214,6 +236,13 @@ func (x *ListUsersResponse) GetUsers() []*User {
 		return x.Users
 	}
 	return nil
+}
+
+func (x *ListUsersResponse) GetDirectoryUnavailable() bool {
+	if x != nil {
+		return x.DirectoryUnavailable
+	}
+	return false
 }
 
 type GetUserRequest struct {
@@ -530,7 +559,7 @@ var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa1\x02\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x02\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -540,10 +569,14 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\x05roles\x18\x05 \x03(\tR\x05roles\x12!\n" +
 	"\faccount_zero\x18\x06 \x01(\bR\vaccountZero\x122\n" +
 	"\x15undefined_role_groups\x18\a \x03(\tR\x13undefinedRoleGroups\x12\x1a\n" +
-	"\bdisabled\x18\b \x01(\bR\bdisabled\"\x12\n" +
-	"\x10ListUsersRequest\"=\n" +
+	"\bdisabled\x18\b \x01(\bR\bdisabled\x12 \n" +
+	"\vpermissions\x18\t \x03(\tR\vpermissions\x12!\n" +
+	"\fdirectory_id\x18\n" +
+	" \x01(\tR\vdirectoryId\"\x12\n" +
+	"\x10ListUsersRequest\"r\n" +
 	"\x11ListUsersResponse\x12(\n" +
-	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\",\n" +
+	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\x123\n" +
+	"\x15directory_unavailable\x18\x02 \x01(\bR\x14directoryUnavailable\",\n" +
 	"\x0eGetUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"9\n" +
 	"\x0fGetUserResponse\x12&\n" +
