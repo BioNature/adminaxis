@@ -20,10 +20,9 @@ func newDBCmd() *cobra.Command {
 		Short: "Baza danych PostgreSQL: stan, logi i naprawa",
 		Long: `Baza danych AdminAxis (PostgreSQL w k3s): sesje i role.
 
-Na serwerze konto z grupy adminaxis używa wszystkich tych poleceń bez sudo
-i bez logowania – także wtedy, gdy baza albo AdminAxis nie działa:
-  adminaxis db repair
-Poza tym status i logs działają po zalogowaniu (uprawnienie system.view).`,
+status i logs działają po zalogowaniu (uprawnienie system.view). Naprawa
+(repair) – na serwerze, po zalogowaniu kontem 0.
+Awaryjnie, gdy AdminAxis albo baza nie działa: sudo adminaxis db repair`,
 	}
 	cmd.AddCommand(newServiceStatusCmd(dbService), newServiceLogsCmd(dbService), newDBRepairCmd(), newDBDeployCmd())
 	return cmd
@@ -88,6 +87,7 @@ zostają. Jeśli istnieje, ale nie działa: sudo adminaxis db repair.`,
 
 func newDBRepairCmd() *cobra.Command {
 	var archive string
+	var asOp bool
 	cmd := &cobra.Command{
 		Use:   "repair",
 		Short: "Naprawia bazę danych: ponownie wdraża i restartuje kontener (dane zostają)",
@@ -96,12 +96,19 @@ certyfikat, jeśli trzeba, ustawia hasło połączenia, restartuje kontener i
 sprawdza, czy działa. Dane w bazie zostają bez zmian.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if archive == "" {
+			switch {
+			case asOp:
+				if err := verifyOperatorSession(cmd.Context()); err != nil {
+					return err
+				}
+			case archive == "":
 				if done, err := asOperator("db", "repair"); done {
 					return err
 				}
-			} else if err := requireRoot(); err != nil {
-				return err
+			default:
+				if err := requireRoot(); err != nil {
+					return err
+				}
 			}
 			// A missing or damaged configuration is rebuilt by Deploy.
 			cfg, _ := pgsys.LoadConfig(pgsys.DefaultConfigPath)
@@ -119,5 +126,6 @@ sprawdza, czy działa. Dane w bazie zostają bez zmian.`,
 		},
 	}
 	cmd.Flags().StringVar(&archive, "image-archive", "", "plik z obrazem do zaimportowania do k3s (używa go instalator)")
+	addOperatorFlag(cmd, &asOp)
 	return cmd
 }

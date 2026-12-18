@@ -85,8 +85,10 @@ func TestConsoleVisibility(t *testing.T) {
 	}{
 		{"before login", accessState{}, nil, "", []string{"end ", "exit ", "help ", "login "}},
 		{"before login as root: emergency tools", accessState{root: true}, nil, "ldap ", []string{"deploy ", "logs ", "repair ", "reset-admin-password ", "status "}},
-		{"group adminaxis, not logged in: service tools, no deploy", accessState{operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
-		{"group adminaxis, not logged in: no users", accessState{operator: true}, nil, "", []string{"db ", "end ", "exit ", "help ", "ldap ", "login "}},
+		{"group adminaxis, not logged in: only login", accessState{operator: true}, nil, "", []string{"end ", "exit ", "help ", "login "}},
+		{"group adminaxis + account 0: repairs, no deploy", accessState{loggedIn: true, accountZero: true, operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
+		{"account 0 outside the server: status and logs only", accessState{loggedIn: true, accountZero: true}, nil, "db ", []string{"logs ", "status "}},
+		{"group adminaxis + AAAdmin: no repairs", accessState{loggedIn: true, operator: true, perms: []string{"system.view"}}, nil, "ldap ", []string{"logs ", "status "}},
 		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
 		{"AAUser in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
 		{"AAAdmin: service status, no repairs", accessState{loggedIn: true, perms: []string{"users.view", "roles.view", "system.view"}}, nil, "db ", []string{"logs ", "status "}},

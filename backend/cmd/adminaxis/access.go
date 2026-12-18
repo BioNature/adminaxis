@@ -15,9 +15,13 @@ import (
 //	public    – also before logging in
 //	perm:X    – logged in with permission X (SuperAdmin has all)
 //	super     – account 0 only
-//	operator  – on the server, for a member of the "adminaxis" group or root
-//	root      – only as root (sudo): what the installer does
-//	perm:X|operator – either
+//	super+operator – account 0 logged in, on the server in the "adminaxis"
+//	                 group (the repairs, run through its sudo rule)
+//	root      – as root (sudo): the emergency path, also before logging in
+//	perm:X|root – either
+//
+// Membership in the "adminaxis" group alone shows nothing: it only lets one
+// run the program on the server.
 //
 // A command not listed needs only a login. A group (e.g. "users") is shown
 // when any of its commands is.
@@ -42,14 +46,14 @@ var commandAccess = map[string]string{
 	"directory-services setup internal": "super",
 	"directory-services setup ad":       "super",
 
-	"ldap status":               "perm:system.view|operator",
-	"ldap logs":                 "perm:system.view|operator",
-	"ldap repair":               "operator",
+	"ldap status":               "perm:system.view|root",
+	"ldap logs":                 "perm:system.view|root",
+	"ldap repair":               "super+operator|root",
 	"ldap deploy":               "root",
-	"ldap reset-admin-password": "operator",
-	"db status":                 "perm:system.view|operator",
-	"db logs":                   "perm:system.view|operator",
-	"db repair":                 "operator",
+	"ldap reset-admin-password": "super+operator|root",
+	"db status":                 "perm:system.view|root",
+	"db logs":                   "perm:system.view|root",
+	"db repair":                 "super+operator|root",
 	"db deploy":                 "root",
 }
 
@@ -95,8 +99,8 @@ func (s accessState) allowed(c *cobra.Command) bool {
 		switch {
 		case alt == "root":
 			ok = ok || s.root
-		case alt == "operator":
-			ok = ok || s.root || s.operator
+		case alt == "super+operator":
+			ok = ok || (s.accountZero && s.operator)
 		case !s.loggedIn:
 		case alt == "":
 			ok = true

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -49,18 +48,14 @@ var (
 func newServiceStatusCmd(si serviceInfo) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
-		Short: "Pokazuje stan i sprawdza połączenie (" + si.title + ")",
+		Short: "Pokazuje stan i sprawdza połączenie – " + si.title,
 		Long: `Pokazuje stan i sprawdza połączenie (` + si.title + `).
 
-Na serwerze konto z grupy adminaxis sprawdza usługę bezpośrednio (także gdy
-AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view).`,
+Działa po zalogowaniu (uprawnienie system.view). Awaryjnie, gdy AdminAxis
+nie działa: sudo adminaxis ` + si.cmdName + ` status.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var st *adminaxisv1.ServiceStatus
-			if os.Geteuid() != 0 && (inOperatorGroup() || addedNotActive()) {
-				_, err := asOperator(si.cmdName, "status")
-				return err
-			}
 			if os.Geteuid() == 0 {
 				st = sysstatus.DefaultPaths.Status(cmd.Context(), si.svc)
 			} else {
@@ -83,18 +78,14 @@ func newServiceLogsCmd(si serviceInfo) *cobra.Command {
 	var tail int
 	cmd := &cobra.Command{
 		Use:   "logs",
-		Short: "Pokazuje ostatnie logi (" + si.title + ")",
+		Short: "Pokazuje ostatnie logi – " + si.title,
 		Long: `Pokazuje ostatnie linie logu kontenera (` + si.title + `).
 
-Na serwerze konto z grupy adminaxis czyta logi bezpośrednio (także gdy
-AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view).`,
+Działa po zalogowaniu (uprawnienie system.view). Awaryjnie, gdy AdminAxis
+nie działa: sudo adminaxis ` + si.cmdName + ` logs.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var lines []string
-			if os.Geteuid() != 0 && (inOperatorGroup() || addedNotActive()) {
-				_, err := asOperator(si.cmdName, "logs", "--tail", strconv.Itoa(tail))
-				return err
-			}
 			if os.Geteuid() == 0 {
 				var err error
 				if lines, err = sysstatus.Logs(cmd.Context(), si.svc, tail); err != nil {
@@ -126,7 +117,7 @@ AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view
 
 func serviceLoginHint(si serviceInfo, sub string, err error) error {
 	if errors.Is(err, errNotLoggedIn) {
-		return fmt.Errorf("zaloguj się (login) – albo na serwerze, także gdy AdminAxis nie działa: %s", opsHint(si.cmdName+" "+sub))
+		return fmt.Errorf("zaloguj się (login) – awaryjnie, na serwerze, gdy AdminAxis nie działa: sudo adminaxis %s %s", si.cmdName, sub)
 	}
 	return err
 }

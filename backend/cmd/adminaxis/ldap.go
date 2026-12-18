@@ -26,10 +26,9 @@ func newLDAPCmd() *cobra.Command {
 		Short: "Wewnętrzny OpenLDAP (konto 0): stan, logi i naprawa",
 		Long: `Wewnętrzny OpenLDAP działający w k3s (konto 0, a w trybie 1 wszystkie konta).
 
-Na serwerze konto z grupy adminaxis używa wszystkich tych poleceń bez sudo
-i bez logowania – także wtedy, gdy LDAP albo AdminAxis nie działa:
-  adminaxis ldap repair
-Poza tym status i logs działają po zalogowaniu (uprawnienie system.view).`,
+status i logs działają po zalogowaniu (uprawnienie system.view). Naprawy
+(repair, reset-admin-password) – na serwerze, po zalogowaniu kontem 0.
+Awaryjnie, gdy AdminAxis albo LDAP nie działa: sudo adminaxis ldap repair`,
 	}
 	cmd.AddCommand(newServiceStatusCmd(ldapService), newServiceLogsCmd(ldapService), newLDAPRepairCmd(), newLDAPResetAdminCmd(), newLDAPDeployCmd())
 	return cmd
@@ -122,6 +121,7 @@ func restartControlPlane(what string) {
 
 func newLDAPRepairCmd() *cobra.Command {
 	var archive string
+	var asOp bool
 	cmd := &cobra.Command{
 		Use:   "repair",
 		Short: "Naprawia OpenLDAP: ponownie wdraża i restartuje kontener (dane zostają)",
@@ -129,15 +129,22 @@ func newLDAPRepairCmd() *cobra.Command {
 certyfikat, jeśli trzeba, restartuje kontener i sprawdza, czy działa. Dane
 katalogu (konta, grupy, hasła) zostają bez zmian.
 
-Jeśli brakuje konta 0, utwórz je poleceniem: adminaxis ldap reset-admin-password`,
+Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-password`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if archive == "" {
+			switch {
+			case asOp:
+				if err := verifyOperatorSession(cmd.Context()); err != nil {
+					return err
+				}
+			case archive == "":
 				if done, err := asOperator("ldap", "repair"); done {
 					return err
 				}
-			} else if err := requireRoot(); err != nil {
-				return err
+			default:
+				if err := requireRoot(); err != nil {
+					return err
+				}
 			}
 			// A missing or damaged configuration is rebuilt by Deploy.
 			cfg, _ := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
@@ -155,11 +162,13 @@ Jeśli brakuje konta 0, utwórz je poleceniem: adminaxis ldap reset-admin-passwo
 		},
 	}
 	cmd.Flags().StringVar(&archive, "image-archive", "", "plik z obrazem do zaimportowania do k3s (używa go instalator)")
+	addOperatorFlag(cmd, &asOp)
 	return cmd
 }
 
 func newLDAPResetAdminCmd() *cobra.Command {
-	return &cobra.Command{
+	var asOp bool
+	cmd := &cobra.Command{
 		Use:   "reset-admin-password",
 		Short: "Ustawia nowe hasło konta 0 (tworzy konto, jeśli go brak)",
 		Long: `Ustawia nowe hasło konta 0 bezpośrednio w OpenLDAP, bez logowania do
@@ -167,7 +176,11 @@ AdminAxis. Hasło jest pobierane z terminala (dwa razy, bez wyświetlania) albo
 z pierwszej linii standardowego wejścia.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if done, err := asOperator("ldap", "reset-admin-password"); done {
+			if asOp {
+				if err := verifyOperatorSession(cmd.Context()); err != nil {
+					return err
+				}
+			} else if done, err := asOperator("ldap", "reset-admin-password"); done {
 				return err
 			}
 			cfg, err := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
@@ -179,7 +192,7 @@ z pierwszej linii standardowego wejścia.`,
 				return err
 			}
 			if err := dir.Ping(cmd.Context()); err != nil {
-				return fmt.Errorf("OpenLDAP nie odpowiada (%v) – najpierw: adminaxis ldap repair", err)
+				return fmt.Errorf("OpenLDAP nie odpowiada (%v) – najpierw: sudo adminaxis ldap repair", err)
 			}
 			pw, err := readNewPassword(cfg.AdminUser)
 			if err != nil {
@@ -203,4 +216,6 @@ z pierwszej linii standardowego wejścia.`,
 			return nil
 		},
 	}
+	addOperatorFlag(cmd, &asOp)
+	return cmd
 }

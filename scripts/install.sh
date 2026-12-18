@@ -506,8 +506,9 @@ rm -f /etc/profile.d/adminaxis.sh # obejście z wcześniejszych wersji instalato
 ok "AdminAxis uruchamiają tylko konta z grupy $OPERATOR_GROUP; k3s i kubectl dostępne także przez sudo"
 
 # Grupa adminaxis: tylko jej członkowie (i root) uruchamiają AdminAxis na tym
-# serwerze. Narzędzi serwisowych (stan, logi, naprawa OpenLDAP i bazy, hasło
-# konta 0) używają bez wpisywania sudo – program sam uruchamia je przez tę regułę. Argumenty w regule muszą się zgadzać dokładnie,
+# serwerze. Naprawy (OpenLDAP, baza, hasło konta 0) członek grupy uruchamia po
+# zalogowaniu kontem 0 – program wywołuje je przez tę regułę, a kopia działająca
+# jako root sprawdza w Control Plane, że sesja to konto 0. Argumenty w regule muszą się zgadzać dokładnie,
 # więc nic innego (np. ldap deploy z innym obrazem) nie przejdzie. Członkostwo
 # to w praktyce root na tym serwerze – tylko dla zaufanych administratorów.
 if command -v visudo >/dev/null 2>&1 && [[ -d /etc/sudoers.d ]]; then
@@ -515,15 +516,14 @@ if command -v visudo >/dev/null 2>&1 && [[ -d /etc/sudoers.d ]]; then
 	cat >"$sudoers_tmp" <<SUDOERS
 # AdminAxis: narzędzia serwisowe dla grupy $OPERATOR_GROUP (zakłada install.sh)
 Cmnd_Alias ADMINAXIS_OPS = \\
-	$INSTALL_BIN ldap status, $INSTALL_BIN ldap logs --tail *, \\
-	$INSTALL_BIN ldap repair, $INSTALL_BIN ldap reset-admin-password, \\
-	$INSTALL_BIN db status, $INSTALL_BIN db logs --tail *, \\
-	$INSTALL_BIN db repair
+	$INSTALL_BIN ldap repair --as-operator, \\
+	$INSTALL_BIN ldap reset-admin-password --as-operator, \\
+	$INSTALL_BIN db repair --as-operator
 %$OPERATOR_GROUP ALL=(root) NOPASSWD: ADMINAXIS_OPS
 SUDOERS
 	if visudo -cqf "$sudoers_tmp"; then
 		install -m 0440 "$sudoers_tmp" "$SUDOERS_FILE"
-		ok "grupa $OPERATOR_GROUP: narzędzia serwisowe bez wpisywania sudo"
+		ok "grupa $OPERATOR_GROUP: naprawy po zalogowaniu kontem 0, bez wpisywania sudo"
 	else
 		warn "reguła sudo dla grupy $OPERATOR_GROUP jest niepoprawna – pominięto (narzędzia działają przez sudo)"
 	fi
@@ -703,8 +703,8 @@ cat <<EOF
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi
     sudo journalctl -u adminaxis -f       logi Control Plane
-  Narzędzia serwisowe – bez sudo dla kont z grupy $OPERATOR_GROUP
-  (dodanie konta: sudo usermod -aG $OPERATOR_GROUP LOGIN):
+  Narzędzia serwisowe – w konsoli po zalogowaniu kontem 0 (bez sudo);
+  awaryjnie, gdy AdminAxis nie działa, z sudo:
     adminaxis ldap status                 stan katalogu użytkowników (OpenLDAP)
     adminaxis ldap repair                 naprawa OpenLDAP (dane zostają)
     adminaxis ldap reset-admin-password   nowe hasło konta 0

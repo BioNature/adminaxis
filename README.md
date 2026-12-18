@@ -122,7 +122,7 @@ adminaxis> exit
 - **Ctrl+C** czyści bieżącą linię albo przerywa działające polecenie, **Ctrl+D** lub `exit` na najwyższym poziomie zamyka konsolę.
 - Konsola to tylko inny sposób wpisywania tych samych poleceń: każda linia jest wykonywana dokładnie tak, jak `adminaxis <linia>`. `serve` nie jest dostępne w konsoli.
 - Na serwerze AdminAxis uruchamiają tylko konta z lokalnej grupy `adminaxis` (i root): program ma uprawnienia `root:adminaxis 0750`, a `/usr/bin/adminaxis` wyjaśnia pozostałym, jak uzyskać dostęp.
-- Narzędzia serwisowe (`ldap`/`db` `status`, `logs`, `repair`, `ldap reset-admin-password`) działają na serwerze bez `sudo` i bez logowania dla kont z lokalnej grupy `adminaxis` (zakłada ją instalator; reguła w `/etc/sudoers.d/adminaxis`). `status` i `logs` działają też po zalogowaniu z innego komputera (uprawnienie `system.view`).
+- Grupa daje program, logowanie daje narzędzia: `ldap`/`db` `status` i `logs` – po zalogowaniu z uprawnieniem `system.view`; naprawy (`repair`, `ldap reset-admin-password`) – na serwerze po zalogowaniu kontem 0 (przez regułę w `/etc/sudoers.d/adminaxis`, którą kopia działająca jako root weryfikuje w Control Plane). Awaryjnie, bez logowania: `sudo adminaxis …`.
 - Konsola to narzędzie administratora; funkcje do codziennej pracy będą projektowane pod panel, ale każdą operację da się wykonać także z CLI.
 
 **Polecenia jednorazowe** (skrypty, automatyzacja) działają jak dotąd:

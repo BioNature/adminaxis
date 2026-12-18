@@ -298,20 +298,22 @@ Sesja `adminaxis login` jest zapisywana osobno dla każdego konta systemowego (`
 Hasło konta 0 jest w OpenLDAP. Zmienisz je na serwerze, bez logowania do AdminAxis (działa też, gdy hasło zginęło):
 
 ```bash
-adminaxis ldap reset-admin-password
+sudo adminaxis ldap reset-admin-password
 ```
+
+Zalogowany kontem 0 możesz też wpisać w konsoli samo `ldap reset-admin-password` (bez `sudo`).
 
 Polecenie dwa razy zapyta o nowe hasło (co najmniej 12 znaków). Hasło w `/etc/adminaxis/adminaxis.env` to tylko hasło **początkowe** z instalacji – po zmianie jest nieaktualne.
 
 ### Katalog użytkowników (OpenLDAP) – stan i naprawa
 
-Na serwerze te polecenia działają **bez sudo i bez logowania** dla kont z grupy `adminaxis` – także wtedy, gdy logowanie albo cały AdminAxis nie działa. Instalator zakłada tę grupę i dopisuje do niej konto, z którego go uruchomiono. Inne konto dodasz tak (działa po ponownym zalogowaniu się tego konta na serwer):
+Kto może czego użyć:
 
-```bash
-sudo usermod -aG adminaxis LOGIN
-```
+- **stan i logi** (`status`, `logs`) – po zalogowaniu do AdminAxis kontem z uprawnieniem `system.view` (konto 0, rola AAAdmin), także z innego komputera;
+- **naprawy** (`repair`, `reset-admin-password`) – na serwerze, w konsoli po zalogowaniu **kontem 0** (`admin`), bez `sudo`;
+- **awaryjnie**, gdy AdminAxis albo OpenLDAP nie działa (wtedy nie da się zalogować) albo gdy zapomnisz hasła konta 0: te same polecenia z `sudo` – bez logowania, np. `sudo adminaxis ldap repair`.
 
-Członkostwo w grupie to w praktyce pełna władza nad tym serwerem (naprawy sięgają do k3s i plików z hasłami) – dodawaj tylko zaufanych administratorów. Grupa nie daje uprawnień w samym AdminAxis: zarządzanie użytkownikami i rolami nadal wymaga zalogowania. Bez grupy te same polecenia działają przez `sudo adminaxis …`. Dodatkowo `ldap status` i `ldap logs` działają po zalogowaniu z każdego komputera (uprawnienie `system.view`, ma je rola AAAdmin).
+Samo członkostwo w grupie `adminaxis` pozwala tylko uruchomić program – przed zalogowaniem konsola pokazuje wyłącznie `login`, `help` i `exit`.
 
 | Polecenie | Co robi |
 |---|---|
@@ -326,7 +328,7 @@ Z sieci widać tylko port **8443** (AdminAxis) i **22** (SSH). Traefik – wbudo
 
 ### Baza danych (PostgreSQL) – stan i naprawa
 
-Tak jak przy OpenLDAP: na serwerze bez `sudo` dla grupy `adminaxis`, stan i logi także po zalogowaniu.
+Tak jak przy OpenLDAP: stan i logi po zalogowaniu (`system.view`), naprawa na serwerze po zalogowaniu kontem 0, awaryjnie z `sudo`.
 
 | Polecenie | Co robi |
 |---|---|
@@ -389,10 +391,10 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
 | w `ldap logs` co ~10 s wpisy `BIND anonymous` / `err=48 … anonymous bind disallowed` | to sprawdzanie stanu przez k3s: łączy się przez LDAPS bez logowania, OpenLDAP odmawia – i tak ma być | nic, to normalne |
-| logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `adminaxis ldap status`, potem `adminaxis ldap repair`; szczegóły: `adminaxis ldap logs` |
-| AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
-| zapomniane hasło konta 0 | – | `adminaxis ldap reset-admin-password` |
-| „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `adminaxis ldap status` i `adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
+| logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `sudo adminaxis ldap status`, potem `sudo adminaxis ldap repair`; szczegóły: `sudo adminaxis ldap logs` |
+| AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `sudo adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
+| zapomniane hasło konta 0 | – | `sudo adminaxis ldap reset-admin-password` |
+| „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `sudo adminaxis ldap status` i `sudo adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
 | brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
 
 ## 7. Co zostało przetestowane
@@ -415,4 +417,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** – v0.8.2 (**grupa `adminaxis`**) | ✅ dopisanie do grupy działa po ponownym zalogowaniu (wcześniej czytelny komunikat); konto spoza wheel, tylko w grupie `adminaxis`: `db status`, `ldap logs`, `ldap repair` bez `sudo` i bez logowania; `ldap deploy` i inne argumenty odrzucone przez regułę sudo; w konsoli przed zalogowaniem widzi tylko `ldap`/`db` (bez `deploy`) i `login`; konto bez grupy dostaje wskazówkę `usermod`/`sudo` |
 | VM KVM, **Rocky Linux 9.9** – v0.8.3 (**`?` i `directory-services`**) | ✅ `?`, `ro?`, `users ?`, `show ?` w konsoli; `directory-services` jako poziom i polecenie, stara nazwa `directory` działa; `ldap status` i dziennik usługi mówią wprost, że wewnętrzny OpenLDAP trzyma konto 0, a przy starcie dziennik pokazuje podłączone AD |
 | VM KVM, **Rocky Linux 9.9** – v0.8.4 (**dostęp tylko dla grupy `adminaxis`**) | ✅ aktualizacja instalatorem: program `root:adminaxis 0750`; konto spoza grupy (także z `wheel`) dostaje komunikat „brak dostępu” z poleceniem `usermod`; dopisane konto w starej sesji – prośba o ponowne zalogowanie; członek grupy w nowej sesji i `sudo adminaxis` działają; usługa działa dalej |
+| VM KVM, **Rocky Linux 9.9** – v0.8.5 (**grupa daje program, logowanie narzędzia**) | ✅ członek grupy przed zalogowaniem widzi tylko `login`, `help`, `exit`; `ldap repair` bez logowania – odmowa; AAAdmin widzi `status`/`logs`, naprawy – odmowa; konto 0 widzi i uruchamia naprawy bez `sudo`; obejście przez bezpośrednie `sudo … --as-operator` z sesją AAAdmin albo bez sesji – odmowa; `sudo adminaxis ldap status` działa bez logowania |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |
