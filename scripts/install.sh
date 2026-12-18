@@ -663,7 +663,7 @@ cat <<EOF
 
   Pierwsze kroki na tym serwerze (zwykły użytkownik, bez sudo):
     adminaxis                otwiera konsolę: login admin, hasło jak wyżej
-    directory setup internal (w konsoli) wybór bazy użytkowników – tryb 1,
+    directory-services setup internal (w konsoli) wybór bazy użytkowników – tryb 1,
                              wewnętrzny OpenLDAP; potem np. users create jan
 
   Przydatne polecenia:

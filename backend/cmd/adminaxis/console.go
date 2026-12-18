@@ -98,7 +98,7 @@ func runConsole() error {
 	}
 	defer saveHistory(line, histPath)
 
-	fmt.Println("AdminAxis – konsola. Wpisz help, aby zobaczyć polecenia; exit albo Ctrl+D kończy.")
+	fmt.Println("AdminAxis – konsola. ? (albo help) pokazuje polecenia; exit albo Ctrl+D kończy.")
 	consoleLogin(line, toNormal, toLine)
 	con.refresh()
 
@@ -124,6 +124,9 @@ func runConsole() error {
 		args, err := splitArgs(input)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Błąd:", err)
+			continue
+		}
+		if con.question(args) {
 			continue
 		}
 		if con.handleLevel(args) {
@@ -251,6 +254,41 @@ func (c *console) resolve(root *cobra.Command, args []string) []string {
 	return full
 }
 
+// question handles "?" as on network switches (typed, then Enter): "?" alone
+// lists the commands of the current level, "users ?" or "roles show ?"
+// describes what comes next, and "ro?" lists what starts with "ro".
+func (c *console) question(args []string) bool {
+	last := args[len(args)-1]
+	if !strings.HasSuffix(last, "?") {
+		return false
+	}
+	words, prefix := args[:len(args)-1], strings.TrimSuffix(last, "?")
+	if prefix == "" {
+		root := c.tree()
+		full := c.resolve(root, append([]string{"help"}, words...))
+		runConsoleLine(root, full)
+		return true
+	}
+	line := strings.Join(append(slices.Clone(words), prefix), " ")
+	_, found, _ := newCompleter(c.tree, c.currentPath, c.argNames)(line, len(line))
+	if len(found) == 0 {
+		fmt.Fprintf(os.Stderr, "Nic nie zaczyna się od %q (wpisz ?)\n", prefix)
+		return true
+	}
+	root := c.tree()
+	for _, f := range found {
+		name := strings.TrimSpace(f)
+		short := ""
+		if !strings.HasPrefix(name, "-") {
+			if t, rest, err := root.Find(c.resolve(root, append(slices.Clone(words), name))); err == nil && len(rest) == 0 && t.Name() == name {
+				short = t.Short
+			}
+		}
+		fmt.Printf("  %-20s %s\n", name, short)
+	}
+	return true
+}
+
 // run runs one line at the current level, then checks again who is logged in
 // (login, logout and role changes alter what can be used).
 func (c *console) run(args []string) {
@@ -259,7 +297,7 @@ func (c *console) run(args []string) {
 	// A group with words it does not know ("users db status" when db is not
 	// available): Cobra would print the group's help instead of an error.
 	if t, rest, err := root.Find(full); err == nil && t != root && t.HasSubCommands() && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
-		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz help)\n", strings.Join(args, " "))
+		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz ?)\n", strings.Join(args, " "))
 		return
 	}
 	runConsoleLine(root, full)
@@ -312,7 +350,7 @@ func runConsoleLine(root *cobra.Command, args []string) {
 	case ctx.Err() != nil || err.Error() == "przerwano":
 		fmt.Fprintln(os.Stderr, "Przerwano.")
 	case strings.HasPrefix(err.Error(), "unknown command"):
-		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz help)\n", strings.Join(args, " "))
+		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz ?)\n", strings.Join(args, " "))
 	default:
 		// Messages written for the shell say "adminaxis login"; in the console
 		// commands are typed without the prefix.

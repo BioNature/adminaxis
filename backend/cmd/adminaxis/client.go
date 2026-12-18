@@ -169,7 +169,7 @@ func explain(err error) error {
 			case strings.Contains(ce.Message(), "not configured yet"):
 				return errors.New("baza użytkowników nie jest jeszcze skonfigurowana\n" + setupHint)
 			case strings.Contains(ce.Message(), "already configured"):
-				return errors.New("baza użytkowników jest już skonfigurowana (sprawdź: directory status); zmiana trybu to osobna migracja")
+				return errors.New("baza użytkowników jest już skonfigurowana (sprawdź: directory-services status); zmiana trybu to osobna migracja")
 			case strings.Contains(ce.Message(), "managed in the external directory"):
 				return errors.New("konta są zarządzane w katalogu zewnętrznym (AD / OpenLDAP), nie w AdminAxis")
 			case strings.Contains(ce.Message(), "its roles cannot be changed"):
@@ -189,7 +189,7 @@ func explain(err error) error {
 		if errors.As(err, &ce) {
 			switch ce.Message() {
 			case "external directory unavailable":
-				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory status")
+				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory-services status")
 			case "user directory unavailable":
 				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – sprawdź: " + opsHint("ldap status"))
 			case "session store unavailable", "role store unavailable":

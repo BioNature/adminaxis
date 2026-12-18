@@ -145,8 +145,8 @@ Otworzy się **konsola AdminAxis**. Za pierwszym razem zapyta o login (Enter = `
 
 | Tryb | Kiedy | Polecenie |
 |---|---|---|
-| 1. wewnętrzna baza OpenLDAP | **start od zera** – firma nie ma katalogu użytkowników | `directory setup internal` |
-| 2. konto 0 + Active Directory | dołączenie do istniejącej domeny Windows | `directory setup ad …` (niżej) |
+| 1. wewnętrzna baza OpenLDAP | **start od zera** – firma nie ma katalogu użytkowników | `directory-services setup internal` |
+| 2. konto 0 + Active Directory | dołączenie do istniejącej domeny Windows | `directory-services setup ad …` (niżej) |
 | 3. konto 0 + zewnętrzny OpenLDAP | dołączenie do istniejącego katalogu Linux | wkrótce |
 
 Wyboru dokonuje się **raz**. Konto 0 działa zawsze, w każdym trybie. Przykład dla trybu 1:
@@ -155,7 +155,7 @@ Wyboru dokonuje się **raz**. Konto 0 działa zawsze, w każdym trybie. Przykła
 Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
 
 Baza użytkowników nie jest jeszcze skonfigurowana.
-adminaxis> directory setup internal
+adminaxis> directory-services setup internal
 Wybrano tryb 1 – wewnętrzna baza OpenLDAP.
 adminaxis> users create jan --name "Jan Kowalski" --role AAAdmin
 Nowe hasło dla jan:
@@ -187,7 +187,7 @@ AdminAxis **tylko czyta** AD (nie zakłada kont, nie zmienia haseł ani grup) i 
 **Podłączenie** (jako konto 0, w konsoli):
 
 ```
-adminaxis> directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
+adminaxis> directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
 Hasło konta svc-adminaxis@firma.lan (Enter = bez zmian):
 Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.
 Połączenie:        OK, kont w gałęzi startowej: 8
@@ -197,13 +197,13 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 
 - `--server-name` to nazwa z certyfikatu kontrolera; potrzebna, gdy `--address` to adres IP (certyfikaty kontrolerów zwykle nie zawierają IP).
 - **Przed zapisaniem** AdminAxis sprawdza certyfikat, konto serwisowe i gałąź startową, a w razie problemu mówi wprost, co poprawić (np. „certyfikat jest wystawiony na DC01.firma.lan, a nie na …”).
-- Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
+- Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory-services setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
 
 **Logowanie i role w trybie 2:**
 
 - Login to sama nazwa z AD (`jan.kowalski`), bez domeny (`FIRMA\jan` i `jan@firma.lan` nie zadziałają). Hasło sprawdza AD.
 - `admin` jest zawsze kontem 0 – konto `admin` z AD nie może się zalogować.
-- Rola działa, gdy jest **zdefiniowana** w AdminAxis (`roles create`) **i** w gałęzi startowej istnieje grupa o tej nazwie. `roles list` pokazuje rolę bez grupy jako „brak grupy w katalogu!”, a `directory status` – grupy `AA…` bez definicji roli.
+- Rola działa, gdy jest **zdefiniowana** w AdminAxis (`roles create`) **i** w gałęzi startowej istnieje grupa o tej nazwie. `roles list` pokazuje rolę bez grupy jako „brak grupy w katalogu!”, a `directory-services status` – grupy `AA…` bez definicji roli.
 - Zmiana grup w AD dociera do zalogowanych osób w ciągu **najwyżej minuty**; odebranie ostatniej roli albo wyłączenie konta kończy sesję.
 - Konta wyłączone, zablokowane i z wymuszoną zmianą hasła dostają czytelny komunikat (np. „hasło trzeba najpierw zmienić w domenie”).
 - Konta i grupy zakłada się w AD – `users create` i `users set-roles` są w trybie 2 niedostępne.
@@ -211,7 +211,7 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
   - nikt nie jest wylogowywany – sesje czekają, a po powrocie kontrolera (AdminAxis sprawdza go co 5 s) wszyscy pracują dalej bez ponownego logowania;
   - zalogowani przez najwyżej minutę pracują normalnie, potem dostają odpowiedź „katalog zewnętrzny (Active Directory) nie odpowiada” – od razu, bez czekania;
   - nowe logowania osób z AD są niemożliwe (hasło sprawdza AD);
-  - konto 0 działa w pełni: widzi role (grupy i liczba osób jako „?”) i siebie, a `directory status` pokazuje przyczynę, np. „kontroler nie odpowiada (wyłączony, zły adres albo blokuje zapora)”.
+  - konto 0 działa w pełni: widzi role (grupy i liczba osób jako „?”) i siebie, a `directory-services status` pokazuje przyczynę, np. „kontroler nie odpowiada (wyłączony, zły adres albo blokuje zapora)”.
 
 Na koniec sprawdź klaster:
 
@@ -405,10 +405,11 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9**, konto `jan` w grupie **wheel** | ✅ bez `sudo` instalator odmawia z podpowiedzią; `… \| sudo bash` instaluje; `adminaxis login` i `users list` bez `sudo`; `sudo k3s kubectl` działa; aktualizacja z poprzedniej wersji poprawia uprawnienia; odinstalowanie usuwa wszystko |
 | VM KVM, **Rocky Linux 9.9**, SELinux włączony – **wewnętrzny OpenLDAP** | ✅ instalacja z OpenLDAP w k3s; logowanie konta 0 przez LDAP; nowe konto przez API; konto bez roli administratora nie może zakładać kont; LDAP niewidoczny z zewnątrz; awaria (usunięty kontener) → `ldap status` wykrywa, `ldap repair` naprawia w kilka sekund, konta zostają; `reset-admin-password`; restart VM (logowanie ok. 12 s po starcie, konta zostają); odinstalowanie i czysta reinstalacja |
 | VM KVM, **Rocky Linux 9.9** – v0.3.1 | ✅ czysta instalacja bez Traefika (porty 80/443 zamknięte); instalacja z Traefikiem zaktualizowana – Traefik usunięty, konta zostają; uszkodzony (pusty) `ldap.json` po twardym wyłączeniu VM – `ldap repair` odtwarza konfigurację w 3 s, konta i hasła zostają |
-| VM KVM, **Rocky Linux 9.9** – v0.4.0 (role, wybór trybu) | ✅ aktualizacja instalacji z kontami: stan „nieskonfigurowany”, logować może się tylko konto 0; `directory setup internal`; stare konto bez roli nie loguje się; nadanie `AASuper` w OpenLDAP – logowanie działa; nowe konto bez roli – logowanie odrzucone; tryb zapamiętany po restarcie usługi |
+| VM KVM, **Rocky Linux 9.9** – v0.4.0 (role, wybór trybu) | ✅ aktualizacja instalacji z kontami: stan „nieskonfigurowany”, logować może się tylko konto 0; `directory-services setup internal`; stare konto bez roli nie loguje się; nadanie `AASuper` w OpenLDAP – logowanie działa; nowe konto bez roli – logowanie odrzucone; tryb zapamiętany po restarcie usługi |
 | VM KVM, **Rocky Linux 9.9** – v0.5.0 (**PostgreSQL**) | ✅ czysta instalacja w 3 min (k3s, OpenLDAP, PostgreSQL; baza zajmuje ok. 45 MB RAM); aktualizacja instalacji z kontami – baza utworzona, schemat zaktualizowany przy starcie; **sesja przetrwała restart usługi i restart całej VM** (AdminAxis czeka na bazę); `db deploy` na działającej bazie nic nie zmienia; usunięty kontener bazy – instalator sam naprawia, sesje zostają; uszkodzony `db.json` – odtworzony z nowym hasłem, sesje zostają; połączenie tylko przez TLS z weryfikacją certyfikatu, administrator bazy bez dostępu z sieci; odinstalowanie usuwa bazę i obrazy |
 | VM KVM, **Rocky Linux 9.9** – v0.6.0 (**role i uprawnienia, RBAC**) | ✅ aktualizacja instalacji z kontami: rola `AASuper` sama zamieniona na `AAAdmin` (2 osoby), sesja sprzed aktualizacji działa dalej; własna rola `AARegistrar` daje tylko swoje uprawnienia (lista i zakładanie kont tak, nadawanie ról, role i wybór trybu – odmowa); `AAAdmin` nie nada `AAAdmin` ani jej nie zmieni; zmiana nazwy roli – osoby ją zachowują; usunięcie roli w użyciu wymaga `--force` i od razu kończy sesje; role wbudowane chronione; role zostają po restarcie usługi |
 | VM KVM, **Rocky Linux 9.9** + **Windows Server 2019** (AD, AD CS) – v0.7.0 (**tryb 2: Active Directory**) | ✅ podłączenie przez LDAPS z certyfikatem CA firmy; przed zapisem czytelne błędy: nieznane CA, zła nazwa w certyfikacie, złe hasło konta serwisowego, brak gałęzi startowej; logowanie osób z AD (rola z grupy bezpośrednio i przez grupę zagnieżdżoną); konto wyłączone, z wymuszoną zmianą hasła i zablokowane po 5 błędnych hasłach – osobne komunikaty; konto poza gałęzią startową i login z domeną – odmowa; konto `admin` z AD nie loguje się jako konto 0; grupa `AAAdmin` spoza gałęzi nie daje roli; odebranie grupy w AD kończy sesję po ok. 1 min; rola bez grupy oznaczona w `roles list`; zakładanie kont i nadawanie ról odrzucone; gdy AD nie odpowiada – konto 0 działa; tryb i połączenie zostają po restarcie usługi; hasło konta serwisowego tylko w pliku roota, nie w dzienniku |
 | VM KVM, **Rocky Linux 9.9** – v0.8.0 (**konsola: poziomy i widoczność**) | ✅ przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; konto z rolą AAUser widzi tylko `users list/show` (bez `roles`, `db`, `ldap`, ustawień katalogu); AAAdmin widzi `db/ldap status` i `logs` bez `sudo`, ale nie naprawy; poziomy `adminaxis(users)>`, `exit`/`end`; polskie komunikaty o brakujących argumentach; `adminaxis db status` działa bez logowania |
 | VM KVM, **Rocky Linux 9.9** – v0.8.2 (**grupa `adminaxis`**) | ✅ dopisanie do grupy działa po ponownym zalogowaniu (wcześniej czytelny komunikat); konto spoza wheel, tylko w grupie `adminaxis`: `db status`, `ldap logs`, `ldap repair` bez `sudo` i bez logowania; `ldap deploy` i inne argumenty odrzucone przez regułę sudo; w konsoli przed zalogowaniem widzi tylko `ldap`/`db` (bez `deploy`) i `login`; konto bez grupy dostaje wskazówkę `usermod`/`sudo` |
+| VM KVM, **Rocky Linux 9.9** – v0.8.3 (**`?` i `directory-services`**) | ✅ `?`, `ro?`, `users ?`, `show ?` w konsoli; `directory-services` jako poziom i polecenie, stara nazwa `directory` działa; `ldap status` i dziennik usługi mówią wprost, że wewnętrzny OpenLDAP trzyma konto 0, a przy starcie dziennik pokazuje podłączone AD |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

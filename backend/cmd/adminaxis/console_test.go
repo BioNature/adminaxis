@@ -43,12 +43,12 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"db ", "directory ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
+		{"", "", []string{"db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"create ", "list ", "set-roles ", "show "}},
 		{"users l", "users ", []string{"list "}},
-		{"directory setup ", "directory setup ", []string{"ad ", "internal "}},
+		{"directory-services setup ", "directory-services setup ", []string{"ad ", "internal "}},
 		{"users create jan --r", "users create jan ", []string{"--role "}},
 		{"lo", "", []string{"login ", "logout "}},
 		{"login --s", "login ", []string{"--server "}},
@@ -87,10 +87,10 @@ func TestConsoleVisibility(t *testing.T) {
 		{"before login as root: emergency tools", accessState{root: true}, nil, "ldap ", []string{"deploy ", "logs ", "repair ", "reset-admin-password ", "status "}},
 		{"group adminaxis, not logged in: service tools, no deploy", accessState{operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
 		{"group adminaxis, not logged in: no users", accessState{operator: true}, nil, "", []string{"db ", "end ", "exit ", "help ", "ldap ", "login "}},
-		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
 		{"AAUser in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
 		{"AAAdmin: service status, no repairs", accessState{loggedIn: true, perms: []string{"users.view", "roles.view", "system.view"}}, nil, "db ", []string{"logs ", "status "}},
-		{"AAAdmin: no directory setup", accessState{loggedIn: true, perms: []string{"system.view"}}, nil, "directory ", []string{"status "}},
+		{"AAAdmin: no directory setup (old name still works)", accessState{loggedIn: true, perms: []string{"system.view"}}, nil, "directory ", []string{"status "}},
 		{"level users: first word from the level only", accessState{loggedIn: true, accountZero: true}, []string{"users"}, "who", nil},
 		{"level users: a full command from the top completes", accessState{loggedIn: true, accountZero: true}, []string{"users"}, "roles l", []string{"list "}},
 	} {
@@ -125,11 +125,11 @@ func TestConsoleLevels(t *testing.T) {
 	}
 	c.handleLevel([]string{"directory"})
 	c.handleLevel([]string{"setup"})
-	if c.prompt() != "adminaxis(directory setup)> " {
+	if c.prompt() != "adminaxis(directory-services setup)> " {
 		t.Fatalf("nested level prompt %q", c.prompt())
 	}
 	c.handleLevel([]string{"exit"})
-	if c.prompt() != "adminaxis(directory)> " {
+	if c.prompt() != "adminaxis(directory-services)> " {
 		t.Fatalf("exit goes one level up: %q", c.prompt())
 	}
 	c.handleLevel([]string{"end"})
@@ -222,5 +222,23 @@ func TestSudoRuleMatchesCommands(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("sudo rule in install.sh = %q; want %q", got, want)
+	}
+}
+
+func TestQuestionMark(t *testing.T) {
+	c := &console{state: accessState{loggedIn: true, accountZero: true}, path: []string{"users"}}
+	for line, want := range map[string]bool{
+		"?": true, "show ?": true, "l?": true, "roles ?": true,
+		"list": false, "show jan": false,
+	} {
+		devnull, _ := os.Open(os.DevNull)
+		stdout, stderr := os.Stdout, os.Stderr
+		os.Stdout, os.Stderr = devnull, devnull
+		got := c.question(strings.Fields(line))
+		os.Stdout, os.Stderr = stdout, stderr
+		devnull.Close()
+		if got != want {
+			t.Errorf("question(%q) = %v; want %v", line, got, want)
+		}
 	}
 }

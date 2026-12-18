@@ -42,7 +42,7 @@ type serviceInfo struct {
 }
 
 var (
-	ldapService = serviceInfo{adminaxisv1.Service_SERVICE_DIRECTORY, "ldap", "Wewnętrzny OpenLDAP", "Katalog"}
+	ldapService = serviceInfo{adminaxisv1.Service_SERVICE_DIRECTORY, "ldap", "Wewnętrzny OpenLDAP (konto 0)", "Katalog"}
 	dbService   = serviceInfo{adminaxisv1.Service_SERVICE_DATABASE, "db", "Baza danych", "Baza"}
 )
 
@@ -182,5 +182,8 @@ func printServiceStatus(si serviceInfo, st *adminaxisv1.ServiceStatus) error {
 		return fmt.Errorf("wykryto problemy: %d – logi: %s logs; naprawa: %s", problems, si.cmdName, opsHint(si.cmdName+" repair"))
 	}
 	fmt.Printf("\n%s działa poprawnie.\n", si.title)
+	if si.svc == adminaxisv1.Service_SERVICE_DIRECTORY {
+		fmt.Println("Wybrana baza użytkowników (np. Active Directory): directory-services status")
+	}
 	return nil
 }

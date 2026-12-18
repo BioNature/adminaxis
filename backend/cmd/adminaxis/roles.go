@@ -120,7 +120,7 @@ func newRolesListCmd() *cobra.Command {
 				return err
 			}
 			if res.GetDirectoryUnavailable() {
-				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupy nieznane.\nDefinicje ról są pełne. Przyczyna: directory status")
+				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupy nieznane.\nDefinicje ról są pełne. Przyczyna: directory-services status")
 			}
 			if len(missing) > 0 {
 				fmt.Printf("\nRole bez grupy nikomu nic nie dają. Administrator domeny tworzy w gałęzi startowej\ngrupy o tych nazwach (sAMAccountName) i dodaje do nich osoby: %s\n", strings.Join(missing, ", "))
@@ -150,7 +150,7 @@ func newRolesShowCmd() *cobra.Command {
 			}
 			printRole(res.GetRole(), modules)
 			if res.GetDirectoryUnavailable() {
-				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupa nieznane (przyczyna: directory status).")
+				fmt.Println("\nKatalog zewnętrzny (Active Directory) nie odpowiada – liczba osób i grupa nieznane (przyczyna: directory-services status).")
 			}
 			return nil
 		},

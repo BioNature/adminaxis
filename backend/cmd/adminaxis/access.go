@@ -39,8 +39,8 @@ var commandAccess = map[string]string{
 	"roles update":      "perm:roles.manage",
 	"roles delete":      "perm:roles.manage",
 
-	"directory setup internal": "super",
-	"directory setup ad":       "super",
+	"directory-services setup internal": "super",
+	"directory-services setup ad":       "super",
 
 	"ldap status":               "perm:system.view|operator",
 	"ldap logs":                 "perm:system.view|operator",

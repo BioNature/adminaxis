@@ -90,9 +90,17 @@ func NewHandler(cfg Config) http.Handler {
 		admin = "admin"
 	}
 	// The directory of the chosen mode; DirectoryService switches it.
-	initial, err := dirsource.Open(cfg.Directory, admin, cfg.Settings.Get())
-	if err != nil {
+	settings := cfg.Settings.Get()
+	initial, err := dirsource.Open(cfg.Directory, admin, settings)
+	switch {
+	case err != nil:
 		log.Error("external user directory cannot be used; account 0 still works", "err", err)
+	case settings.Mode == dirsettings.ActiveDirectory && settings.AD != nil:
+		log.Info("user directory: Active Directory (account 0 in the internal OpenLDAP)", "addr", settings.AD.Addr, "base", settings.AD.BaseDN)
+	case settings.Mode == dirsettings.Unconfigured:
+		log.Info("user directory not chosen yet (only account 0 works)")
+	default:
+		log.Info("user directory", "mode", string(settings.Mode))
 	}
 	dir := directory.NewSwitchable(initial)
 

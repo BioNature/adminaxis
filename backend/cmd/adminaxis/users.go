@@ -78,7 +78,7 @@ func newUsersListCmd() *cobra.Command {
 				fmt.Printf("Grupy AA… bez definicji roli (nic nie dają): %s\n", strings.Join(undefined, "; "))
 			}
 			if res.GetDirectoryUnavailable() {
-				fmt.Println("\nUWAGA: katalog zewnętrzny (Active Directory) nie odpowiada – widać tylko konto 0.\nPrzyczyna: directory status")
+				fmt.Println("\nUWAGA: katalog zewnętrzny (Active Directory) nie odpowiada – widać tylko konto 0.\nPrzyczyna: directory-services status")
 			}
 			return nil
 		},

@@ -21,8 +21,8 @@ var modeNames = map[adminaxisv1.DirectoryMode]string{
 }
 
 const setupHint = `Pierwszy krok konfiguracji: wybierz bazę użytkowników.
-  directory setup internal   tryb 1 – wszystkie konta w wewnętrznym OpenLDAP (start od zera)
-  directory setup ad         tryb 2 – ludzie z Active Directory (szczegóły: help directory setup ad)
+  directory-services setup internal   tryb 1 – wszystkie konta w wewnętrznym OpenLDAP (start od zera)
+  directory-services setup ad         tryb 2 – ludzie z Active Directory (szczegóły: help directory-services setup ad)
 Tryb 3 (zewnętrzny OpenLDAP) będzie dostępny wkrótce. Wyboru trybu nie można potem zmienić.`
 
 func directoryClient() (adminaxisv1connect.DirectoryServiceClient, error) {
@@ -56,8 +56,9 @@ func directoryNotice(ctx context.Context) string {
 
 func newDirectoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "directory",
-		Short: "Baza użytkowników: wybór trybu i stan",
+		Use:     "directory-services",
+		Aliases: []string{"directory"}, // the name until v0.8.2
+		Short:   "Usługi katalogowe (baza użytkowników): wybór trybu, połączenie i stan",
 	}
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
@@ -173,7 +174,7 @@ Plik certyfikatu CA na kontrolerze z AD CS (PowerShell jako administrator):
   certutil -ca.cert C:\firma-ca.cer        (potem: certutil -encode C:\firma-ca.cer C:\firma-ca.crt)
 
 Przykład:
-  directory setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
+  directory-services setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
     --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan \
     --ca-cert firma-ca.crt`,
 		Args: noArgs,

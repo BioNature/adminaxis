@@ -170,7 +170,7 @@ func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Di
 		log.Error("OpenLDAP is not reachable yet", "addr", cfg.Addr, "err", err)
 		return dir, cfg.AdminUser, nil
 	}
-	log.Info("using internal OpenLDAP", "addr", cfg.Addr, "base", cfg.BaseDN)
+	log.Info("using internal OpenLDAP (account 0; in mode 1 all accounts)", "addr", cfg.Addr, "base", cfg.BaseDN)
 	// Installations from v0.4.x have the AASuper group; its members become
 	// AAAdmin. ("ldap deploy" does the same; this covers every start.)
 	if done, err := dir.MigrateLegacyRoles(context.Background()); err != nil {

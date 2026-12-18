@@ -116,6 +116,7 @@ adminaxis> exit
 ```
 
 - **Tab** uzupełnia polecenia, opcje, nazwy ról i loginy (dwa razy Tab – lista możliwości), **strzałki** przewijają historię (zapisywaną w `~/.config/adminaxis/history`, bez haseł).
+- **`?`** jak na przełącznikach: `?` – polecenia bieżącego poziomu, `users ?` – co dalej, `ro?` – co zaczyna się od „ro” (potem Enter).
 - **Poziomy** jak na przełącznikach sieciowych: `users` przechodzi do `adminaxis(users)>`, gdzie wystarczy `list` albo `show jan`; `exit` wraca poziom wyżej, `end` na najwyższy poziom. Pełne polecenia działają z każdego poziomu.
 - **Widoczność:** przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; po zalogowaniu pokazuje i wykonuje tylko polecenia dozwolone dla Twoich ról (uprawnienia i tak sprawdza serwer).
 - **Ctrl+C** czyści bieżącą linię albo przerywa działające polecenie, **Ctrl+D** lub `exit` na najwyższym poziomie zamyka konsolę.
@@ -129,9 +130,9 @@ adminaxis> exit
 adminaxis login                     # pyta o hasło; domyślnie https://localhost:8443, login admin
 adminaxis login --server https://panel.lan:8443 --ca-cert ca.pem -u admin
 adminaxis whoami
-adminaxis directory status          # wybrany tryb bazy użytkowników
-adminaxis directory setup internal  # pierwszy krok konfiguracji: tryb 1 (wewnętrzny OpenLDAP)
-adminaxis directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan \
+adminaxis directory-services status          # wybrany tryb bazy użytkowników
+adminaxis directory-services setup internal  # pierwszy krok konfiguracji: tryb 1 (wewnętrzny OpenLDAP)
+adminaxis directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan \
   --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
                                     # albo tryb 2: Active Directory (opis: docs/INSTALACJA.md)
 adminaxis users list

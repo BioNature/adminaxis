@@ -23,7 +23,7 @@ import (
 func newLDAPCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ldap",
-		Short: "Wewnętrzny katalog OpenLDAP: stan, logi i naprawa",
+		Short: "Wewnętrzny OpenLDAP (konto 0): stan, logi i naprawa",
 		Long: `Wewnętrzny OpenLDAP działający w k3s (konto 0, a w trybie 1 wszystkie konta).
 
 Na serwerze konto z grupy adminaxis używa wszystkich tych poleceń bez sudo

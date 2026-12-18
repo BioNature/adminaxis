@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.2). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.3). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -33,6 +33,7 @@ Login: Enter (= `admin`), potem hasło z punktu 0. W konsoli:
 
 | Polecenie | Co robi |
 |---|---|
+| `?` | to samo co `help`, szybciej: `?` – polecenia poziomu, `users ?` – co dalej, `ro?` – polecenia na „ro” |
 | `help` | lista poleceń, które **Ty** możesz wykonać (przed zalogowaniem tylko `login`, `help`, `exit`); `help users`, `users create --help` – szczegóły |
 | Tab | podpowiada polecenia, opcje, a także nazwy ról i loginy (np. `roles show A` + Tab) |
 | `users` | przejście na poziom `adminaxis(users)>` – tam wystarczy `list`, `show jan`; `exit` wraca poziom wyżej, `end` na samą górę |
@@ -47,12 +48,12 @@ Login: Enter (= `admin`), potem hasło z punktu 0. W konsoli:
 Po instalacji (i po aktualizacji z wersji < 0.4.0) AdminAxis jest **nieskonfigurowany**.
 
 ```
-directory status            # pokaże: nieskonfigurowana
+directory-services status            # pokaże: nieskonfigurowana
 users list                  # błąd: baza nie jest skonfigurowana – tak ma być
-directory setup internal    # tryb 1 – wewnętrzny OpenLDAP (wybór jest jednorazowy!)
+directory-services setup internal    # tryb 1 – wewnętrzny OpenLDAP (wybór jest jednorazowy!)
 # albo tryb 2 – Active Directory (opis w INSTALACJA.md, „Tryb 2”):
-directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
-directory status            # tryb 1, data wyboru, dostępne role
+directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
+directory-services status            # tryb 1, data wyboru, dostępne role
 ```
 
 ## 4. Konta i role
@@ -94,7 +95,7 @@ whoami                                        # Twoje role i uprawnienia
 | Role wbudowane są chronione | `roles delete AAAdmin`, `roles update SuperAdmin --description x` | czytelne błędy |
 | Odebranie roli działa od razu | w **drugim oknie** zaloguj się jako `ewa`; w pierwszym (admin) `users set-roles ewa`; w drugim `users list` | „sesja wygasła albo jest nieważna” |
 | Konta 0 nie da się „zdegradować” | `users set-roles admin` | błąd: konto 0 ma zawsze wszystkie uprawnienia |
-| Tryb wybiera się raz | `directory setup internal` drugi raz | błąd: baza już skonfigurowana |
+| Tryb wybiera się raz | `directory-services setup internal` drugi raz | błąd: baza już skonfigurowana |
 | Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
