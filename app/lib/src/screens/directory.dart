@@ -323,7 +323,7 @@ class _AdOverview extends StatelessWidget {
     final p = AaTheme.of(context);
     final ad = settings.activeDirectory;
     final rows = <(String, String)>[
-      ('Tryb', 'ActiveDirectory'),
+      ('Tryb', 'Active Directory'),
       ('Kontroler', ad.address),
       ('Nazwa w certyfikacie', ad.serverName),
       ('Gałąź startowa', ad.baseDn),
