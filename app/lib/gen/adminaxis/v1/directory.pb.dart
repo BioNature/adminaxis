@@ -275,12 +275,14 @@ class DirectoryCheck extends $pb.GeneratedMessage {
     $core.int? userCount,
     $core.Iterable<$core.String>? roleGroups,
     $core.bool? writable,
+    $0.Timestamp? lastContactTime,
   }) {
     final result = DirectoryCheck._();
     if (error != null) result.error = error;
     if (userCount != null) result.userCount = userCount;
     if (roleGroups != null) result.roleGroups.addAll(roleGroups);
     if (writable != null) result.writable = writable;
+    if (lastContactTime != null) result.lastContactTime = lastContactTime;
     return result;
   }
 
@@ -301,6 +303,8 @@ class DirectoryCheck extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'userCount')
     ..pPS(3, _omitFieldNames ? '' : 'roleGroups')
     ..aOB(4, _omitFieldNames ? '' : 'writable')
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'lastContactTime',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -360,6 +364,21 @@ class DirectoryCheck extends $pb.GeneratedMessage {
   $core.bool hasWritable() => $_has(3);
   @$pb.TagNumber(4)
   void clearWritable() => $_clearField(4);
+
+  /// Last time AdminAxis reached the directory with the saved settings (the
+  /// service account logged in), since the Control Plane started. Unset when
+  /// that has not happened yet. AdminAxis reads the directory live (group
+  /// membership is reused for up to a minute), so there is no separate sync.
+  @$pb.TagNumber(5)
+  $0.Timestamp get lastContactTime => $_getN(4);
+  @$pb.TagNumber(5)
+  set lastContactTime($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLastContactTime() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLastContactTime() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureLastContactTime() => $_ensure(4);
 }
 
 enum ConfigureDirectoryRequest_Source { internal, activeDirectory, notSet }

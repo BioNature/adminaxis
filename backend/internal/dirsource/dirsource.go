@@ -9,7 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
+	"sync"
 	"time"
+
+	"github.com/go-ldap/ldap/v3"
 
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
@@ -25,7 +29,7 @@ const RefreshInterval = time.Minute
 func Open(zero directory.Directory, admin string, st dirsettings.Settings) (directory.Directory, error) {
 	switch st.Mode {
 	case dirsettings.ActiveDirectory:
-		ad, err := NewAD(st.AD)
+		ad, err := newAD(st.AD, Contacted)
 		if err != nil {
 			return directory.NewCombined(zero, directory.Unavailable(err), admin), err
 		}
@@ -40,7 +44,9 @@ func Open(zero directory.Directory, admin string, st dirsettings.Settings) (dire
 
 // NewAD builds the Active Directory client for c: the CAs are the system's
 // plus the ones in c.CACert.
-func NewAD(c *dirsettings.ADConfig) (*directory.AD, error) {
+func NewAD(c *dirsettings.ADConfig) (*directory.AD, error) { return newAD(c, nil) }
+
+func newAD(c *dirsettings.ADConfig, onContact func()) (*directory.AD, error) {
 	if c == nil {
 		return nil, errors.New("active directory settings missing")
 	}
@@ -53,8 +59,60 @@ func NewAD(c *dirsettings.ADConfig) (*directory.AD, error) {
 	}
 	return directory.NewAD(directory.ADConfig{
 		Addr: c.Addr, ServerName: c.ServerName, RootCAs: pool, BaseDN: c.BaseDN,
-		BindUser: c.BindUser, BindPassword: c.BindPassword,
+		BindUser: BindName(c.BindUser, c.BaseDN), BindPassword: c.BindPassword, OnContact: onContact,
 	}), nil
+}
+
+// BindName is the name the service account logs in with. A bare login
+// ("svc-adminaxis") gets the domain from the DC= parts of the start branch
+// ("svc-adminaxis@firma.lan"): Active Directory accepts that form for every
+// account, and a bare login alone is not accepted by an LDAP login. A UPN,
+// DOMAIN\login or a DN is used as given.
+func BindName(user, baseDN string) string {
+	if user == "" || strings.ContainsAny(user, "@\\=") {
+		return user
+	}
+	var dc []string
+	if dn, err := ldap.ParseDN(baseDN); err == nil {
+		for _, rdn := range dn.RDNs {
+			for _, a := range rdn.Attributes {
+				if strings.EqualFold(a.Type, "DC") {
+					dc = append(dc, a.Value)
+				}
+			}
+		}
+	}
+	if len(dc) == 0 {
+		return user
+	}
+	return user + "@" + strings.Join(dc, ".")
+}
+
+var (
+	contactMu   sync.Mutex
+	lastContact time.Time
+)
+
+// Contacted records that the external directory answered with the saved
+// settings (the service account logged in).
+func Contacted() {
+	contactMu.Lock()
+	lastContact = time.Now()
+	contactMu.Unlock()
+}
+
+// ResetContact forgets the last contact (new settings were saved).
+func ResetContact() {
+	contactMu.Lock()
+	lastContact = time.Time{}
+	contactMu.Unlock()
+}
+
+// LastContact is when Contacted was last called; zero when never.
+func LastContact() time.Time {
+	contactMu.Lock()
+	defer contactMu.Unlock()
+	return lastContact
 }
 
 // NormalizeAddr adds the LDAPS port when addr has none and returns the host

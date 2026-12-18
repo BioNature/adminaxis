@@ -35,6 +35,9 @@ type ADConfig struct {
 	// BindPassword are the read-only service account.
 	BindUser     string
 	BindPassword string
+	// OnContact, when set, is called after every successful service
+	// account login (to show when the directory last answered).
+	OnContact func()
 	// Timeout bounds every request; default 10 s.
 	Timeout time.Duration
 	// DialTimeout bounds connecting; default 5 s.
@@ -167,6 +170,9 @@ func (d *AD) service() (*ldap.Conn, error) {
 			return nil, fmt.Errorf("%w: %w: %v", ErrExternalUnavailable, errServiceBind, err)
 		}
 		return nil, fmt.Errorf("%w: service account bind: %w", ErrExternalUnavailable, err)
+	}
+	if d.cfg.OnContact != nil {
+		d.cfg.OnContact()
 	}
 	return conn, nil
 }

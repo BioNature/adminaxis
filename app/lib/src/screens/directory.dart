@@ -323,13 +323,13 @@ class _AdOverview extends StatelessWidget {
     final p = AaTheme.of(context);
     final ad = settings.activeDirectory;
     final rows = <(String, String)>[
-      ('Tryb', '2 – konto 0 + Active Directory'),
+      ('Tryb', 'ActiveDirectory'),
       ('Kontroler', ad.address),
       ('Nazwa w certyfikacie', ad.serverName),
       ('Gałąź startowa', ad.baseDn),
       ('Konto serwisowe', ad.bindUser),
       ('Certyfikat CA', ad.caCertPem.isEmpty ? 'zaufane CA systemu' : 'zapisany w AdminAxis'),
-      if (settings.hasConfigureTime()) ('Wybrano', _date(settings.configureTime.toDateTime().toLocal())),
+      if (settings.hasConfigureTime()) ('Ustawiono', _date(settings.configureTime.toDateTime().toLocal())),
     ];
     final connection = Panel(
       title: 'Połączenie z Active Directory',
@@ -350,10 +350,7 @@ class _AdOverview extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  checking ? 'Sprawdzanie połączenia…' : 'Wynik ostatniego testu',
-                  style: AaText.label(p),
-                ),
+                child: Text(checking ? 'Sprawdzanie połączenia…' : 'Wynik ostatniego testu', style: AaText.label(p)),
               ),
               AaIconButton(icon: LineIcon.refresh, tooltip: 'Sprawdź ponownie', onPressed: onRecheck),
             ],
@@ -378,9 +375,10 @@ class _AdOverview extends StatelessWidget {
   }
 }
 
-String _date(DateTime d) {
+String _date(DateTime d, {bool seconds = false}) {
   String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+  final s = seconds ? ':${two(d.second)}' : '';
+  return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}$s';
 }
 
 class _Row extends StatelessWidget {
@@ -397,7 +395,7 @@ class _Row extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 170, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
+          SizedBox(width: 200, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
           Expanded(child: SelectableText(value.isEmpty ? '—' : value, style: AaText.value(p))),
         ],
       ),
@@ -407,16 +405,34 @@ class _Row extends StatelessWidget {
 
 /// What a test of Active Directory found (same facts as the CLI prints).
 class CheckView extends StatelessWidget {
-  const CheckView({super.key, required this.check, required this.availableRoles});
+  const CheckView({super.key, required this.check, required this.availableRoles, this.showContact = true});
 
   final DirectoryCheck check;
   final List<String> availableRoles;
 
+  /// Show when the saved settings last worked (not for a test of a form).
+  final bool showContact;
+
   @override
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
+    final contact = _Fact(
+      'Ostatnie udane połączenie',
+      Text(
+        check.hasLastContactTime()
+            ? _date(check.lastContactTime.toDateTime().toLocal(), seconds: true)
+            : 'brak od uruchomienia serwera',
+        style: AaText.value(p),
+      ),
+    );
     if (check.error.isNotEmpty) {
-      return AaError(explainMessage('active directory test failed: ${check.error}'));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AaError(explainMessage('active directory test failed: ${check.error}')),
+          if (showContact) ...[const SizedBox(height: 12), contact],
+        ],
+      );
     }
     bool has(List<String> xs, String x) => xs.any((g) => g.toLowerCase() == x.toLowerCase());
     final withRole = [
@@ -437,6 +453,7 @@ class CheckView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _Fact('Połączenie', Text('działa', style: AaText.value(p).merge(ok))),
+        if (showContact) contact,
         _Fact('Kont w gałęzi startowej', Text('${check.userCount}', style: AaText.value(p))),
         _Fact(
           'Zapis kont',
@@ -481,7 +498,7 @@ class _Fact extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 170, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
+          SizedBox(width: 200, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
           Expanded(child: value),
         ],
       ),
@@ -643,13 +660,13 @@ class _AdFormState extends State<_AdForm> {
                   label: 'Adres',
                   controller: _address,
                   autofocus: !_editing,
-                  help: 'IP albo nazwa kontrolera; port domyślnie 636 (LDAPS)',
+                  help: 'nazwa DNS kontrolera, np. DC01.firma.lan (zalecane) albo IP; port domyślnie 636 (LDAPS)',
                 ),
                 const SizedBox(height: 16),
                 AaField(
                   label: 'Nazwa w certyfikacie (opcjonalnie)',
                   controller: _serverName,
-                  help: 'np. DC01.firma.lan – potrzebna, gdy adres to IP',
+                  help: 'potrzebna tylko, gdy adres to IP – wtedy nazwa z certyfikatu kontrolera, np. DC01.firma.lan',
                 ),
               ],
             ),
@@ -687,7 +704,8 @@ class _AdFormState extends State<_AdForm> {
                 AaField(
                   label: 'Login',
                   controller: _bindUser,
-                  help: 'np. svc-adminaxis@firma.lan – zwykłe konto domenowe wystarczy',
+                  help:
+                      'np. svc-adminaxis – domenę AdminAxis bierze z gałęzi startowej; zwykłe konto domenowe wystarczy',
                 ),
                 const SizedBox(height: 16),
                 AaField(
@@ -746,7 +764,7 @@ class _AdFormState extends State<_AdForm> {
               style: AaText.body(p),
             ),
           if (_check != null) ...[
-            CheckView(check: _check!, availableRoles: widget.availableRoles),
+            CheckView(check: _check!, availableRoles: widget.availableRoles, showContact: false),
             if (!tested) ...[
               const SizedBox(height: 10),
               Text(

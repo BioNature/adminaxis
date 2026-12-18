@@ -196,8 +196,8 @@ AdminAxis łączy się z AD wyłącznie przez **LDAPS** (port 636). Domyślnie t
 **Podłączenie w konsoli** (jako konto 0):
 
 ```
-adminaxis> directory-services setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
-Hasło konta svc-adminaxis@firma.lan (Enter = bez zmian):
+adminaxis> directory-services setup ad --address DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis --ca-cert firma-ca.crt
+Hasło konta svc-adminaxis (Enter = bez zmian):
 Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.
 Połączenie:        OK, kont w gałęzi startowej: 8
 Grupy ról w AD:    AAAdmin
@@ -205,7 +205,9 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 ```
 
 - `--test` tylko sprawdza połączenie i pokazuje wynik – niczego nie zapisuje; to samo polecenie bez `--test` zapisuje.
-- `--server-name` to nazwa z certyfikatu kontrolera; potrzebna, gdy `--address` to adres IP (certyfikaty kontrolerów zwykle nie zawierają IP).
+- `--address`: najlepiej **nazwa DNS** kontrolera (np. `DC01.firma.lan`) – zgadza się z certyfikatem i przeżyje zmianę IP. Warunek: serwer AdminAxis musi tę nazwę rozwiązywać (jako DNS ma ustawiony kontroler domeny albo inny serwer, który zna strefę `firma.lan`); sprawdzisz to na serwerze poleceniem `getent hosts DC01.firma.lan`. Można podać IP – wtedy `--server-name` z nazwą z certyfikatu kontrolera jest potrzebne (certyfikaty kontrolerów zwykle nie zawierają IP).
+- `--bind-user`: sam login (`svc-adminaxis`) wystarczy – domenę AdminAxis bierze z części `DC=` gałęzi startowej (`DC=firma,DC=lan` → `svc-adminaxis@firma.lan`). Można też podać pełne `login@domena`.
+- `directory-services status` (i kafelek **Użytkownicy** w panelu) pokazuje „Ostatnie udane połączenie”: kiedy AdminAxis ostatnio połączył się z AD zapisanymi ustawieniami (od uruchomienia serwera). Osobnej synchronizacji nie ma – AdminAxis czyta AD na bieżąco, a członkostwo w grupach odświeża co najwyżej co minutę.
 - **Przed zapisaniem** AdminAxis sprawdza certyfikat, konto serwisowe i gałąź startową, a w razie problemu mówi wprost, co poprawić (np. „certyfikat jest wystawiony na DC01.firma.lan, a nie na …”).
 - Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory-services setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
 

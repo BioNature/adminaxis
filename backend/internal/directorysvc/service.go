@@ -51,7 +51,13 @@ func (s *Service) GetDirectorySettings(ctx context.Context, req *adminaxisv1.Get
 	res := &adminaxisv1.GetDirectorySettingsResponse{Settings: out}
 	if req.GetCheckConnection() && st.Mode == dirsettings.ActiveDirectory {
 		check, err := dirsource.Test(ctx, st.AD)
+		if err == nil {
+			dirsource.Contacted() // the saved settings work
+		}
 		res.Check = checkProto(check, err)
+		if t := dirsource.LastContact(); !t.IsZero() {
+			res.Check.LastContactTime = timestamppb.New(t)
+		}
 	}
 	return res, nil
 }
@@ -142,6 +148,11 @@ func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.Confi
 		return &adminaxisv1.ConfigureDirectoryResponse{Settings: out, Check: check}, nil
 	}
 	st, err := s.store.Configure(next, s.now())
+	if err == nil && st.Mode.External() {
+		dirsource.ResetContact()
+		dirsource.Contacted() // tested just above
+		check.LastContactTime = timestamppb.New(dirsource.LastContact())
+	}
 	if errors.Is(err, dirsettings.ErrAlreadyConfigured) {
 		return nil, errAlreadyConfigured()
 	}

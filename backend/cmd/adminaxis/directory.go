@@ -78,7 +78,7 @@ func newDirectoryCmd() *cobra.Command {
 			st := res.GetSettings()
 			fmt.Printf("Baza użytkowników: %s\n", modeNames[st.GetMode()])
 			if st.GetConfigureTime() != nil {
-				fmt.Printf("Wybrana:           %s\n", st.GetConfigureTime().AsTime().Local().Format("2006-01-02 15:04"))
+				fmt.Printf("Ustawiono:         %s\n", st.GetConfigureTime().AsTime().Local().Format("2006-01-02 15:04"))
 			}
 			fmt.Printf("Role AdminAxis:    %s\n", strings.Join(st.GetAvailableRoles(), ", "))
 			if ad := st.GetActiveDirectory(); ad != nil {
@@ -128,6 +128,13 @@ func newDirectoryCmd() *cobra.Command {
 
 // printCheck shows what the test of an external directory found.
 func printCheck(c *adminaxisv1.DirectoryCheck, defined []string) {
+	defer func() {
+		if t := c.GetLastContactTime(); t != nil {
+			fmt.Printf("Ostatnie udane połączenie: %s\n", t.AsTime().Local().Format("2006-01-02 15:04:05"))
+		} else if c.GetError() != "" {
+			fmt.Println("Ostatnie udane połączenie: brak od uruchomienia serwera")
+		}
+	}()
 	if c.GetError() != "" {
 		fmt.Printf("Połączenie:        BŁĄD – %s\n", translate("active directory test failed: "+c.GetError()))
 		return
@@ -184,7 +191,7 @@ Plik certyfikatu CA na kontrolerze z AD CS (PowerShell jako administrator):
 
 Przykład:
   directory-services setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
-    --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan \
+    --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis \
     --ca-cert firma-ca.crt`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -229,7 +236,7 @@ Przykład:
 	f.StringVar(&addr, "address", "", "adres kontrolera domeny (IP albo nazwa, opcjonalnie :port; domyślnie 636)")
 	f.StringVar(&serverName, "server-name", "", "nazwa w certyfikacie kontrolera, np. DC01.firma.lan (domyślnie: adres)")
 	f.StringVar(&base, "base", "", "gałąź startowa, np. OU=Biuro,OU=Firma,DC=firma,DC=lan")
-	f.StringVar(&bindUser, "bind-user", "", "konto serwisowe, np. svc-adminaxis@firma.lan")
+	f.StringVar(&bindUser, "bind-user", "", "konto serwisowe, np. svc-adminaxis (domena z gałęzi startowej) albo svc-adminaxis@firma.lan")
 	f.StringVar(&caFile, "ca-cert", "", "plik certyfikatu CA, które wystawiło certyfikat kontrolera (PEM albo DER)")
 	f.BoolVar(&testOnly, "test", false, "tylko sprawdź połączenie, nic nie zapisuj")
 	for _, n := range []string{"address", "base", "bind-user"} {

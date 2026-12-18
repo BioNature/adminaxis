@@ -263,9 +263,14 @@ type DirectoryCheck struct {
 	// The service account may create accounts in the start branch (Active
 	// Directory: delegated with scripts/ad-delegation.ps1). False means
 	// AdminAxis only reads the directory.
-	Writable      bool `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Writable bool `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
+	// Last time AdminAxis reached the directory with the saved settings (the
+	// service account logged in), since the Control Plane started. Unset when
+	// that has not happened yet. AdminAxis reads the directory live (group
+	// membership is reused for up to a minute), so there is no separate sync.
+	LastContactTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_contact_time,json=lastContactTime,proto3" json:"last_contact_time,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DirectoryCheck) Reset() {
@@ -324,6 +329,13 @@ func (x *DirectoryCheck) GetWritable() bool {
 		return x.Writable
 	}
 	return false
+}
+
+func (x *DirectoryCheck) GetLastContactTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastContactTime
+	}
+	return nil
 }
 
 type ConfigureDirectoryRequest struct {
@@ -628,14 +640,15 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\x10check_connection\x18\x01 \x01(\bR\x0fcheckConnection\"\x8f\x01\n" +
 	"\x1cGetDirectorySettingsResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
-	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"\x82\x01\n" +
+	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"\xca\x01\n" +
 	"\x0eDirectoryCheck\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
 	"user_count\x18\x02 \x01(\x05R\tuserCount\x12\x1f\n" +
 	"\vrole_groups\x18\x03 \x03(\tR\n" +
 	"roleGroups\x12\x1a\n" +
-	"\bwritable\x18\x04 \x01(\bR\bwritable\"\xd5\x01\n" +
+	"\bwritable\x18\x04 \x01(\bR\bwritable\x12F\n" +
+	"\x11last_contact_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastContactTime\"\xd5\x01\n" +
 	"\x19ConfigureDirectoryRequest\x12=\n" +
 	"\binternal\x18\x01 \x01(\v2\x1f.adminaxis.v1.InternalDirectoryH\x00R\binternal\x12J\n" +
 	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectory\x12#\n" +
@@ -694,19 +707,20 @@ var file_adminaxis_v1_directory_proto_depIdxs = []int32{
 	7,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
 	1,  // 3: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
 	4,  // 4: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	6,  // 5: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
-	7,  // 6: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
-	1,  // 7: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	4,  // 8: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	2,  // 9: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
-	5,  // 10: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
-	3,  // 11: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
-	8,  // 12: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
-	11, // [11:13] is the sub-list for method output_type
-	9,  // [9:11] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	9,  // 5: adminaxis.v1.DirectoryCheck.last_contact_time:type_name -> google.protobuf.Timestamp
+	6,  // 6: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
+	7,  // 7: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	1,  // 8: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	4,  // 9: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	2,  // 10: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
+	5,  // 11: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
+	3,  // 12: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
+	8,  // 13: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
+	12, // [12:14] is the sub-list for method output_type
+	10, // [10:12] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_directory_proto_init() }

@@ -70,6 +70,11 @@ message DirectoryCheck {
   // Directory: delegated with scripts/ad-delegation.ps1). False means
   // AdminAxis only reads the directory.
   bool writable = 4;
+  // Last time AdminAxis reached the directory with the saved settings (the
+  // service account logged in), since the Control Plane started. Unset when
+  // that has not happened yet. AdminAxis reads the directory live (group
+  // membership is reused for up to a minute), so there is no separate sync.
+  google.protobuf.Timestamp last_contact_time = 5;
 }
 
 message ConfigureDirectoryRequest {
