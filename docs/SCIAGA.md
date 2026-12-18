@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.3). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.4). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -28,6 +28,8 @@ Konta i hasła zostają.
 ```bash
 adminaxis
 ```
+
+Uruchomią ją tylko konta z grupy `adminaxis` (Twoje dopisał instalator; po pierwszej instalacji zaloguj się na serwer ponownie). Inne konto: `sudo usermod -aG adminaxis LOGIN`.
 
 Login: Enter (= `admin`), potem hasło z punktu 0. W konsoli:
 

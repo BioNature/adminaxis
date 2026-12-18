@@ -29,6 +29,7 @@ set -Eeuo pipefail
 REPO="BioNature/adminaxis"
 INSTALL_BIN="/usr/local/bin/adminaxis"
 OPERATOR_GROUP="adminaxis"
+WRAPPER_MARK="adminaxis-wrapper (install.sh)"
 SUDOERS_FILE="/etc/sudoers.d/adminaxis"
 CONF_DIR="/etc/adminaxis"
 ENV_FILE="${CONF_DIR}/adminaxis.env"
@@ -100,6 +101,36 @@ add_link() {
 remove_link() {
 	local dst="/usr/bin/$1"
 	if [[ -L "$dst" && "$(readlink "$dst")" == "/usr/local/bin/$1" ]]; then rm -f "$dst"; fi
+	if [[ -f "$dst" && ! -L "$dst" ]] && grep -q "$WRAPPER_MARK" "$dst" 2>/dev/null; then rm -f "$dst"; fi
+}
+
+# /usr/bin/adminaxis: program w /usr/local/bin mogą uruchamiać tylko konta
+# z grupy adminaxis (i root). Powłoka pomija plik, którego nie wolno wykonać,
+# i trafia tu – osoba spoza grupy dostaje zrozumiały komunikat zamiast
+# "Permission denied". "sudo adminaxis" też przechodzi tędy (secure_path).
+add_wrapper() {
+	local dst="/usr/bin/adminaxis"
+	if [[ -e "$dst" && ! -L "$dst" ]] && ! grep -q "$WRAPPER_MARK" "$dst" 2>/dev/null; then
+		return 0 # program o tej nazwie z innego źródła – nie ruszamy
+	fi
+	rm -f "$dst"
+	cat >"$dst" <<WRAPPER
+#!/bin/sh
+# $WRAPPER_MARK
+# AdminAxis na tym serwerze mogą uruchamiać tylko konta z grupy $OPERATOR_GROUP.
+if [ -x "$INSTALL_BIN" ]; then
+	exec "$INSTALL_BIN" "\$@"
+fi
+me="\$(id -un)"
+if getent group "$OPERATOR_GROUP" | cut -d: -f4 | tr , '\n' | grep -qx "\$me"; then
+	echo "AdminAxis: konto \$me jest już w grupie $OPERATOR_GROUP, ale ta sesja jeszcze tego nie wie – wyloguj się z serwera i zaloguj ponownie." >&2
+else
+	echo "AdminAxis: brak dostępu – na tym serwerze AdminAxis mogą uruchamiać tylko konta z grupy $OPERATOR_GROUP." >&2
+	echo "Dodanie konta (administrator z sudo): sudo usermod -aG $OPERATOR_GROUP \$me – potem ponowne zalogowanie." >&2
+fi
+exit 126
+WRAPPER
+	chmod 0755 "$dst"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -462,21 +493,23 @@ if "$tmp/adminaxis" db --help >/dev/null 2>&1; then
 fi
 was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
-install -m 0755 "$tmp/adminaxis" "$INSTALL_BIN"
+# Program uruchamiają tylko root i konta z grupy adminaxis (patrz add_wrapper).
+groupadd -r -f "$OPERATOR_GROUP"
+install -m 0750 -o root -g "$OPERATOR_GROUP" "$tmp/adminaxis" "$INSTALL_BIN"
 ok "zainstalowano $INSTALL_BIN ($("$INSTALL_BIN" version))"
 # adminaxis, k3s i kubectl są w /usr/local/bin, którego na Rocky/RHEL nie widzi
 # sudo (secure_path) ani PATH roota. Dowiązania w /usr/bin rozwiązują oba
 # problemy: "sudo k3s kubectl …" i "adminaxis …" działają od razu.
-for b in adminaxis k3s kubectl; do add_link "$b"; done
+add_wrapper
+for b in k3s kubectl; do add_link "$b"; done
 rm -f /etc/profile.d/adminaxis.sh # obejście z wcześniejszych wersji instalatora
-ok "polecenia adminaxis, k3s i kubectl dostępne także przez sudo"
+ok "AdminAxis uruchamiają tylko konta z grupy $OPERATOR_GROUP; k3s i kubectl dostępne także przez sudo"
 
-# Grupa adminaxis: jej członkowie używają narzędzi serwisowych (stan, logi,
-# naprawa OpenLDAP i bazy, hasło konta 0) bez wpisywania sudo – program sam
-# uruchamia je przez tę regułę. Argumenty w regule muszą się zgadzać dokładnie,
+# Grupa adminaxis: tylko jej członkowie (i root) uruchamiają AdminAxis na tym
+# serwerze. Narzędzi serwisowych (stan, logi, naprawa OpenLDAP i bazy, hasło
+# konta 0) używają bez wpisywania sudo – program sam uruchamia je przez tę regułę. Argumenty w regule muszą się zgadzać dokładnie,
 # więc nic innego (np. ldap deploy z innym obrazem) nie przejdzie. Członkostwo
 # to w praktyce root na tym serwerze – tylko dla zaufanych administratorów.
-groupadd -r -f "$OPERATOR_GROUP"
 if command -v visudo >/dev/null 2>&1 && [[ -d /etc/sudoers.d ]]; then
 	sudoers_tmp="$(mktemp)"
 	cat >"$sudoers_tmp" <<SUDOERS
@@ -661,7 +694,8 @@ printf '  Certyfikat:    %s\n' "$CERT_FILE"
 [[ -z "$FPR" ]] || printf '  SHA-256:       %s\n' "$FPR"
 cat <<EOF
 
-  Pierwsze kroki na tym serwerze (zwykły użytkownik, bez sudo):
+  Pierwsze kroki na tym serwerze (konto z grupy $OPERATOR_GROUP, bez sudo;
+  świeżo dopisane konto – po ponownym zalogowaniu na serwer):
     adminaxis                otwiera konsolę: login admin, hasło jak wyżej
     directory-services setup internal (w konsoli) wybór bazy użytkowników – tryb 1,
                              wewnętrzny OpenLDAP; potem np. users create jan

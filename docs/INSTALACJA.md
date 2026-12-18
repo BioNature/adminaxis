@@ -87,7 +87,9 @@ ssh jan@ADRES_IP_VM
 
 > Konsola Proxmoxa (noVNC) też działa, ale nie da się do niej wygodnie wklejać tekstu – SSH jest wygodniejsze.
 >
-> Pracujesz na koncie z grupy `wheel`, a nie jako root. Polecenia wymagające uprawnień administratora poprzedzasz `sudo` (zapyta o **Twoje** hasło). Polecenie `adminaxis` działa bez `sudo`.
+> Pracujesz na koncie z grupy `wheel`, a nie jako root. Polecenia wymagające uprawnień administratora poprzedzasz `sudo` (zapyta o **Twoje** hasło).
+>
+> AdminAxis na serwerze mogą uruchamiać **tylko konta z grupy `adminaxis`** (i root przez `sudo`). Instalator zakłada tę grupę i dopisuje do niej Twoje konto – **po instalacji wyloguj się i zaloguj ponownie**, żeby sesja ją widziała. Inne konto: `sudo usermod -aG adminaxis LOGIN`. Konto spoza grupy dostanie komunikat „brak dostępu”.
 
 ### Krok 2 – uruchom instalator
 
@@ -135,7 +137,7 @@ sudo grep PASSWORD /etc/adminaxis/adminaxis.env
 
 ### Krok 4 – zaloguj się i wybierz bazę użytkowników
 
-W VM, na swoim koncie (bez `sudo`) wpisz samo:
+Wyloguj się z VM i zaloguj ponownie (grupa `adminaxis` z instalacji). Potem na swoim koncie (bez `sudo`) wpisz samo:
 
 ```bash
 adminaxis
@@ -412,4 +414,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** – v0.8.0 (**konsola: poziomy i widoczność**) | ✅ przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; konto z rolą AAUser widzi tylko `users list/show` (bez `roles`, `db`, `ldap`, ustawień katalogu); AAAdmin widzi `db/ldap status` i `logs` bez `sudo`, ale nie naprawy; poziomy `adminaxis(users)>`, `exit`/`end`; polskie komunikaty o brakujących argumentach; `adminaxis db status` działa bez logowania |
 | VM KVM, **Rocky Linux 9.9** – v0.8.2 (**grupa `adminaxis`**) | ✅ dopisanie do grupy działa po ponownym zalogowaniu (wcześniej czytelny komunikat); konto spoza wheel, tylko w grupie `adminaxis`: `db status`, `ldap logs`, `ldap repair` bez `sudo` i bez logowania; `ldap deploy` i inne argumenty odrzucone przez regułę sudo; w konsoli przed zalogowaniem widzi tylko `ldap`/`db` (bez `deploy`) i `login`; konto bez grupy dostaje wskazówkę `usermod`/`sudo` |
 | VM KVM, **Rocky Linux 9.9** – v0.8.3 (**`?` i `directory-services`**) | ✅ `?`, `ro?`, `users ?`, `show ?` w konsoli; `directory-services` jako poziom i polecenie, stara nazwa `directory` działa; `ldap status` i dziennik usługi mówią wprost, że wewnętrzny OpenLDAP trzyma konto 0, a przy starcie dziennik pokazuje podłączone AD |
+| VM KVM, **Rocky Linux 9.9** – v0.8.4 (**dostęp tylko dla grupy `adminaxis`**) | ✅ aktualizacja instalatorem: program `root:adminaxis 0750`; konto spoza grupy (także z `wheel`) dostaje komunikat „brak dostępu” z poleceniem `usermod`; dopisane konto w starej sesji – prośba o ponowne zalogowanie; członek grupy w nowej sesji i `sudo adminaxis` działają; usługa działa dalej |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |
