@@ -81,7 +81,10 @@ type LoginResponse struct {
 	// When the session expires.
 	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
 	// The logged-in user.
-	User          *User `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	User *User `protobuf:"bytes,3,opt,name=user,proto3" json:"user,omitempty"`
+	// The user's permissions, for hiding unavailable functions in clients
+	// (the server checks every call anyway). Account 0 has all of them.
+	Permissions   []string `protobuf:"bytes,4,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -133,6 +136,13 @@ func (x *LoginResponse) GetExpireTime() *timestamppb.Timestamp {
 func (x *LoginResponse) GetUser() *User {
 	if x != nil {
 		return x.User
+	}
+	return nil
+}
+
+func (x *LoginResponse) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
 	}
 	return nil
 }
@@ -246,8 +256,10 @@ func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
 }
 
 type WhoAmIResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// As in LoginResponse.permissions.
+	Permissions   []string `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -289,6 +301,13 @@ func (x *WhoAmIResponse) GetUser() *User {
 	return nil
 }
 
+func (x *WhoAmIResponse) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
 var File_adminaxis_v1_auth_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_auth_proto_rawDesc = "" +
@@ -296,17 +315,19 @@ const file_adminaxis_v1_auth_proto_rawDesc = "" +
 	"\x17adminaxis/v1/auth.proto\x12\fadminaxis.v1\x1a\x17adminaxis/v1/user.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"F\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x99\x01\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"\xbb\x01\n" +
 	"\rLoginResponse\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12;\n" +
 	"\vexpire_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"expireTime\x12&\n" +
-	"\x04user\x18\x03 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\x0f\n" +
+	"\x04user\x18\x03 \x01(\v2\x12.adminaxis.v1.UserR\x04user\x12 \n" +
+	"\vpermissions\x18\x04 \x03(\tR\vpermissions\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"\x0f\n" +
-	"\rWhoAmIRequest\"8\n" +
+	"\rWhoAmIRequest\"Z\n" +
 	"\x0eWhoAmIResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user2\xde\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\x12 \n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions2\xde\x01\n" +
 	"\vAuthService\x12@\n" +
 	"\x05Login\x12\x1a.adminaxis.v1.LoginRequest\x1a\x1b.adminaxis.v1.LoginResponse\x12C\n" +
 	"\x06Logout\x12\x1b.adminaxis.v1.LogoutRequest\x1a\x1c.adminaxis.v1.LogoutResponse\x12H\n" +

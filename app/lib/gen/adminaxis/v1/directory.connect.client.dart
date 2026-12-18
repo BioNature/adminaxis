@@ -29,8 +29,8 @@ extension type DirectoryServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// ConfigureDirectory chooses the user directory. It can be called once;
-  /// changing the mode later is a separate migration.
+  /// ConfigureDirectory chooses the user directory (SuperAdmin only). It can
+  /// be called once; changing the mode later is a separate migration.
   Future<adminaxisv1directory.ConfigureDirectoryResponse> configureDirectory(
     adminaxisv1directory.ConfigureDirectoryRequest input, {
     connect.Headers? headers,

@@ -37,6 +37,9 @@ message LoginResponse {
   google.protobuf.Timestamp expire_time = 2;
   // The logged-in user.
   User user = 3;
+  // The user's permissions, for hiding unavailable functions in clients
+  // (the server checks every call anyway). Account 0 has all of them.
+  repeated string permissions = 4;
 }
 
 message LogoutRequest {}
@@ -47,4 +50,6 @@ message WhoAmIRequest {}
 
 message WhoAmIResponse {
   User user = 1;
+  // As in LoginResponse.permissions.
+  repeated string permissions = 2;
 }

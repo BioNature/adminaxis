@@ -55,6 +55,7 @@ const LoginResponse$json = {
       '6': '.adminaxis.v1.User',
       '10': 'user'
     },
+    {'1': 'permissions', '3': 4, '4': 3, '5': 9, '10': 'permissions'},
   ],
 };
 
@@ -62,7 +63,8 @@ const LoginResponse$json = {
 final $typed_data.Uint8List loginResponseDescriptor = $convert.base64Decode(
     'Cg1Mb2dpblJlc3BvbnNlEiMKDXNlc3Npb25fdG9rZW4YASABKAlSDHNlc3Npb25Ub2tlbhI7Cg'
     'tleHBpcmVfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmV4cGlyZVRp'
-    'bWUSJgoEdXNlchgDIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUgR1c2Vy');
+    'bWUSJgoEdXNlchgDIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUgR1c2VyEiAKC3Blcm1pc3Npb2'
+    '5zGAQgAygJUgtwZXJtaXNzaW9ucw==');
 
 @$core.Deprecated('Use logoutRequestDescriptor instead')
 const LogoutRequest$json = {
@@ -103,13 +105,14 @@ const WhoAmIResponse$json = {
       '6': '.adminaxis.v1.User',
       '10': 'user'
     },
+    {'1': 'permissions', '3': 2, '4': 3, '5': 9, '10': 'permissions'},
   ],
 };
 
 /// Descriptor for `WhoAmIResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List whoAmIResponseDescriptor = $convert.base64Decode(
     'Cg5XaG9BbUlSZXNwb25zZRImCgR1c2VyGAEgASgLMhIuYWRtaW5heGlzLnYxLlVzZXJSBHVzZX'
-    'I=');
+    'ISIAoLcGVybWlzc2lvbnMYAiADKAlSC3Blcm1pc3Npb25z');
 
 const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
   '1': 'AuthService',

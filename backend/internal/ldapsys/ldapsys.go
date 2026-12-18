@@ -33,7 +33,6 @@ const (
 	DefaultConfigPath = "/etc/adminaxis/ldap.json"
 	DefaultCADir      = "/var/lib/adminaxis/ca"
 	DefaultBaseDN     = "dc=adminaxis,dc=internal"
-	DefaultAdminGroup = "AASuper"
 	ImageRepo         = "localhost/adminaxis-openldap"
 
 	Namespace  = k3s.Namespace
@@ -57,7 +56,6 @@ type Config struct {
 	ServerName          string `json:"server_name"`
 	CACert              string `json:"ca_cert"`
 	AdminUser           string `json:"admin_user"`
-	AdminGroup          string `json:"admin_group"`
 	Image               string `json:"image"`
 }
 
@@ -139,6 +137,8 @@ type Result struct {
 	AddrChanged  bool
 	AdminCreated bool
 	Created      []string
+	// Migrated describes data moved from an older layout (e.g. AASuper → AAAdmin).
+	Migrated []string
 	// Recovered is true when a damaged configuration was rebuilt.
 	Recovered bool
 }
@@ -200,9 +200,6 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 		if cfg.AdminUser == "" {
 			cfg.AdminUser = "admin"
 		}
-	}
-	if cfg.AdminGroup == "" {
-		cfg.AdminGroup = DefaultAdminGroup
 	}
 	cfg.ServerName = ServerName
 	if o.Image != "" {
@@ -304,7 +301,7 @@ func (d *Deployer) Deploy(ctx context.Context, o Options) (Result, error) {
 	if err != nil {
 		return r, err
 	}
-	r.AdminCreated, r.Created = b.AdminCreated, b.Created
+	r.AdminCreated, r.Created, r.Migrated = b.AdminCreated, b.Created, b.Migrated
 	return r, nil
 }
 

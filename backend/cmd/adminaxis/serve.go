@@ -20,6 +20,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 )
 
@@ -79,12 +80,12 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			if !settings.Configured() {
 				log.Warn("user directory not configured yet: only account 0 can log in", "settings", dirConfig)
 			}
-			sessions, closeDB, err := openSessions(cmd.Context(), dbConfig, sessionTTL, log)
+			sessions, roles, closeDB, err := openDatabase(cmd.Context(), dbConfig, sessionTTL, log)
 			if err != nil {
 				return err
 			}
 			defer closeDB()
-			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Logger: log})
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
 	}
@@ -164,8 +165,15 @@ func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Di
 	// "unavailable" and the server can be repaired with "adminaxis ldap repair".
 	if err := dir.Ping(context.Background()); err != nil {
 		log.Error("OpenLDAP is not reachable yet", "addr", cfg.Addr, "err", err)
-	} else {
-		log.Info("using internal OpenLDAP", "addr", cfg.Addr, "base", cfg.BaseDN)
+		return dir, nil
+	}
+	log.Info("using internal OpenLDAP", "addr", cfg.Addr, "base", cfg.BaseDN)
+	// Installations from v0.4.x have the AASuper group; its members become
+	// AAAdmin. ("ldap deploy" does the same; this covers every start.)
+	if done, err := dir.MigrateLegacyRoles(context.Background()); err != nil {
+		log.Error("could not migrate AASuper to AAAdmin", "err", err)
+	} else if len(done) > 0 {
+		log.Info("directory migrated", "changes", done)
 	}
 	return dir, nil
 }
@@ -196,23 +204,23 @@ func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error
 	return directory.NewMemory(account0), nil
 }
 
-// openSessions uses PostgreSQL when it has been deployed on this machine and
-// brings its schema up to date; otherwise sessions are kept in memory
-// (development). After a reboot the database may start later than this
+// openDatabase uses PostgreSQL for sessions and roles when it has been
+// deployed on this machine and brings its schema up to date; otherwise both
+// are kept in memory (development). After a reboot the database may start later than this
 // service, so it is waited for; if it stays down the service exits and
 // systemd starts it again.
-func openSessions(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (auth.SessionStore, func(), error) {
+func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (auth.SessionStore, rbac.Store, func(), error) {
 	cfg, err := pgsys.LoadConfig(dbConfig)
 	if errors.Is(err, os.ErrNotExist) {
-		log.Warn("no database configuration, sessions are kept in memory (development only)", "path", dbConfig)
-		return nil, func() {}, nil
+		log.Warn("no database configuration, sessions and roles are kept in memory (development only)", "path", dbConfig)
+		return nil, nil, func() {}, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
+		return nil, nil, nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
 	}
 	pool, err := cfg.Open(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
@@ -225,16 +233,16 @@ func openSessions(ctx context.Context, dbConfig string, ttl time.Duration, log *
 		}
 		if errors.Is(err, db.ErrNewerSchema) || time.Now().After(deadline) {
 			pool.Close()
-			return nil, nil, fmt.Errorf("baza danych: %w (sprawdź: sudo adminaxis db status)", err)
+			return nil, nil, nil, fmt.Errorf("baza danych: %w (sprawdź: sudo adminaxis db status)", err)
 		}
 		log.Warn("database not reachable yet, retrying", "addr", cfg.Addr, "err", err)
 		select {
 		case <-ctx.Done():
 			pool.Close()
-			return nil, nil, ctx.Err()
+			return nil, nil, nil, ctx.Err()
 		case <-time.After(3 * time.Second):
 		}
 	}
 	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
-	return db.NewSessions(pool, ttl), pool.Close, nil
+	return db.NewSessions(pool, ttl), db.NewRoles(pool), pool.Close, nil
 }

@@ -12,51 +12,72 @@ import (
 	connect "connectrpc.com/connect/v2"
 
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/principal"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
 )
+
+// ResolveAccess computes what user may do under the current role
+// definitions.
+func ResolveAccess(ctx context.Context, user directory.User, roles rbac.Store) (rbac.Access, error) {
+	defs, err := roles.List(ctx)
+	if err != nil {
+		return rbac.Access{}, err
+	}
+	return rbac.Resolve(user.AccountZero, user.Groups, defs), nil
+}
 
 // CookieName is the session cookie set by Login for the web panel.
 const CookieName = "adminaxis_session"
 
-// Access is what a procedure requires from the caller.
-type Access int
+// Rule is what a procedure requires from the caller.
+type Rule struct {
+	kind ruleKind
+	perm string
+}
+
+type ruleKind int
 
 const (
-	// Authenticated requires a valid session. It is the default for every
-	// procedure not listed in the policy.
-	Authenticated Access = iota
-	// Public needs no session (only AuthService.Login).
-	Public
-	// Admin requires a valid session of an administrator.
-	Admin
+	authenticated ruleKind = iota
+	public
+	superAdmin
+	permission
 )
 
+var (
+	// Authenticated requires a valid session. It is the default for every
+	// procedure not listed in the policy.
+	Authenticated = Rule{kind: authenticated}
+	// Public needs no session (only AuthService.Login).
+	Public = Rule{kind: public}
+	// SuperAdminOnly is reserved for account 0 (e.g. choosing the user
+	// directory).
+	SuperAdminOnly = Rule{kind: superAdmin}
+)
+
+// Require requires permission p (see package rbac). Account 0 has every
+// permission.
+func Require(p string) Rule { return Rule{kind: permission, perm: p} }
+
 // Policy maps procedure names ("/adminaxis.v1.UserService/CreateUser") to
-// the access they require. Procedures not listed require Authenticated, so a
+// the rule they require. Procedures not listed require Authenticated, so a
 // new method is never accidentally public.
-type Policy map[string]Access
+type Policy map[string]Rule
 
 // Principal is the caller of an authenticated request.
-type Principal struct {
-	User  directory.User
-	Token string
-}
-
-type principalKey struct{}
+type Principal = principal.Principal
 
 // PrincipalFromContext returns the caller set by the interceptor.
-func PrincipalFromContext(ctx context.Context) (Principal, bool) {
-	p, ok := ctx.Value(principalKey{}).(Principal)
-	return p, ok
-}
+func PrincipalFromContext(ctx context.Context) (Principal, bool) { return principal.From(ctx) }
 
 // NewInterceptor returns the server interceptor that authorizes every call
 // according to policy. It runs before the request message is decoded, so
 // unauthenticated callers cannot make the server do any payload work.
-func NewInterceptor(sessions SessionStore, dir directory.Directory, state DirectoryState, policy Policy, log *slog.Logger) connect.ServerInterceptor {
+func NewInterceptor(sessions SessionStore, dir directory.Directory, roles rbac.Store, state DirectoryState, policy Policy, log *slog.Logger) connect.ServerInterceptor {
 	return func(next connect.ServerFunc) connect.ServerFunc {
 		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
-			access := policy[spec.Procedure]
-			if access == Public {
+			rule := policy[spec.Procedure]
+			if rule.kind == public {
 				return next(ctx, spec, stream)
 			}
 			info, ok := connect.CallInfoForServerContext(ctx)
@@ -81,9 +102,14 @@ func NewInterceptor(sessions SessionStore, dir directory.Directory, state Direct
 				log.ErrorContext(ctx, "directory lookup failed", "user", username, "err", err)
 				return connect.NewError(connect.CodeUnavailable, "user directory unavailable")
 			}
-			// Roles are read on every call, so taking a role away (or a mode
-			// change) ends the session immediately.
-			if loginRefusal(user, state) != nil {
+			access, err := ResolveAccess(ctx, user, roles)
+			if err != nil {
+				log.ErrorContext(ctx, "role store unavailable", "err", err)
+				return connect.NewError(connect.CodeUnavailable, "role store unavailable")
+			}
+			// Groups and roles are read on every call, so taking a role away
+			// (or deleting it, or a mode change) ends the session immediately.
+			if loginRefusal(user, access, state) != nil {
 				_ = sessions.Delete(ctx, token)
 				return connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 			}
@@ -91,10 +117,13 @@ func NewInterceptor(sessions SessionStore, dir directory.Directory, state Direct
 				return connect.NewError(connect.CodeFailedPrecondition,
 					"user directory not configured yet: choose it first (DirectoryService.ConfigureDirectory)")
 			}
-			if access == Admin && !user.IsSuper() {
-				return connect.NewError(connect.CodePermissionDenied, "administrator role required")
+			switch {
+			case rule.kind == superAdmin && !access.SuperAdmin:
+				return connect.NewError(connect.CodePermissionDenied, "reserved for SuperAdmin (account 0)")
+			case rule.kind == permission && !access.Has(rule.perm):
+				return connect.Errorf(connect.CodePermissionDenied, "permission %q required", rule.perm)
 			}
-			ctx = context.WithValue(ctx, principalKey{}, Principal{User: user, Token: token})
+			ctx = principal.With(ctx, Principal{User: user, Access: access, Token: token})
 			return next(ctx, spec, stream)
 		}
 	}

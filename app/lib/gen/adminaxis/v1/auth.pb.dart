@@ -95,11 +95,13 @@ class LoginResponse extends $pb.GeneratedMessage {
     $core.String? sessionToken,
     $0.Timestamp? expireTime,
     $1.User? user,
+    $core.Iterable<$core.String>? permissions,
   }) {
     final result = LoginResponse._();
     if (sessionToken != null) result.sessionToken = sessionToken;
     if (expireTime != null) result.expireTime = expireTime;
     if (user != null) result.user = user;
+    if (permissions != null) result.permissions.addAll(permissions);
     return result;
   }
 
@@ -121,6 +123,7 @@ class LoginResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$1.User>(3, _omitFieldNames ? '' : 'user',
         subBuilder: $1.User.$_createMessage)
+    ..pPS(4, _omitFieldNames ? '' : 'permissions')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -178,6 +181,11 @@ class LoginResponse extends $pb.GeneratedMessage {
   void clearUser() => $_clearField(3);
   @$pb.TagNumber(3)
   $1.User ensureUser() => $_ensure(2);
+
+  /// The user's permissions, for hiding unavailable functions in clients
+  /// (the server checks every call anyway). Account 0 has all of them.
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get permissions => $_getList(3);
 }
 
 class LogoutRequest extends $pb.GeneratedMessage {
@@ -306,9 +314,11 @@ class WhoAmIRequest extends $pb.GeneratedMessage {
 class WhoAmIResponse extends $pb.GeneratedMessage {
   factory WhoAmIResponse({
     $1.User? user,
+    $core.Iterable<$core.String>? permissions,
   }) {
     final result = WhoAmIResponse._();
     if (user != null) result.user = user;
+    if (permissions != null) result.permissions.addAll(permissions);
     return result;
   }
 
@@ -327,6 +337,7 @@ class WhoAmIResponse extends $pb.GeneratedMessage {
       createEmptyInstance: WhoAmIResponse.$_createMessage)
     ..aOM<$1.User>(1, _omitFieldNames ? '' : 'user',
         subBuilder: $1.User.$_createMessage)
+    ..pPS(2, _omitFieldNames ? '' : 'permissions')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -361,6 +372,10 @@ class WhoAmIResponse extends $pb.GeneratedMessage {
   void clearUser() => $_clearField(1);
   @$pb.TagNumber(1)
   $1.User ensureUser() => $_ensure(0);
+
+  /// As in LoginResponse.permissions.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get permissions => $_getList(1);
 }
 
 /// AuthService handles sessions. Login is the only method callable without a

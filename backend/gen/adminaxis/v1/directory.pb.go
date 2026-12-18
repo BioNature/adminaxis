@@ -85,8 +85,9 @@ type DirectorySettings struct {
 	Mode  DirectoryMode          `protobuf:"varint,1,opt,name=mode,proto3,enum=adminaxis.v1.DirectoryMode" json:"mode,omitempty"`
 	// When the mode was chosen; empty while not configured.
 	ConfigureTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=configure_time,json=configureTime,proto3" json:"configure_time,omitempty"`
-	// Roles AdminAxis knows, e.g. "AASuper". Each is a directory group with
-	// the same name.
+	// Names of the roles defined in AdminAxis that can be granted, e.g.
+	// "AAAdmin" (see RoleService). Each is a directory group with the same
+	// name.
 	AvailableRoles []string `protobuf:"bytes,3,rep,name=available_roles,json=availableRoles,proto3" json:"available_roles,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

@@ -33,14 +33,19 @@ type User struct {
 	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// When the account was created.
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
-	// same name. A user without roles is only visible and cannot log in.
+	// AdminAxis roles, e.g. "AAAdmin": directory groups of the same name that
+	// have a role definition (see RoleService). A user without roles is only
+	// visible and cannot log in.
 	Roles []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
 	// True for account 0: the built-in administrator from the internal
-	// directory. It can always log in and has every permission.
-	AccountZero   bool `protobuf:"varint,6,opt,name=account_zero,json=accountZero,proto3" json:"account_zero,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// directory (role SuperAdmin). It can always log in and has every
+	// permission.
+	AccountZero bool `protobuf:"varint,6,opt,name=account_zero,json=accountZero,proto3" json:"account_zero,omitempty"`
+	// Directory groups with the "AA" prefix that have no role definition in
+	// AdminAxis yet. They grant nothing; shown as a warning.
+	UndefinedRoleGroups []string `protobuf:"bytes,7,rep,name=undefined_role_groups,json=undefinedRoleGroups,proto3" json:"undefined_role_groups,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *User) Reset() {
@@ -113,6 +118,13 @@ func (x *User) GetAccountZero() bool {
 		return x.AccountZero
 	}
 	return false
+}
+
+func (x *User) GetUndefinedRoleGroups() []string {
+	if x != nil {
+		return x.UndefinedRoleGroups
+	}
+	return nil
 }
 
 type ListUsersRequest struct {
@@ -290,8 +302,9 @@ type CreateUserRequest struct {
 	Email       string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// Initial password, at least 12 characters.
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
-	// AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
-	// but cannot log in to AdminAxis.
+	// AdminAxis roles to grant, e.g. "AARegistrar". Empty: the account is
+	// created but cannot log in to AdminAxis. AAAdmin can be granted only by
+	// SuperAdmin; other roles only by someone who has all their permissions.
 	Roles         []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -409,7 +422,8 @@ func (x *CreateUserResponse) GetUser() *User {
 type UpdateUserRolesRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
-	// The complete new set of roles; empty removes all of them.
+	// The complete new set of roles; empty removes all of them. The same
+	// rules as in CreateUserRequest.roles apply to roles added and removed.
 	Roles         []string `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -507,7 +521,7 @@ var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd1\x01\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x02\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -515,7 +529,8 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\vcreate_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x14\n" +
 	"\x05roles\x18\x05 \x03(\tR\x05roles\x12!\n" +
-	"\faccount_zero\x18\x06 \x01(\bR\vaccountZero\"\x12\n" +
+	"\faccount_zero\x18\x06 \x01(\bR\vaccountZero\x122\n" +
+	"\x15undefined_role_groups\x18\a \x03(\tR\x13undefinedRoleGroups\"\x12\n" +
 	"\x10ListUsersRequest\"=\n" +
 	"\x11ListUsersResponse\x12(\n" +
 	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\",\n" +

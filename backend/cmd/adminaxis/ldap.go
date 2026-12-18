@@ -99,6 +99,9 @@ func reportDeploy(r ldapsys.Result) {
 	if r.AdminCreated {
 		fmt.Printf("Utworzono konto 0: %s\n", r.Config.AdminUser)
 	}
+	for _, m := range r.Migrated {
+		fmt.Println("  zmieniono:", m)
+	}
 	fmt.Printf("OpenLDAP działa: %s (%s), katalog %s\n", r.Config.Addr, r.Config.ServerName, r.Config.BaseDN)
 	if r.AddrChanged || r.Recovered {
 		restartControlPlane("OpenLDAP")

@@ -24,12 +24,20 @@ func newUsersCmd() *cobra.Command {
 func roleLabel(u *adminaxisv1.User) string {
 	switch {
 	case u.GetAccountZero():
-		return "konto 0"
+		return "SuperAdmin (konto 0)"
 	case len(u.GetRoles()) > 0:
-		return strings.Join(u.GetRoles(), ", ")
+		return strings.Join(u.GetRoles(), ", ") + undefinedNote(u)
 	default:
-		return "– (tylko widoczne, bez logowania)"
+		return "– (tylko widoczne, bez logowania)" + undefinedNote(u)
 	}
+}
+
+// undefinedNote warns about "AA…" groups that are not roles in AdminAxis.
+func undefinedNote(u *adminaxisv1.User) string {
+	if len(u.GetUndefinedRoleGroups()) == 0 {
+		return ""
+	}
+	return " [grupy bez definicji roli: " + strings.Join(u.GetUndefinedRoleGroups(), ", ") + "]"
 }
 
 func newUsersListCmd() *cobra.Command {
@@ -75,9 +83,10 @@ z terminala (dwa razy, bez wyświetlania) albo z pierwszej linii standardowego
 wejścia.
 
 Konto bez roli jest tylko widoczne i nie może logować się do AdminAxis.
-Rola AASuper daje uprawnienia administratora.
+Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
+role: roles list.
 
-Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AASuper`,
+Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AARegistrar`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, userClient, err := loggedInClients()
@@ -101,7 +110,7 @@ Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AA
 	f := cmd.Flags()
 	f.StringVar(&name, "name", "", "imię i nazwisko")
 	f.StringVar(&email, "email", "", "adres e-mail")
-	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AASuper (można podać kilka)")
+	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AAAdmin (można podać kilka)")
 	return cmd
 }
 
@@ -113,8 +122,9 @@ func newUsersSetRolesCmd() *cobra.Command {
 logować – otwarta sesja kończy się od razu.
 
 Przykłady:
-  users set-roles jan AASuper    jan zostaje administratorem
-  users set-roles jan            jan traci wszystkie role`,
+  users set-roles jan AAAdmin               jan zostaje administratorem (tylko SuperAdmin)
+  users set-roles jan AARegistrar AASms     jan ma dwie role
+  users set-roles jan                       jan traci wszystkie role`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, userClient, err := loggedInClients()

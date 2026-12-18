@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.5.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.6.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -55,25 +55,43 @@ directory status            # tryb 1, data wyboru, dostępne role
 ## 4. Konta i role
 
 ```
-users create jan --name "Jan Kowalski" --email jan@firma.pl --role AASuper
+users create jan --name "Jan Kowalski" --email jan@firma.pl --role AAAdmin
 users create ewa --name "Ewa Nowak"          # bez roli: widoczna, ale nie zaloguje się
 users list                                    # kolumna ROLE
-users set-roles ewa AASuper                   # nadanie roli
+users set-roles ewa AAAdmin                   # nadanie roli
 users set-roles ewa                           # odebranie wszystkich ról
 ```
 
 Hasło nowego konta wpisujesz dwa razy (minimum 12 znaków).
+
+## 4a. Role i uprawnienia
+
+```
+roles list                                    # SuperAdmin, AAAdmin i własne role, liczba osób
+roles permissions                             # wszystkie uprawnienia, według modułów
+roles create AARegistrar --description "Sekretariat" --permission users.view,users.create
+roles show AARegistrar                        # uprawnienia zaznaczone [x]
+users set-roles ewa AARegistrar               # ewa może przeglądać i zakładać konta, nic więcej
+roles update AARegistrar --permission users.view   # odebranie jednego uprawnienia
+roles update AARegistrar --name AASekretariat      # zmiana nazwy (osoby zachowują rolę)
+roles delete AASekretariat --force            # usunięcie (--force, bo ktoś ją ma)
+whoami                                        # Twoje role i uprawnienia
+```
 
 ## 5. Scenariusze do sprawdzenia
 
 | Sprawdź | Jak | Oczekiwany wynik |
 |---|---|---|
 | Konto bez roli nie loguje się | `users create ewa` (bez `--role`), potem `login -u ewa` | „to konto nie ma żadnej roli AdminAxis” |
-| Rola daje dostęp | jako admin `users set-roles ewa AASuper`, potem `login -u ewa`, `users list` | logowanie i lista działają |
+| Rola daje dostęp | jako admin `users set-roles ewa AAAdmin`, potem `login -u ewa`, `users list` | logowanie i lista działają |
+| Rola daje tylko swoje uprawnienia | `roles create AAPodglad --permission users.view`, `users set-roles ewa AAPodglad`, `login -u ewa`, `users list`, potem `users create test` | lista działa; zakładanie: „brak uprawnienia "users.create"” |
+| Bez nadawania sobie więcej | jako `ewa` z rolą, która ma `users.set_roles`, spróbuj `users set-roles ewa AAAdmin` | błąd: AAAdmin nadaje tylko SuperAdmin |
+| Usunięcie roli działa od razu | w drugim oknie zalogowana `ewa`; jako admin `roles delete AAPodglad --force`; w drugim `users list` | „sesja wygasła albo jest nieważna” |
+| Role wbudowane są chronione | `roles delete AAAdmin`, `roles update SuperAdmin --description x` | czytelne błędy |
 | Odebranie roli działa od razu | w **drugim oknie** zaloguj się jako `ewa`; w pierwszym (admin) `users set-roles ewa`; w drugim `users list` | „sesja wygasła albo jest nieważna” |
 | Konta 0 nie da się „zdegradować” | `users set-roles admin` | błąd: konto 0 ma zawsze wszystkie uprawnienia |
 | Tryb wybiera się raz | `directory setup internal` drugi raz | błąd: baza już skonfigurowana |
-| Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło | czytelne błędy po polsku |
+| Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
 

@@ -128,13 +128,18 @@ adminaxis whoami
 adminaxis directory status          # wybrany tryb bazy użytkowników
 adminaxis directory setup internal  # pierwszy krok konfiguracji: tryb 1 (wewnętrzny OpenLDAP)
 adminaxis users list
-adminaxis users create jan --name "Jan Kowalski" --role AASuper
+adminaxis users create jan --name "Jan Kowalski" --role AAAdmin
 adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania
+adminaxis roles list                # role (SuperAdmin, AAAdmin i własne)
+adminaxis roles permissions         # uprawnienia do wyboru, według modułów
+adminaxis roles create AARegistrar --description "Sekretariat" --permission users.view,users.create
 adminaxis logout
 adminaxis help                      # lista poleceń
 ```
 
-**Baza użytkowników i role:** po instalacji AdminAxis jest nieskonfigurowany – loguje się tylko konto 0, a pierwszym krokiem jest wybór trybu (1: wewnętrzny OpenLDAP; 2: AD i 3: zewnętrzny OpenLDAP – wkrótce). Logować może się konto 0 i każdy, kto ma rolę AdminAxis; na razie jest jedna rola: `AASuper` (administrator). Szczegóły: `docs/architektura/plan-backendu.md`, sekcja 7 (dokumenty projektu).
+**Baza użytkowników i role:** po instalacji AdminAxis jest nieskonfigurowany – loguje się tylko konto 0, a pierwszym krokiem jest wybór trybu (1: wewnętrzny OpenLDAP; 2: AD i 3: zewnętrzny OpenLDAP – wkrótce). Logować może się konto 0 i każdy, kto ma rolę AdminAxis.
+
+**Uprawnienia (RBAC):** moduł → uprawnienie (w kodzie, `backend/internal/rbac`) → rola (w bazie danych, edytowalna). Rola to nazwa `AA…` i zestaw uprawnień; osoba ma rolę, gdy należy do grupy katalogu o tej nazwie, a jej uprawnienia to suma uprawnień jej ról. Role wbudowane: **SuperAdmin** (tylko konto 0; także wybór trybu bazy i rola AAAdmin) i **`AAAdmin`** (wszystkie uprawnienia; zmienia ją i nadaje tylko SuperAdmin). Nikt nie nada ani nie odbierze roli, która ma uprawnienia, jakich sam nie ma. Grupa `AA…` bez definicji roli nic nie daje (lista kont pokazuje ostrzeżenie). Szczegóły: `docs/architektura/plan-backendu.md`, sekcja 7 (dokumenty projektu).
 
 W skryptach i potokach samo `adminaxis` nie otwiera konsoli, tylko wypisuje pomoc; konsolę można wymusić poleceniem `adminaxis console` (wtedy czyta polecenia ze standardowego wejścia).
 
@@ -174,15 +179,22 @@ curl --cacert $CA -H "Authorization: Bearer $TOKEN" \
 curl --cacert $CA -X POST $URL/adminaxis.v1.DirectoryService/ConfigureDirectory \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d '{"internal":{}}'
 
-# Nowy użytkownik z rolą (tylko administrator); bez "roles" konto nie może się logować
+# Nowy użytkownik z rolą (uprawnienie users.create); bez "roles" konto nie może się logować
 curl --cacert $CA -X POST $URL/adminaxis.v1.UserService/CreateUser \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
-  -d '{"username":"jan","displayName":"Jan Kowalski","password":"co-najmniej-12-znakow","roles":["AASuper"]}'
+  -d '{"username":"jan","displayName":"Jan Kowalski","password":"co-najmniej-12-znakow","roles":["AAAdmin"]}'
 
 # Zmiana ról (pusta lista = odebranie; otwarta sesja kończy się od razu)
 curl --cacert $CA -X POST $URL/adminaxis.v1.UserService/UpdateUserRoles \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
   -d '{"username":"jan","roles":[]}'
+
+# Własna rola i lista ról (uprawnienia roles.manage / roles.view)
+curl --cacert $CA -X POST $URL/adminaxis.v1.RoleService/CreateRole \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" \
+  -d '{"role":{"name":"AARegistrar","description":"Sekretariat","permissions":["users.view","users.create"]}}'
+curl --cacert $CA -X POST $URL/adminaxis.v1.RoleService/ListRoles \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d '{}'
 
 # Wylogowanie
 curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
@@ -194,5 +206,5 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
 - Hasła: argon2id (64 MiB, 3 przebiegi, 4 wątki).
 - Sesja: losowy 256-bitowy token; w bazie PostgreSQL trzymany jest tylko jego skrót SHA-256, więc sesje przetrwają restart usługi i serwera. Ważność 12 h (`--session-ttl`). Bez bazy (praca deweloperska) sesje są w pamięci.
 - Token przyjmowany z nagłówka `Authorization: Bearer` (CLI) albo z ciasteczka `adminaxis_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) dla panelu webowego.
-- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; `CreateUser`, `UpdateUserRoles` i `ConfigureDirectory` wymagają roli `AASuper` (albo konta 0): `permission_denied`. Przy każdym wywołaniu role są czytane z katalogu na nowo, więc odebranie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
-- Docelowy model ról i uprawnień (RBAC): `plan-backendu.md`, sekcja 7 – w budowie.
+- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; bez wymaganego uprawnienia (tabela `Policy` w `backend/internal/server/server.go`): `permission_denied`. `ConfigureDirectory` – tylko SuperAdmin. Przy każdym wywołaniu grupy są czytane z katalogu na nowo, a definicje ról z pamięci podręcznej odświeżanej po każdej zmianie, więc odebranie albo usunięcie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
+- `Login` i `WhoAmI` zwracają listę uprawnień, żeby klienci mogli ukryć niedostępne funkcje (to wygoda – serwer sprawdza każde wywołanie).

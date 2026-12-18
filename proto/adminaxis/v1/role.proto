@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// RoleService manages AdminAxis roles (docs/architektura/plan-backendu.md,
+// section 7, "Uprawnienia – model RBAC"). Permissions are defined in code by
+// modules; roles are data: a name with the "AA" prefix and a set of
+// permissions. A user's permissions are the union of the permissions of all
+// their roles; a role is granted by membership in the directory group of the
+// same name.
+//
+// Built-in roles cannot be deleted: SuperAdmin (account 0 only, never
+// assignable, not editable) and AAAdmin (editable by SuperAdmin only).
+service RoleService {
+  // ListPermissions returns the permission catalogue, grouped by module.
+  rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListRoles returns all roles, built-in ones first.
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetRole returns one role by name.
+  rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // CreateRole adds a role. The caller must have every permission it grants.
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  // UpdateRole changes the fields named in update_mask. The caller must have
+  // every permission the role grants before and after the change.
+  rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse);
+  // DeleteRole removes a role; in the internal directory its group too.
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse);
+}
+
+// Module is a part of AdminAxis that permissions are granted for.
+message Module {
+  // Stable identifier, e.g. "users".
+  string id = 1;
+  // Human-readable name, e.g. "Użytkownicy".
+  string display_name = 2;
+  repeated Permission permissions = 3;
+}
+
+// Permission is one operation of a module.
+message Permission {
+  // Stable identifier, e.g. "users.create".
+  string id = 1;
+  // Human-readable name, e.g. "Zakładanie kont".
+  string display_name = 2;
+}
+
+message Role {
+  // "AA" followed by 1–30 letters or digits, e.g. "AARegistrar". Unique
+  // regardless of letter case. "SuperAdmin" for account 0.
+  string name = 1;
+  string description = 2;
+  // Permission identifiers. Empty when all_permissions is set.
+  repeated string permissions = 3;
+  // Every permission, including those of modules installed later. Only the
+  // built-in roles have it.
+  bool all_permissions = 4;
+  // SuperAdmin and AAAdmin: cannot be deleted or renamed.
+  bool builtin = 5;
+  // Output only. People who have the role.
+  int32 member_count = 6;
+  // Output only.
+  google.protobuf.Timestamp create_time = 7;
+  // Output only.
+  google.protobuf.Timestamp update_time = 8;
+}
+
+message ListPermissionsRequest {}
+
+message ListPermissionsResponse {
+  repeated Module modules = 1;
+}
+
+message ListRolesRequest {}
+
+message ListRolesResponse {
+  repeated Role roles = 1;
+}
+
+message GetRoleRequest {
+  string name = 1;
+}
+
+message GetRoleResponse {
+  Role role = 1;
+}
+
+message CreateRoleRequest {
+  // name, description and permissions are used; all_permissions must be
+  // false.
+  Role role = 1;
+}
+
+message CreateRoleResponse {
+  Role role = 1;
+}
+
+message UpdateRoleRequest {
+  // Current name of the role.
+  string name = 1;
+  // New values of the fields listed in update_mask.
+  Role role = 2;
+  // Fields to change: "name", "description", "permissions",
+  // "all_permissions" (AAAdmin only).
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateRoleResponse {
+  Role role = 1;
+}
+
+message DeleteRoleRequest {
+  string name = 1;
+  // Delete even when people have the role (they lose it at once).
+  bool force = 2;
+}
+
+message DeleteRoleResponse {}

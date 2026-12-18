@@ -22,8 +22,8 @@ abstract final class DirectoryService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
-  /// ConfigureDirectory chooses the user directory. It can be called once;
-  /// changing the mode later is a separate migration.
+  /// ConfigureDirectory chooses the user directory (SuperAdmin only). It can
+  /// be called once; changing the mode later is a separate migration.
   static const configureDirectory = connect.Spec(
     '/$name/ConfigureDirectory',
     connect.StreamType.unary,

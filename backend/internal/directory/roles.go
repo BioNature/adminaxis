@@ -1,39 +1,42 @@
 package directory
 
-import "slices"
-
-// Roles are AdminAxis permissions granted by membership in a directory group
-// of the same name (docs/architektura/plan-backendu.md, section 7). The same
-// names are used in every directory mode.
-const (
-	// RoleSuper is the AdminAxis administrator.
-	RoleSuper = "AASuper"
+import (
+	"slices"
+	"strings"
 )
 
-// KnownRoles lists the roles AdminAxis understands, in display order.
-var KnownRoles = []string{RoleSuper}
+// Role groups: AdminAxis roles are granted by membership in a directory group
+// named like the role ("AA" prefix). The directory only knows group names;
+// which of them are roles with which permissions is decided by package rbac.
+const (
+	// rolePrefix starts the names of groups that may be roles.
+	rolePrefix = "AA"
+	// legacyAdminGroup is the administrators group of v0.4.x, replaced by
+	// the built-in role AAAdmin (MigrateLegacyRoles).
+	legacyAdminGroup = "AASuper"
+	// adminGroup is the group of the built-in role AAAdmin.
+	adminGroup = "AAAdmin"
+)
 
-// IsKnownRole reports whether r is a role AdminAxis understands.
-func IsKnownRole(r string) bool { return slices.Contains(KnownRoles, r) }
+// isRoleGroup reports whether a group name has the role prefix.
+func isRoleGroup(name string) bool {
+	return len(name) > len(rolePrefix) && strings.EqualFold(name[:len(rolePrefix)], rolePrefix)
+}
 
-// HasRole reports whether the user has role r.
-func (u User) HasRole(r string) bool { return slices.Contains(u.Roles, r) }
+// HasGroup reports whether the user belongs to group g (ignoring case).
+func (u User) HasGroup(g string) bool {
+	return slices.ContainsFunc(u.Groups, func(x string) bool { return strings.EqualFold(x, g) })
+}
 
-// IsSuper reports whether the user is an AdminAxis administrator.
-func (u User) IsSuper() bool { return u.AccountZero || u.HasRole(RoleSuper) }
-
-// CanLogIn reports whether the user may log in to AdminAxis: account 0 and
-// everyone with at least one role. Others are only visible.
-func (u User) CanLogIn() bool { return u.AccountZero || len(u.Roles) > 0 }
-
-// normalizeRoles returns the known roles from rs, without duplicates, in
-// KnownRoles order.
-func normalizeRoles(rs []string) []string {
+// normalizeGroups returns the role groups from gs without duplicates
+// (ignoring case), sorted.
+func normalizeGroups(gs []string) []string {
 	var out []string
-	for _, k := range KnownRoles {
-		if slices.Contains(rs, k) {
-			out = append(out, k)
+	for _, g := range gs {
+		if isRoleGroup(g) && !slices.ContainsFunc(out, func(x string) bool { return strings.EqualFold(x, g) }) {
+			out = append(out, g)
 		}
 	}
+	slices.Sort(out)
 	return out
 }

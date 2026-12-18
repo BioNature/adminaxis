@@ -102,7 +102,8 @@ func newDirectoryCmd() *cobra.Command {
 				return explain(err)
 			}
 			fmt.Println("Wybrano tryb 1 – wewnętrzna baza OpenLDAP.")
-			fmt.Println("Następny krok: załóż konta, np. users create jan --name \"Jan Kowalski\" --role AASuper")
+			fmt.Println("Następny krok: załóż konta, np. users create jan --name \"Jan Kowalski\" --role AAAdmin")
+			fmt.Println("Własne role: roles create (lista uprawnień: roles permissions).")
 			return nil
 		},
 	})

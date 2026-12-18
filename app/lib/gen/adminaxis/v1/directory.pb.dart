@@ -99,8 +99,9 @@ class DirectorySettings extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   $0.Timestamp ensureConfigureTime() => $_ensure(1);
 
-  /// Roles AdminAxis knows, e.g. "AASuper". Each is a directory group with
-  /// the same name.
+  /// Names of the roles defined in AdminAxis that can be granted, e.g.
+  /// "AAAdmin" (see RoleService). Each is a directory group with the same
+  /// name.
   @$pb.TagNumber(3)
   $pb.PbList<$core.String> get availableRoles => $_getList(2);
 }
@@ -419,8 +420,8 @@ class DirectoryServiceApi {
       _client.invoke<GetDirectorySettingsResponse>(ctx, 'DirectoryService',
           'GetDirectorySettings', request, GetDirectorySettingsResponse());
 
-  /// ConfigureDirectory chooses the user directory. It can be called once;
-  /// changing the mode later is a separate migration.
+  /// ConfigureDirectory chooses the user directory (SuperAdmin only). It can
+  /// be called once; changing the mode later is a separate migration.
   $async.Future<ConfigureDirectoryResponse> configureDirectory(
           $pb.ClientContext? ctx, ConfigureDirectoryRequest request) =>
       _client.invoke<ConfigureDirectoryResponse>(ctx, 'DirectoryService',

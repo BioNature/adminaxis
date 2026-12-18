@@ -20,6 +20,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
+	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
 
@@ -27,12 +29,21 @@ import (
 // HTTP probe for systemd/monitoring, not part of the API.
 const HealthPath = "/healthz"
 
-// Policy lists procedures that differ from the default (valid session).
+// Policy lists what each procedure requires; unlisted ones need only a
+// valid session (AuthService.Logout and WhoAmI, reading directory settings).
 var Policy = auth.Policy{
 	adminaxisv1connect.AuthServiceLoginProcedure:                   auth.Public,
-	adminaxisv1connect.UserServiceCreateUserProcedure:              auth.Admin,
-	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:         auth.Admin,
-	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure: auth.Admin,
+	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure: auth.SuperAdminOnly,
+	adminaxisv1connect.UserServiceListUsersProcedure:               auth.Require(rbac.UsersView),
+	adminaxisv1connect.UserServiceGetUserProcedure:                 auth.Require(rbac.UsersView),
+	adminaxisv1connect.UserServiceCreateUserProcedure:              auth.Require(rbac.UsersCreate),
+	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:         auth.Require(rbac.UsersSetRoles),
+	adminaxisv1connect.RoleServiceListPermissionsProcedure:         auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceListRolesProcedure:               auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceGetRoleProcedure:                 auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceCreateRoleProcedure:              auth.Require(rbac.RolesManage),
+	adminaxisv1connect.RoleServiceUpdateRoleProcedure:              auth.Require(rbac.RolesManage),
+	adminaxisv1connect.RoleServiceDeleteRoleProcedure:              auth.Require(rbac.RolesManage),
 }
 
 // Config configures the API handler.
@@ -43,7 +54,9 @@ type Config struct {
 	SessionTTL time.Duration
 	// Sessions stores login sessions; nil means in memory (lost on restart).
 	Sessions auth.SessionStore
-	Logger   *slog.Logger
+	// Roles stores role definitions; nil means in memory (development).
+	Roles  rbac.Store
+	Logger *slog.Logger
 }
 
 // NewHandler returns the http.Handler serving the whole API.
@@ -61,14 +74,22 @@ func NewHandler(cfg Config) http.Handler {
 		sessions = auth.NewMemorySessions(ttl)
 	}
 
+	roleStore := cfg.Roles
+	if roleStore == nil {
+		roleStore = rbac.NewMemory()
+	}
+	// Roles are needed on every call; the cache reloads after each change.
+	roles := rbac.NewCache(roleStore)
+
 	srv := connect.NewServer(
 		recoverInterceptor(log),
 		logInterceptor(log),
-		auth.NewInterceptor(sessions, cfg.Directory, cfg.Settings, Policy, log),
+		auth.NewInterceptor(sessions, cfg.Directory, roles, cfg.Settings, Policy, log),
 	)
-	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, cfg.Settings, log))
-	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, cfg.Settings, log))
-	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, log))
+	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, roles, cfg.Settings, log))
+	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, roles, cfg.Settings, log))
+	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, cfg.Directory, cfg.Settings, log))
+	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))

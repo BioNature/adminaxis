@@ -7,9 +7,8 @@ import "package:connectrpc/connect.dart" as connect;
 import "user.pb.dart" as adminaxisv1user;
 import "user.connect.spec.dart" as specs;
 
-/// UserService manages user accounts in the directory (in-memory for now,
-/// OpenLDAP later). Every method requires a valid session; CreateUser
-/// additionally requires an administrator.
+/// UserService manages user accounts in the directory. Every method requires
+/// a permission of the "users" module (see RoleService).
 extension type UserServiceClient (connect.Transport _transport) {
   /// ListUsers returns all user accounts.
   Future<adminaxisv1user.ListUsersResponse> listUsers(

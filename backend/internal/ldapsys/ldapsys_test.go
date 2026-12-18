@@ -13,7 +13,7 @@ import (
 
 func TestConfigRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "etc", "ldap.json")
-	in := Config{BaseDN: DefaultBaseDN, ServicePassword: "sekret", Addr: "10.43.0.5:636", AdminUser: "admin", AdminGroup: "AASuper"}
+	in := Config{BaseDN: DefaultBaseDN, ServicePassword: "sekret", Addr: "10.43.0.5:636", AdminUser: "admin"}
 	if err := SaveConfig(path, in); err != nil {
 		t.Fatal(err)
 	}

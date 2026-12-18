@@ -12,6 +12,7 @@ import (
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
 
@@ -19,6 +20,7 @@ import (
 type Service struct {
 	sessions SessionStore
 	dir      directory.Directory
+	roles    rbac.Store
 	state    DirectoryState
 	log      *slog.Logger
 }
@@ -31,17 +33,17 @@ type DirectoryState interface {
 var _ adminaxisv1connect.AuthServiceHandler = (*Service)(nil)
 
 // NewService returns an AuthService.
-func NewService(sessions SessionStore, dir directory.Directory, state DirectoryState, log *slog.Logger) *Service {
-	return &Service{sessions: sessions, dir: dir, state: state, log: log}
+func NewService(sessions SessionStore, dir directory.Directory, roles rbac.Store, state DirectoryState, log *slog.Logger) *Service {
+	return &Service{sessions: sessions, dir: dir, roles: roles, state: state, log: log}
 }
 
 // loginRefusal says why a user with a correct password still may not log in,
 // or returns nil. The password was right, so naming the reason leaks nothing.
-func loginRefusal(u directory.User, state DirectoryState) error {
+func loginRefusal(u directory.User, access rbac.Access, state DirectoryState) error {
 	if !state.Configured() && !u.AccountZero {
 		return connect.NewError(connect.CodePermissionDenied, "user directory not configured yet: only account 0 can log in")
 	}
-	if !u.CanLogIn() {
+	if !access.CanLogIn() {
 		return connect.NewError(connect.CodePermissionDenied, "account has no AdminAxis role")
 	}
 	return nil
@@ -66,7 +68,12 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
 	}
-	if err := loginRefusal(user, s.state); err != nil {
+	access, err := ResolveAccess(ctx, user, s.roles)
+	if err != nil {
+		s.log.ErrorContext(ctx, "role store unavailable during login", "err", err)
+		return nil, connect.NewError(connect.CodeUnavailable, "role store unavailable")
+	}
+	if err := loginRefusal(user, access, s.state); err != nil {
 		s.log.WarnContext(ctx, "login refused", "user", user.Username, "reason", err.Error())
 		return nil, err
 	}
@@ -79,11 +86,12 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		info.ResponseHeader().Add("Set-Cookie", sessionCookie(token, int(s.sessions.TTL().Seconds())))
 	}
-	s.log.InfoContext(ctx, "login", "user", user.Username)
+	s.log.InfoContext(ctx, "login", "user", user.Username, "roles", access.Roles)
 	return &adminaxisv1.LoginResponse{
 		SessionToken: token,
 		ExpireTime:   timestamppb.New(expires),
-		User:         users.ToProto(user),
+		User:         users.ToProto(user, access),
+		Permissions:  access.Permissions(),
 	}, nil
 }
 
@@ -108,7 +116,7 @@ func (s *Service) WhoAmI(ctx context.Context, _ *adminaxisv1.WhoAmIRequest) (*ad
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
 	}
-	return &adminaxisv1.WhoAmIResponse{User: users.ToProto(p.User)}, nil
+	return &adminaxisv1.WhoAmIResponse{User: users.ToProto(p.User, p.Access), Permissions: p.Access.Permissions()}, nil
 }
 
 // sessionCookie builds the Set-Cookie value. maxAge < 0 deletes the cookie.

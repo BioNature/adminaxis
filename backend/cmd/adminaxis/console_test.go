@@ -41,7 +41,7 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"db ", "directory ", "exit ", "help ", "ldap ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"", "", []string{"db ", "directory ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"create ", "list ", "set-roles "}},
@@ -78,11 +78,13 @@ func TestConsoleTreeHasNoServe(t *testing.T) {
 
 func TestTranslate(t *testing.T) {
 	for in, want := range map[string]string{
-		`user "jan" not found`:                      `nie ma konta "jan"`,
-		`user "jan" already exists`:                 `konto "jan" już istnieje`,
-		`password must have at least 12 characters`: `hasło musi mieć co najmniej 12 znaków`,
-		`unknown role "AAMagic" (known: [AASuper])`: `nieznana rola "AAMagic" – dostępne: AASuper`,
-		`something new`:                             `something new`,
+		`user "jan" not found`:                                                  `nie ma konta "jan"`,
+		`user "jan" already exists`:                                             `konto "jan" już istnieje`,
+		`password must have at least 12 characters`:                             `hasło musi mieć co najmniej 12 znaków`,
+		`unknown role "AAMagic" (defined: [AAAdmin AARegistrar])`:               `nieznana rola "AAMagic" – zdefiniowane: AAAdmin AARegistrar (nowa rola: roles create)`,
+		`permission "users.create" required`:                                    `brak uprawnienia "users.create" – poproś administratora o odpowiednią rolę`,
+		`role "AAX" has 2 members; delete with force to take it away from them`: `rolę "AAX" ma 2 os. – żeby ją usunąć i im odebrać, dodaj --force`,
+		`something new`: `something new`,
 	} {
 		if got := translate(in); got != want {
 			t.Errorf("translate(%q) = %q; want %q", in, got, want)

@@ -28,6 +28,7 @@ class User extends $pb.GeneratedMessage {
     $0.Timestamp? createTime,
     $core.Iterable<$core.String>? roles,
     $core.bool? accountZero,
+    $core.Iterable<$core.String>? undefinedRoleGroups,
   }) {
     final result = User._();
     if (username != null) result.username = username;
@@ -36,6 +37,8 @@ class User extends $pb.GeneratedMessage {
     if (createTime != null) result.createTime = createTime;
     if (roles != null) result.roles.addAll(roles);
     if (accountZero != null) result.accountZero = accountZero;
+    if (undefinedRoleGroups != null)
+      result.undefinedRoleGroups.addAll(undefinedRoleGroups);
     return result;
   }
 
@@ -59,6 +62,7 @@ class User extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..pPS(5, _omitFieldNames ? '' : 'roles')
     ..aOB(6, _omitFieldNames ? '' : 'accountZero')
+    ..pPS(7, _omitFieldNames ? '' : 'undefinedRoleGroups')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -123,13 +127,15 @@ class User extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   $0.Timestamp ensureCreateTime() => $_ensure(3);
 
-  /// AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
-  /// same name. A user without roles is only visible and cannot log in.
+  /// AdminAxis roles, e.g. "AAAdmin": directory groups of the same name that
+  /// have a role definition (see RoleService). A user without roles is only
+  /// visible and cannot log in.
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get roles => $_getList(4);
 
   /// True for account 0: the built-in administrator from the internal
-  /// directory. It can always log in and has every permission.
+  /// directory (role SuperAdmin). It can always log in and has every
+  /// permission.
   @$pb.TagNumber(6)
   $core.bool get accountZero => $_getBF(5);
   @$pb.TagNumber(6)
@@ -138,6 +144,11 @@ class User extends $pb.GeneratedMessage {
   $core.bool hasAccountZero() => $_has(5);
   @$pb.TagNumber(6)
   void clearAccountZero() => $_clearField(6);
+
+  /// Directory groups with the "AA" prefix that have no role definition in
+  /// AdminAxis yet. They grant nothing; shown as a warning.
+  @$pb.TagNumber(7)
+  $pb.PbList<$core.String> get undefinedRoleGroups => $_getList(6);
 }
 
 class ListUsersRequest extends $pb.GeneratedMessage {
@@ -446,8 +457,9 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearPassword() => $_clearField(4);
 
-  /// AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
-  /// but cannot log in to AdminAxis.
+  /// AdminAxis roles to grant, e.g. "AARegistrar". Empty: the account is
+  /// created but cannot log in to AdminAxis. AAAdmin can be granted only by
+  /// SuperAdmin; other roles only by someone who has all their permissions.
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get roles => $_getList(4);
 }
@@ -573,7 +585,8 @@ class UpdateUserRolesRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearUsername() => $_clearField(1);
 
-  /// The complete new set of roles; empty removes all of them.
+  /// The complete new set of roles; empty removes all of them. The same
+  /// rules as in CreateUserRequest.roles apply to roles added and removed.
   @$pb.TagNumber(2)
   $pb.PbList<$core.String> get roles => $_getList(1);
 }
@@ -640,9 +653,8 @@ class UpdateUserRolesResponse extends $pb.GeneratedMessage {
   User ensureUser() => $_ensure(0);
 }
 
-/// UserService manages user accounts in the directory (in-memory for now,
-/// OpenLDAP later). Every method requires a valid session; CreateUser
-/// additionally requires an administrator.
+/// UserService manages user accounts in the directory. Every method requires
+/// a permission of the "users" module (see RoleService).
 class UserServiceApi {
   final $pb.RpcClient _client;
 

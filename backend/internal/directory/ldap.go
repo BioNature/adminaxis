@@ -156,11 +156,11 @@ func (d *LDAP) lookup(conn *ldap.Conn, username string) (User, error) {
 	if len(res.Entries) != 1 {
 		return User{}, ErrNotFound
 	}
-	members, err := d.roleMembers(conn)
+	groups, err := d.roleGroups(conn)
 	if err != nil {
 		return User{}, err
 	}
-	return d.toUser(res.Entries[0], members), nil
+	return d.toUser(res.Entries[0], groups), nil
 }
 
 func (d *LDAP) ListUsers(context.Context) ([]User, error) {
@@ -175,40 +175,68 @@ func (d *LDAP) ListUsers(context.Context) ([]User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ldap: list users: %w", err)
 	}
-	members, err := d.roleMembers(conn)
+	groups, err := d.roleGroups(conn)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]User, 0, len(res.Entries))
 	for _, e := range res.Entries {
-		out = append(out, d.toUser(e, members))
+		out = append(out, d.toUser(e, groups))
 	}
 	slices.SortFunc(out, func(a, b User) int { return strings.Compare(a.Username, b.Username) })
 	return out, nil
 }
 
-// roleMembers returns, for every known role, the member DNs (normalized) of
-// the role's group. A missing group means nobody has the role.
-func (d *LDAP) roleMembers(conn *ldap.Conn) (map[string]map[string]bool, error) {
-	out := make(map[string]map[string]bool, len(KnownRoles))
-	for _, role := range KnownRoles {
-		m := map[string]bool{}
-		res, err := conn.Search(ldap.NewSearchRequest(d.roleGroupDN(role),
-			ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, int(d.cfg.Timeout.Seconds()), false,
-			"(objectClass=groupOfNames)", []string{"member"}, nil))
-		if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
-			return nil, fmt.Errorf("ldap: read group %s: %w", role, err)
+// roleGroup is a role group as stored: its name and members (DNs as stored
+// and normalized).
+type roleGroup struct {
+	name    string
+	members []string
+	norm    map[string]bool
+}
+
+// roleGroupSet holds the role groups, found by name ignoring case.
+type roleGroupSet map[string]*roleGroup
+
+func (s roleGroupSet) find(name string) (*roleGroup, bool) {
+	g, ok := s[strings.ToLower(name)]
+	return g, ok
+}
+
+// roleGroups reads every group with the role prefix from the groups branch.
+func (d *LDAP) roleGroups(conn *ldap.Conn) (roleGroupSet, error) {
+	res, err := conn.SearchWithPaging(ldap.NewSearchRequest(d.groupsDN(),
+		ldap.ScopeSingleLevel, ldap.NeverDerefAliases, 0, int(d.cfg.Timeout.Seconds()), false,
+		"(&(objectClass=groupOfNames)(cn="+rolePrefix+"*))", []string{"cn", "member"}, nil), 500)
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+		return roleGroupSet{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ldap: read role groups: %w", err)
+	}
+	out := make(roleGroupSet, len(res.Entries))
+	for _, e := range res.Entries {
+		name := rdnValue(e.DN)
+		if !isRoleGroup(name) {
+			continue
 		}
-		if err == nil {
-			for _, e := range res.Entries {
-				for _, dn := range e.GetAttributeValues("member") {
-					m[normDN(dn)] = true
-				}
-			}
+		g := &roleGroup{name: name, members: e.GetAttributeValues("member"), norm: map[string]bool{}}
+		for _, m := range g.members {
+			g.norm[normDN(m)] = true
 		}
-		out[role] = m
+		out[strings.ToLower(name)] = g
 	}
 	return out, nil
+}
+
+// rdnValue returns the value of the first RDN of dn ("AAAdmin" for
+// "cn=AAAdmin,ou=groups,...").
+func rdnValue(dn string) string {
+	p, err := ldap.ParseDN(dn)
+	if err != nil || len(p.RDNs) == 0 || len(p.RDNs[0].Attributes) == 0 {
+		return ""
+	}
+	return p.RDNs[0].Attributes[0].Value
 }
 
 func normDN(dn string) string {
@@ -225,7 +253,7 @@ func normDN(dn string) string {
 	return strings.Join(parts, ",")
 }
 
-func (d *LDAP) toUser(e *ldap.Entry, members map[string]map[string]bool) User {
+func (d *LDAP) toUser(e *ldap.Entry, groups roleGroupSet) User {
 	u := User{
 		Username:    e.GetAttributeValue("uid"),
 		DisplayName: e.GetAttributeValue("displayName"),
@@ -239,11 +267,12 @@ func (d *LDAP) toUser(e *ldap.Entry, members map[string]map[string]bool) User {
 	}
 	u.AccountZero = u.Username == d.cfg.AdminUser
 	dn := normDN(e.DN)
-	for _, role := range KnownRoles {
-		if members[role][dn] {
-			u.Roles = append(u.Roles, role)
+	for _, g := range groups {
+		if g.norm[dn] {
+			u.Groups = append(u.Groups, g.name)
 		}
 	}
+	u.Groups = normalizeGroups(u.Groups)
 	return u
 }
 
@@ -283,13 +312,13 @@ func (d *LDAP) addUser(conn *ldap.Conn, u User) error {
 	if err != nil {
 		return fmt.Errorf("ldap: add user: %w", err)
 	}
-	if len(u.Roles) > 0 {
-		return d.setRoles(conn, d.userDN(u.Username), u.Roles)
+	if len(u.Groups) > 0 {
+		return d.setGroups(conn, d.userDN(u.Username), u.Groups)
 	}
 	return nil
 }
 
-func (d *LDAP) SetRoles(_ context.Context, username string, roles []string) error {
+func (d *LDAP) SetGroups(_ context.Context, username string, groups []string) error {
 	conn, err := d.service()
 	if err != nil {
 		return err
@@ -298,58 +327,168 @@ func (d *LDAP) SetRoles(_ context.Context, username string, roles []string) erro
 	if _, err := d.lookup(conn, username); err != nil {
 		return err
 	}
-	return d.setRoles(conn, d.userDN(username), roles)
+	return d.setGroups(conn, d.userDN(username), groups)
 }
 
-// roleDescriptions are shown in the directory for groups AdminAxis creates.
-var roleDescriptions = map[string]string{
-	RoleSuper: "Administratorzy AdminAxis",
+// groupDescription is shown in the directory for groups AdminAxis creates.
+func groupDescription(name string) string {
+	if strings.EqualFold(name, adminGroup) {
+		return "Administratorzy AdminAxis"
+	}
+	return "Rola AdminAxis"
 }
 
-// setRoles adds the user to the groups of the wanted roles and removes it
-// from the others. A group is created with its first member and deleted with
-// its last one (groupOfNames cannot be empty).
-func (d *LDAP) setRoles(conn *ldap.Conn, userDN string, roles []string) error {
-	want := normalizeRoles(roles)
-	members, err := d.roleMembers(conn)
+func (d *LDAP) addGroup(conn *ldap.Conn, name string, members []string) error {
+	req := ldap.NewAddRequest(d.roleGroupDN(name), nil)
+	req.Attribute("objectClass", []string{"groupOfNames"})
+	req.Attribute("cn", []string{name})
+	req.Attribute("description", []string{groupDescription(name)})
+	req.Attribute("member", members)
+	_, err := addIfMissing(conn, req)
+	return err
+}
+
+// setGroups adds the user to the wanted role groups and removes it from the
+// other role groups. A group is created with its first member and deleted
+// with its last one (groupOfNames cannot be empty).
+func (d *LDAP) setGroups(conn *ldap.Conn, userDN string, groups []string) error {
+	want := normalizeGroups(groups)
+	all, err := d.roleGroups(conn)
 	if err != nil {
 		return err
 	}
 	me := normDN(userDN)
-	for _, role := range KnownRoles {
-		has, wanted := members[role][me], slices.Contains(want, role)
-		groupDN := d.roleGroupDN(role)
+	for _, name := range want {
+		g, ok := all.find(name)
 		switch {
-		case wanted && !has && len(members[role]) == 0:
-			req := ldap.NewAddRequest(groupDN, nil)
-			req.Attribute("objectClass", []string{"groupOfNames"})
-			req.Attribute("cn", []string{role})
-			if desc := roleDescriptions[role]; desc != "" {
-				req.Attribute("description", []string{desc})
-			}
-			req.Attribute("member", []string{userDN})
-			if _, err := addIfMissing(conn, req); err != nil {
+		case !ok:
+			if err := d.addGroup(conn, name, []string{userDN}); err != nil {
 				return err
 			}
-		case wanted && !has:
-			mod := ldap.NewModifyRequest(groupDN, nil)
+		case !g.norm[me]:
+			mod := ldap.NewModifyRequest(d.roleGroupDN(g.name), nil)
 			mod.Add("member", []string{userDN})
 			if err := conn.Modify(mod); err != nil {
-				return fmt.Errorf("ldap: add %s to %s: %w", userDN, role, err)
-			}
-		case !wanted && has && len(members[role]) == 1:
-			if err := conn.Del(ldap.NewDelRequest(groupDN, nil)); err != nil {
-				return fmt.Errorf("ldap: delete group %s: %w", role, err)
-			}
-		case !wanted && has:
-			mod := ldap.NewModifyRequest(groupDN, nil)
-			mod.Delete("member", []string{userDN})
-			if err := conn.Modify(mod); err != nil {
-				return fmt.Errorf("ldap: remove %s from %s: %w", userDN, role, err)
+				return fmt.Errorf("ldap: add %s to %s: %w", userDN, g.name, err)
 			}
 		}
 	}
+	for _, g := range all {
+		if !g.norm[me] || slices.ContainsFunc(want, func(w string) bool { return strings.EqualFold(w, g.name) }) {
+			continue
+		}
+		if len(g.norm) == 1 {
+			if err := conn.Del(ldap.NewDelRequest(d.roleGroupDN(g.name), nil)); err != nil {
+				return fmt.Errorf("ldap: delete group %s: %w", g.name, err)
+			}
+			continue
+		}
+		mod := ldap.NewModifyRequest(d.roleGroupDN(g.name), nil)
+		for _, m := range g.members {
+			if normDN(m) == me {
+				mod.Delete("member", []string{m})
+			}
+		}
+		if err := conn.Modify(mod); err != nil {
+			return fmt.Errorf("ldap: remove %s from %s: %w", userDN, g.name, err)
+		}
+	}
 	return nil
+}
+
+func (d *LDAP) RenameGroup(_ context.Context, from, to string) error {
+	conn, err := d.service()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	all, err := d.roleGroups(conn)
+	if err != nil {
+		return err
+	}
+	g, ok := all.find(from)
+	if !ok || g.name == to {
+		return nil
+	}
+	if _, taken := all.find(to); taken && !strings.EqualFold(from, to) {
+		return ErrAlreadyExists
+	}
+	err = conn.ModifyDN(ldap.NewModifyDNRequest(d.roleGroupDN(g.name), "cn="+ldap.EscapeDN(to), true, ""))
+	if err != nil {
+		return fmt.Errorf("ldap: rename group %s to %s: %w", g.name, to, err)
+	}
+	return nil
+}
+
+func (d *LDAP) DeleteGroup(_ context.Context, name string) error {
+	conn, err := d.service()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	all, err := d.roleGroups(conn)
+	if err != nil {
+		return err
+	}
+	g, ok := all.find(name)
+	if !ok {
+		return nil
+	}
+	if err := conn.Del(ldap.NewDelRequest(d.roleGroupDN(g.name), nil)); err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+		return fmt.Errorf("ldap: delete group %s: %w", g.name, err)
+	}
+	return nil
+}
+
+// MigrateLegacyRoles replaces the administrators group of v0.4.x (AASuper)
+// with the group of the built-in role AAAdmin: its members, except account 0
+// (which is SuperAdmin anyway), move to AAAdmin and AASuper is removed. It
+// returns what was done, or nothing when there was nothing to migrate.
+func (d *LDAP) MigrateLegacyRoles(context.Context) ([]string, error) {
+	conn, err := d.service()
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	return d.migrateLegacyRoles(conn)
+}
+
+func (d *LDAP) migrateLegacyRoles(conn *ldap.Conn) ([]string, error) {
+	all, err := d.roleGroups(conn)
+	if err != nil {
+		return nil, err
+	}
+	legacy, ok := all.find(legacyAdminGroup)
+	if !ok {
+		return nil, nil
+	}
+	zero := normDN(d.userDN(d.cfg.AdminUser))
+	var move []string
+	for _, m := range legacy.members {
+		if normDN(m) != zero {
+			move = append(move, m)
+		}
+	}
+	if admin, ok := all.find(adminGroup); ok {
+		for _, m := range move {
+			if admin.norm[normDN(m)] {
+				continue
+			}
+			mod := ldap.NewModifyRequest(d.roleGroupDN(admin.name), nil)
+			mod.Add("member", []string{m})
+			if err := conn.Modify(mod); err != nil {
+				return nil, fmt.Errorf("ldap: add %s to %s: %w", m, admin.name, err)
+			}
+		}
+	} else if len(move) > 0 {
+		if err := d.addGroup(conn, adminGroup, move); err != nil {
+			return nil, err
+		}
+	}
+	if err := conn.Del(ldap.NewDelRequest(d.roleGroupDN(legacy.name), nil)); err != nil {
+		return nil, fmt.Errorf("ldap: delete group %s: %w", legacy.name, err)
+	}
+	return []string{fmt.Sprintf("rola %s zastąpiona rolą %s (przeniesione osoby: %d)", legacyAdminGroup, adminGroup, len(move))}, nil
 }
 
 // SetPasswordHash replaces a user's password (used to reset account 0).
@@ -377,10 +516,12 @@ type BootstrapResult struct {
 	Created []string
 	// AdminCreated is true when account 0 was created in this run.
 	AdminCreated bool
+	// Migrated describes data moved from an older layout (MigrateLegacyRoles).
+	Migrated []string
 }
 
-// Bootstrap makes sure the base entries, account 0 and the administrators
-// group exist. It never changes existing entries, so account 0's password is
+// Bootstrap makes sure the base entries and account 0 exist and migrates
+// the v0.4.x administrators group. It never changes existing entries, so account 0's password is
 // set only when the account is created (adminPasswordHash may be empty when
 // it already exists).
 func (d *LDAP) Bootstrap(_ context.Context, adminPasswordHash string) (BootstrapResult, error) {
@@ -422,20 +563,13 @@ func (d *LDAP) Bootstrap(_ context.Context, adminPasswordHash string) (Bootstrap
 		return r, err
 	}
 
-	// The administrators group exists from the start, with account 0 in it
-	// (groupOfNames needs at least one member).
-	group := ldap.NewAddRequest(d.roleGroupDN(RoleSuper), nil)
-	group.Attribute("objectClass", []string{"groupOfNames"})
-	group.Attribute("cn", []string{RoleSuper})
-	group.Attribute("description", []string{roleDescriptions[RoleSuper]})
-	group.Attribute("member", []string{d.userDN(d.cfg.AdminUser)})
-	created, err := addIfMissing(conn, group)
+	// Role groups are created with their first member; only the v0.4.x
+	// administrators group needs migrating.
+	migrated, err := d.migrateLegacyRoles(conn)
 	if err != nil {
 		return r, err
 	}
-	if created {
-		r.Created = append(r.Created, group.DN)
-	}
+	r.Migrated = migrated
 	return r, nil
 }
 

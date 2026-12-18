@@ -23,6 +23,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/password"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 )
 
@@ -281,9 +282,9 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, err = adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: adminUser})
 	wantCode(t, err, connect.CodeFailedPrecondition)
 
-	// With AASuper jan logs in and can create users.
-	upd, err := adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "jan", Roles: []string{directory.RoleSuper}})
-	if err != nil || !slices.Equal(upd.GetUser().GetRoles(), []string{directory.RoleSuper}) {
+	// With AAAdmin (any letter case) jan logs in and can create users.
+	upd, err := adminUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "jan", Roles: []string{"aaadmin"}})
+	if err != nil || !slices.Equal(upd.GetUser().GetRoles(), []string{rbac.AdminRole}) {
 		t.Fatalf("UpdateUserRoles = %v, %v", upd, err)
 	}
 	_, janUsers := clients(ts, login(t, ts, "jan", "jan-password-123"))
@@ -301,8 +302,11 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	if !slices.Equal(names, []string{"admin", "jan"}) {
 		t.Errorf("users = %v; want [admin jan]", names)
 	}
-	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{directory.RoleSuper}})
-	if err != nil || !slices.Equal(ola.GetUser().GetRoles(), []string{directory.RoleSuper}) {
+	// Only SuperAdmin grants AAAdmin.
+	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{rbac.AdminRole}})
+	wantCode(t, err, connect.CodePermissionDenied)
+	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123"})
+	if err != nil || len(ola.GetUser().GetRoles()) != 0 {
 		t.Fatalf("CreateUser(ola) by jan = %v, %v", ola, err)
 	}
 
@@ -316,7 +320,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 
 func TestUnconfiguredDirectory(t *testing.T) {
 	hash, _ := password.Hash("ewa-password-123")
-	ts := newServer(t, false, directory.User{Username: "ewa", PasswordHash: hash, Roles: []string{directory.RoleSuper}})
+	ts := newServer(t, false, directory.User{Username: "ewa", PasswordHash: hash, Groups: []string{rbac.AdminRole}})
 
 	// Only account 0 can log in, even if another account has a role.
 	authClient, _ := clients(ts, "")
@@ -331,7 +335,7 @@ func TestUnconfiguredDirectory(t *testing.T) {
 	dirClient := directoryClient(ts, token)
 	st, err := dirClient.GetDirectorySettings(t.Context(), &adminaxisv1.GetDirectorySettingsRequest{})
 	if err != nil || st.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED ||
-		!slices.Equal(st.GetSettings().GetAvailableRoles(), []string{directory.RoleSuper}) {
+		!slices.Equal(st.GetSettings().GetAvailableRoles(), []string{rbac.AdminRole}) {
 		t.Fatalf("GetDirectorySettings = %v, %v", st, err)
 	}
 	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{})

@@ -6,9 +6,8 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
 
-// UserService manages user accounts in the directory (in-memory for now,
-// OpenLDAP later). Every method requires a valid session; CreateUser
-// additionally requires an administrator.
+// UserService manages user accounts in the directory. Every method requires
+// a permission of the "users" module (see RoleService).
 service UserService {
   // ListUsers returns all user accounts.
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
@@ -34,12 +33,17 @@ message User {
   string email = 3;
   // When the account was created.
   google.protobuf.Timestamp create_time = 4;
-  // AdminAxis roles, e.g. "AASuper". Each role is a directory group of the
-  // same name. A user without roles is only visible and cannot log in.
+  // AdminAxis roles, e.g. "AAAdmin": directory groups of the same name that
+  // have a role definition (see RoleService). A user without roles is only
+  // visible and cannot log in.
   repeated string roles = 5;
   // True for account 0: the built-in administrator from the internal
-  // directory. It can always log in and has every permission.
+  // directory (role SuperAdmin). It can always log in and has every
+  // permission.
   bool account_zero = 6;
+  // Directory groups with the "AA" prefix that have no role definition in
+  // AdminAxis yet. They grant nothing; shown as a warning.
+  repeated string undefined_role_groups = 7;
 }
 
 message ListUsersRequest {}
@@ -62,8 +66,9 @@ message CreateUserRequest {
   string email = 3;
   // Initial password, at least 12 characters.
   string password = 4;
-  // AdminAxis roles to grant, e.g. "AASuper". Empty: the account is created
-  // but cannot log in to AdminAxis.
+  // AdminAxis roles to grant, e.g. "AARegistrar". Empty: the account is
+  // created but cannot log in to AdminAxis. AAAdmin can be granted only by
+  // SuperAdmin; other roles only by someone who has all their permissions.
   repeated string roles = 5;
 }
 
@@ -73,7 +78,8 @@ message CreateUserResponse {
 
 message UpdateUserRolesRequest {
   string username = 1;
-  // The complete new set of roles; empty removes all of them.
+  // The complete new set of roles; empty removes all of them. The same
+  // rules as in CreateUserRequest.roles apply to roles added and removed.
   repeated string roles = 2;
 }
 

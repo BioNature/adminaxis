@@ -122,6 +122,7 @@ func newWhoAmICmd() *cobra.Command {
 				return explain(err)
 			}
 			fmt.Printf("%s (%s) na %s, role: %s\n", res.GetUser().GetUsername(), res.GetUser().GetDisplayName(), cfg.Server, roleLabel(res.GetUser()))
+			fmt.Printf("Uprawnienia: %s\n", strings.Join(res.GetPermissions(), ", "))
 			if n := directoryNotice(cmd.Context()); n != "" {
 				fmt.Println(n)
 			}

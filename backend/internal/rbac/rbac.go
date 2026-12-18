@@ -1,0 +1,98 @@
+// Package rbac holds the AdminAxis permission model
+// (docs/architektura/plan-backendu.md, section 7, "Uprawnienia – model RBAC"):
+// modules and their permissions are defined here, in code, because only code
+// can check them; roles are data (Store) that administrators edit.
+package rbac
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Permissions of the Użytkownicy module. A new module adds its own list to
+// Modules; its permissions then appear in the panel to be chosen.
+const (
+	UsersView     = "users.view"
+	UsersCreate   = "users.create"
+	UsersSetRoles = "users.set_roles"
+	RolesView     = "roles.view"
+	RolesManage   = "roles.manage"
+)
+
+// Permission is one operation of a module.
+type Permission struct {
+	ID    string
+	Title string
+}
+
+// Module is a part of AdminAxis that permissions are granted for.
+type Module struct {
+	ID          string
+	Title       string
+	Permissions []Permission
+}
+
+// Modules is the permission catalogue, in display order.
+var Modules = []Module{
+	{ID: "users", Title: "Użytkownicy", Permissions: []Permission{
+		{UsersView, "Przeglądanie kont"},
+		{UsersCreate, "Zakładanie kont"},
+		{UsersSetRoles, "Nadawanie i odbieranie ról"},
+		{RolesView, "Przeglądanie ról"},
+		{RolesManage, "Tworzenie, zmiana i usuwanie ról"},
+	}},
+}
+
+// AllPermissions returns every permission identifier, in catalogue order.
+func AllPermissions() []string {
+	var out []string
+	for _, m := range Modules {
+		for _, p := range m.Permissions {
+			out = append(out, p.ID)
+		}
+	}
+	return out
+}
+
+// IsPermission reports whether id is a permission in the catalogue.
+func IsPermission(id string) bool { return slices.Contains(AllPermissions(), id) }
+
+// NormalizePermissions returns ps without duplicates, in catalogue order, and
+// the identifiers that are not in the catalogue.
+func NormalizePermissions(ps []string) (known, unknown []string) {
+	for _, id := range AllPermissions() {
+		if slices.Contains(ps, id) {
+			known = append(known, id)
+		}
+	}
+	for _, p := range ps {
+		if !IsPermission(p) && !slices.Contains(unknown, p) {
+			unknown = append(unknown, p)
+		}
+	}
+	return known, unknown
+}
+
+const (
+	// SuperAdmin is account 0's role. It is not a directory group, is never
+	// stored and cannot be granted to anyone else.
+	SuperAdmin = "SuperAdmin"
+	// AdminRole is the built-in role for people from the directory. It starts
+	// with every permission and only SuperAdmin may edit or grant it.
+	AdminRole = "AAAdmin"
+	// RolePrefix starts every role name, so directory groups that are roles
+	// are recognizable.
+	RolePrefix = "AA"
+)
+
+var roleNameRE = regexp.MustCompile(`^AA[A-Za-z0-9]{1,30}$`)
+
+// ValidRoleName reports whether name can name a role: "AA" followed by 1–30
+// letters or digits (it must also be a valid group name in AD and LDAP).
+func ValidRoleName(name string) bool { return roleNameRE.MatchString(name) }
+
+// HasRolePrefix reports whether a directory group name looks like a role.
+func HasRolePrefix(group string) bool {
+	return len(group) > len(RolePrefix) && strings.EqualFold(group[:len(RolePrefix)], RolePrefix)
+}

@@ -6,9 +6,8 @@
 import "package:connectrpc/connect.dart" as connect;
 import "user.pb.dart" as adminaxisv1user;
 
-/// UserService manages user accounts in the directory (in-memory for now,
-/// OpenLDAP later). Every method requires a valid session; CreateUser
-/// additionally requires an administrator.
+/// UserService manages user accounts in the directory. Every method requires
+/// a permission of the "users" module (see RoleService).
 abstract final class UserService {
   /// Fully-qualified name of the UserService service.
   static const name = 'adminaxis.v1.UserService';

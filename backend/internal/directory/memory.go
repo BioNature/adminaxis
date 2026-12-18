@@ -23,6 +23,7 @@ var _ Directory = (*Memory)(nil)
 func NewMemory(seed ...User) *Memory {
 	m := &Memory{users: make(map[string]User, len(seed))}
 	for _, u := range seed {
+		u.Groups = normalizeGroups(u.Groups)
 		m.users[u.Username] = u
 	}
 	return m
@@ -74,19 +75,51 @@ func (m *Memory) CreateUser(_ context.Context, user User) error {
 	if _, ok := m.users[user.Username]; ok {
 		return ErrAlreadyExists
 	}
-	user.Roles = normalizeRoles(user.Roles)
+	user.Groups = normalizeGroups(user.Groups)
 	m.users[user.Username] = user
 	return nil
 }
 
-func (m *Memory) SetRoles(_ context.Context, username string, roles []string) error {
+func (m *Memory) SetGroups(_ context.Context, username string, groups []string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u, ok := m.users[username]
 	if !ok {
 		return ErrNotFound
 	}
-	u.Roles = normalizeRoles(roles)
+	u.Groups = normalizeGroups(groups)
 	m.users[username] = u
+	return nil
+}
+
+func (m *Memory) RenameGroup(_ context.Context, from, to string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !strings.EqualFold(from, to) {
+		for _, u := range m.users {
+			if u.HasGroup(to) {
+				return ErrAlreadyExists
+			}
+		}
+	}
+	for name, u := range m.users {
+		if u.HasGroup(from) {
+			u.Groups = slices.DeleteFunc(slices.Clone(u.Groups), func(g string) bool { return strings.EqualFold(g, from) })
+			u.Groups = normalizeGroups(append(u.Groups, to))
+			m.users[name] = u
+		}
+	}
+	return nil
+}
+
+func (m *Memory) DeleteGroup(_ context.Context, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for n, u := range m.users {
+		if u.HasGroup(name) {
+			u.Groups = slices.DeleteFunc(slices.Clone(u.Groups), func(g string) bool { return strings.EqualFold(g, name) })
+			m.users[n] = u
+		}
+	}
 	return nil
 }

@@ -147,9 +147,15 @@ func explain(err error) error {
 				return errors.New("baza użytkowników nie jest jeszcze skonfigurowana – na razie może się logować tylko konto 0 (admin)")
 			case ce.Message() == "account has no AdminAxis role":
 				return errors.New("to konto nie ma żadnej roli AdminAxis – nie może się logować (rolę nadaje administrator)")
+			case strings.Contains(ce.Message(), "reserved for SuperAdmin"):
+				return errors.New("to może zrobić tylko SuperAdmin (konto 0, admin)")
+			case strings.Contains(ce.Message(), "only by SuperAdmin"):
+				return errors.New("rolę AAAdmin zmienia i nadaje tylko SuperAdmin (konto 0, admin)")
+			default:
+				return errors.New(translate(ce.Message()))
 			}
 		}
-		return errors.New("brak uprawnień (wymagane konto administratora)")
+		return errors.New("brak uprawnień")
 	case connect.CodeFailedPrecondition:
 		var ce *connect.Error
 		if errors.As(err, &ce) {
@@ -160,8 +166,10 @@ func explain(err error) error {
 				return errors.New("baza użytkowników jest już skonfigurowana (sprawdź: directory status); zmiana trybu to osobna migracja")
 			case strings.Contains(ce.Message(), "managed in the external directory"):
 				return errors.New("konta są zarządzane w katalogu zewnętrznym (AD / OpenLDAP), nie w AdminAxis")
-			case strings.Contains(ce.Message(), "account 0"):
+			case strings.Contains(ce.Message(), "its roles cannot be changed"):
 				return errors.New("konto 0 ma zawsze wszystkie uprawnienia – jego ról nie można zmieniać")
+			default:
+				return errors.New(translate(ce.Message()))
 			}
 		}
 		return err
@@ -176,7 +184,7 @@ func explain(err error) error {
 			switch ce.Message() {
 			case "user directory unavailable":
 				return errors.New("katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
-			case "session store unavailable":
+			case "session store unavailable", "role store unavailable":
 				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			}
 		}
@@ -196,7 +204,20 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^username must start .*`), `login musi zaczynać się małą literą i zawierać tylko a-z, 0-9, ".", "_" lub "-" (najwyżej 32 znaki)`},
 	{regexp.MustCompile(`^email is not a valid address$`), `nieprawidłowy adres e-mail`},
 	{regexp.MustCompile(`^password must have at least (\d+) characters$`), `hasło musi mieć co najmniej $1 znaków`},
-	{regexp.MustCompile(`^unknown role "(.*)" \(known: \[(.*)\]\)$`), `nieznana rola "$1" – dostępne: $2`},
+	{regexp.MustCompile(`^unknown role "(.*)" \(defined: \[(.*)\]\)$`), `nieznana rola "$1" – zdefiniowane: $2 (nowa rola: roles create)`},
+	{regexp.MustCompile(`^permission "(.*)" required$`), `brak uprawnienia "$1" – poproś administratora o odpowiednią rolę`},
+	{regexp.MustCompile(`^you may not grant or take away role "(.*)": .*`), `nie możesz nadać ani odebrać roli "$1" – ma uprawnienia, których sam nie masz`},
+	{regexp.MustCompile(`^role "(.*)" has permissions you do not have$`), `rola "$1" ma uprawnienia, których sam nie masz – nie możesz jej zmienić ani usunąć`},
+	{regexp.MustCompile(`^role "(.*)" not found$`), `nie ma roli "$1" (lista: roles list)`},
+	{regexp.MustCompile(`^role "(.*)" already exists$`), `rola "$1" już istnieje`},
+	{regexp.MustCompile(`^role name must be .*`), `nazwa roli to "AA" i 1–30 liter lub cyfr, np. AARegistrar`},
+	{regexp.MustCompile(`^unknown permission "(.*)" .*`), `nieznane uprawnienie "$1" (lista: roles permissions)`},
+	{regexp.MustCompile(`^only the built-in roles have all permissions.*`), `tylko role wbudowane mają wszystkie uprawnienia – wybierz konkretne (--permission)`},
+	{regexp.MustCompile(`^description is longer than (\d+) characters$`), `opis może mieć najwyżej $1 znaków`},
+	{regexp.MustCompile(`^built-in roles cannot be (deleted|renamed)$`), `roli wbudowanej nie można usunąć ani zmienić jej nazwy`},
+	{regexp.MustCompile(`^SuperAdmin is the role of account 0.*`), `SuperAdmin to rola konta 0 – nie można jej zmienić`},
+	{regexp.MustCompile(`^role "(.*)" has (\d+) members; .*`), `rolę "$1" ma $2 os. – żeby ją usunąć i im odebrać, dodaj --force`},
+	{regexp.MustCompile(`^a directory group named "(.*)" already exists$`), `w katalogu jest już grupa "$1" – wybierz inną nazwę`},
 	{regexp.MustCompile(`^username and password are required$`), `podaj login i hasło`},
 }
 

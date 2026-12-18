@@ -54,8 +54,8 @@ var (
 type DirectoryServiceClient interface {
 	// GetDirectorySettings returns the configured user directory.
 	GetDirectorySettings(context.Context, *v1.GetDirectorySettingsRequest) (*v1.GetDirectorySettingsResponse, error)
-	// ConfigureDirectory chooses the user directory. It can be called once;
-	// changing the mode later is a separate migration.
+	// ConfigureDirectory chooses the user directory (SuperAdmin only). It can
+	// be called once; changing the mode later is a separate migration.
 	ConfigureDirectory(context.Context, *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error)
 }
 
@@ -69,8 +69,8 @@ func NewDirectoryServiceClient(client *connect.Client) DirectoryServiceClient {
 type DirectoryServiceHandler interface {
 	// GetDirectorySettings returns the configured user directory.
 	GetDirectorySettings(context.Context, *v1.GetDirectorySettingsRequest) (*v1.GetDirectorySettingsResponse, error)
-	// ConfigureDirectory chooses the user directory. It can be called once;
-	// changing the mode later is a separate migration.
+	// ConfigureDirectory chooses the user directory (SuperAdmin only). It can
+	// be called once; changing the mode later is a separate migration.
 	ConfigureDirectory(context.Context, *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error)
 }
 

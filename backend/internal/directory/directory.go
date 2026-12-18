@@ -13,8 +13,9 @@ import (
 var (
 	// ErrNotFound is returned when a user does not exist.
 	ErrNotFound = errors.New("directory: user not found")
-	// ErrAlreadyExists is returned when creating a user whose username is taken.
-	ErrAlreadyExists = errors.New("directory: user already exists")
+	// ErrAlreadyExists is returned when creating a user whose username is
+	// taken, or renaming a group onto an existing one.
+	ErrAlreadyExists = errors.New("directory: already exists")
 	// ErrInvalidCredentials is returned by Authenticate for an unknown user
 	// and for a wrong password alike.
 	ErrInvalidCredentials = errors.New("directory: invalid username or password")
@@ -28,8 +29,10 @@ type User struct {
 	// PasswordHash is an encoded argon2id hash (see package password). It is
 	// set when creating a user; directories never return it.
 	PasswordHash string
-	// Roles are the AdminAxis roles (see roles.go), from directory groups.
-	Roles []string
+	// Groups are the user's directory groups whose names start with "AA"
+	// (role groups, see roles.go). Package rbac matches them against the
+	// role definitions.
+	Groups []string
 	// AccountZero marks the built-in administrator of the internal directory.
 	AccountZero bool
 	CreatedAt   time.Time
@@ -45,9 +48,17 @@ type Directory interface {
 	GetUser(ctx context.Context, username string) (User, error)
 	// ListUsers returns all users sorted by username.
 	ListUsers(ctx context.Context) ([]User, error)
-	// CreateUser adds a user with user.Roles, or returns ErrAlreadyExists.
+	// CreateUser adds a user in user.Groups, or returns ErrAlreadyExists.
 	CreateUser(ctx context.Context, user User) error
-	// SetRoles replaces a user's roles (unknown roles are ignored), or
-	// returns ErrNotFound.
-	SetRoles(ctx context.Context, username string, roles []string) error
+	// SetGroups makes the user a member of exactly these role groups
+	// (creating missing groups), or returns ErrNotFound. Groups without
+	// the "AA" prefix are ignored and never changed.
+	SetGroups(ctx context.Context, username string, groups []string) error
+	// RenameGroup renames a role group (a role was renamed). A missing
+	// group is not an error; an existing group with the new name is
+	// ErrAlreadyExists.
+	RenameGroup(ctx context.Context, from, to string) error
+	// DeleteGroup removes a role group (a role was deleted). A missing group
+	// is not an error.
+	DeleteGroup(ctx context.Context, name string) error
 }

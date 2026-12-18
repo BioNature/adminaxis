@@ -157,14 +157,14 @@ Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
 Baza użytkowników nie jest jeszcze skonfigurowana.
 adminaxis> directory setup internal
 Wybrano tryb 1 – wewnętrzna baza OpenLDAP.
-adminaxis> users create jan --name "Jan Kowalski" --role AASuper
+adminaxis> users create jan --name "Jan Kowalski" --role AAAdmin
 Nowe hasło dla jan:
 Powtórz hasło:
-Utworzono konto jan, role: AASuper
+Utworzono konto jan, role: AAAdmin
 adminaxis> users list
-LOGIN  NAZWA                    E-MAIL  ROLE     UTWORZONO
-admin  Konto 0 (administrator)  -       konto 0  2026-12-17 15:12
-jan    Jan Kowalski             -       AASuper  2026-12-17 15:14
+LOGIN  NAZWA                    E-MAIL  ROLE                  UTWORZONO
+admin  Konto 0 (administrator)  -       SuperAdmin (konto 0)  2026-12-17 15:12
+jan    Jan Kowalski             -       AAAdmin               2026-12-17 15:14
 adminaxis> exit
 ```
 
@@ -178,15 +178,19 @@ Gotowe.
 
 ### Role
 
-Uprawnienia w AdminAxis nadają **role**, czyli grupy o stałych nazwach. Na razie jest jedna:
+Uprawnienia w AdminAxis nadają **role**. Rola to nazwa z przedrostkiem `AA` i zestaw uprawnień (np. „Przeglądanie kont”, „Zakładanie kont”); osoba ma rolę, gdy należy do grupy katalogu o tej samej nazwie. Kilka ról = suma uprawnień.
 
 | Rola | Znaczenie |
 |---|---|
-| `AASuper` | administrator AdminAxis |
+| **SuperAdmin** | tylko konto 0 (`admin`): wszystkie uprawnienia oraz wybór trybu bazy użytkowników i zarządzanie rolą `AAAdmin`. Nie da się go nadać nikomu innemu. |
+| **`AAAdmin`** | administratorzy: wszystkie uprawnienia, także modułów dodanych później. Nadaje ją i zmienia tylko SuperAdmin. |
+| własne, np. `AARegistrar` | tworzy administrator: `roles create AARegistrar --permission users.view,users.create` |
 
 - Konto **bez roli** jest widoczne na liście, ale **nie może się logować** do AdminAxis.
-- Nadanie / odebranie roli: `users set-roles jan AASuper` / `users set-roles jan`. Odebranie roli kończy otwartą sesję od razu.
-- Konto 0 (`admin`) ma zawsze wszystkie uprawnienia – jego ról się nie zmienia.
+- Nadanie / odebranie roli: `users set-roles jan AARegistrar` / `users set-roles jan`. Odebranie roli (albo jej usunięcie) kończy otwartą sesję od razu.
+- Nikt nie nada, nie zmieni ani nie usunie roli, która ma uprawnienia, jakich sam nie ma.
+- Lista ról: `roles list`, szczegóły: `roles show AARegistrar`, wszystkie uprawnienia: `roles permissions`.
+- Po aktualizacji z wersji 0.4–0.5 dawna rola `AASuper` sama zmienia się w `AAAdmin` (osoby zachowują dostęp).
 
 ### Konsola w skrócie
 
@@ -351,4 +355,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** – v0.3.1 | ✅ czysta instalacja bez Traefika (porty 80/443 zamknięte); instalacja z Traefikiem zaktualizowana – Traefik usunięty, konta zostają; uszkodzony (pusty) `ldap.json` po twardym wyłączeniu VM – `ldap repair` odtwarza konfigurację w 3 s, konta i hasła zostają |
 | VM KVM, **Rocky Linux 9.9** – v0.4.0 (role, wybór trybu) | ✅ aktualizacja instalacji z kontami: stan „nieskonfigurowany”, logować może się tylko konto 0; `directory setup internal`; stare konto bez roli nie loguje się; nadanie `AASuper` w OpenLDAP – logowanie działa; nowe konto bez roli – logowanie odrzucone; tryb zapamiętany po restarcie usługi |
 | VM KVM, **Rocky Linux 9.9** – v0.5.0 (**PostgreSQL**) | ✅ czysta instalacja w 3 min (k3s, OpenLDAP, PostgreSQL; baza zajmuje ok. 45 MB RAM); aktualizacja instalacji z kontami – baza utworzona, schemat zaktualizowany przy starcie; **sesja przetrwała restart usługi i restart całej VM** (AdminAxis czeka na bazę); `db deploy` na działającej bazie nic nie zmienia; usunięty kontener bazy – instalator sam naprawia, sesje zostają; uszkodzony `db.json` – odtworzony z nowym hasłem, sesje zostają; połączenie tylko przez TLS z weryfikacją certyfikatu, administrator bazy bez dostępu z sieci; odinstalowanie usuwa bazę i obrazy |
+| VM KVM, **Rocky Linux 9.9** – v0.6.0 (**role i uprawnienia, RBAC**) | ✅ aktualizacja instalacji z kontami: rola `AASuper` sama zamieniona na `AAAdmin` (2 osoby), sesja sprzed aktualizacji działa dalej; własna rola `AARegistrar` daje tylko swoje uprawnienia (lista i zakładanie kont tak, nadawanie ról, role i wybór trybu – odmowa); `AAAdmin` nie nada `AAAdmin` ani jej nie zmieni; zmiana nazwy roli – osoby ją zachowują; usunięcie roli w użyciu wymaga `--force` i od razu kończy sesje; role wbudowane chronione; role zostają po restarcie usługi |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

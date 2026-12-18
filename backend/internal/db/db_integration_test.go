@@ -2,16 +2,21 @@ package db_test
 
 import (
 	"crypto/x509"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
+	"github.com/BioNature/adminaxis/backend/internal/rbac"
 )
 
 // TestPostgresIntegration runs PostgreSQL configured exactly as in k3s
@@ -162,6 +167,8 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 		t.Error("expired session still valid")
 	}
 
+	testRoles(t, pool)
+
 	// Wrong CA or wrong password: refused; never a fallback without TLS.
 	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
 	badCA := settings
@@ -185,4 +192,58 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 		t.Errorf("superuser over the network: %v; want refused by pg_hba.conf", err)
 	}
 	p.Close()
+}
+
+func testRoles(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	roles := db.NewRoles(pool)
+	list, err := roles.List(ctx)
+	if err != nil || len(list) != 1 || list[0].Name != rbac.AdminRole || !list[0].AllPermissions || !list[0].Builtin {
+		t.Fatalf("roles after migration = %+v, %v; want only built-in AAAdmin", list, err)
+	}
+	reg := rbac.Role{Name: "AARegistrar", Description: "Sekretariat", Permissions: []string{rbac.UsersView, rbac.UsersCreate}}
+	if err := roles.Create(ctx, reg); err != nil {
+		t.Fatal(err)
+	}
+	if err := roles.Create(ctx, rbac.Role{Name: "AAREGISTRAR"}); !errors.Is(err, rbac.ErrExists) {
+		t.Fatalf("same name, other case: %v; want ErrExists", err)
+	}
+	if err := roles.Create(ctx, rbac.Role{Name: "Kierownicy"}); err == nil {
+		t.Fatal("name without AA prefix accepted by the database")
+	}
+	// A permission of a module that is not installed survives edits.
+	if _, err := pool.Exec(ctx, "INSERT INTO role_permissions VALUES ('AARegistrar', 'sms.send')"); err != nil {
+		t.Fatal(err)
+	}
+	reg.Name, reg.Permissions = "AASekretariat", []string{rbac.UsersView}
+	if err := roles.Update(ctx, "aaREGISTRAR", reg); err != nil {
+		t.Fatal(err)
+	}
+	if err := roles.Update(ctx, "AASekretariat", rbac.Role{Name: "AAAdmin"}); !errors.Is(err, rbac.ErrExists) {
+		t.Fatalf("rename onto AAAdmin: %v", err)
+	}
+	if err := roles.Update(ctx, "AABrak", reg); !errors.Is(err, rbac.ErrNotFound) {
+		t.Fatalf("update missing role: %v", err)
+	}
+	list, _ = roles.List(ctx)
+	got, ok := rbac.Find(list, "AASekretariat")
+	if !ok || got.Description != "Sekretariat" || !slices.Equal(got.Permissions, []string{rbac.UsersView}) || got.Builtin {
+		t.Fatalf("after update: %+v", list)
+	}
+	var kept []string
+	if err := pool.QueryRow(ctx, "SELECT array_agg(permission ORDER BY permission) FROM role_permissions WHERE role = 'AASekretariat'").Scan(&kept); err != nil ||
+		!slices.Equal(kept, []string{"sms.send", rbac.UsersView}) {
+		t.Fatalf("stored permissions = %v, %v", kept, err)
+	}
+	if err := roles.Delete(ctx, "aasekretariat"); err != nil {
+		t.Fatal(err)
+	}
+	if err := roles.Delete(ctx, "AASekretariat"); !errors.Is(err, rbac.ErrNotFound) {
+		t.Fatalf("second delete: %v", err)
+	}
+	var orphans int
+	_ = pool.QueryRow(ctx, "SELECT count(*) FROM role_permissions").Scan(&orphans)
+	if orphans != 0 {
+		t.Errorf("%d permissions left after deleting the role", orphans)
+	}
 }

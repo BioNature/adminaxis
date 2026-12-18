@@ -35,6 +35,13 @@ const User$json = {
     },
     {'1': 'roles', '3': 5, '4': 3, '5': 9, '10': 'roles'},
     {'1': 'account_zero', '3': 6, '4': 1, '5': 8, '10': 'accountZero'},
+    {
+      '1': 'undefined_role_groups',
+      '3': 7,
+      '4': 3,
+      '5': 9,
+      '10': 'undefinedRoleGroups'
+    },
   ],
 };
 
@@ -43,7 +50,8 @@ final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'CgRVc2VyEhoKCHVzZXJuYW1lGAEgASgJUgh1c2VybmFtZRIhCgxkaXNwbGF5X25hbWUYAiABKA'
     'lSC2Rpc3BsYXlOYW1lEhQKBWVtYWlsGAMgASgJUgVlbWFpbBI7CgtjcmVhdGVfdGltZRgEIAEo'
     'CzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWUSFAoFcm9sZXMYBSADKA'
-    'lSBXJvbGVzEiEKDGFjY291bnRfemVybxgGIAEoCFILYWNjb3VudFplcm8=');
+    'lSBXJvbGVzEiEKDGFjY291bnRfemVybxgGIAEoCFILYWNjb3VudFplcm8SMgoVdW5kZWZpbmVk'
+    'X3JvbGVfZ3JvdXBzGAcgAygJUhN1bmRlZmluZWRSb2xlR3JvdXBz');
 
 @$core.Deprecated('Use listUsersRequestDescriptor instead')
 const ListUsersRequest$json = {
