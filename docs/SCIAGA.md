@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.1). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -12,7 +12,7 @@ sudo grep ADMINAXIS_ADMIN_PASSWORD /etc/adminaxis/adminaxis.env
 
 - Plik może czytać tylko root (prawa `600`) i tak ma zostać – nie kopiuj hasła do zwykłych plików.
 - To jest hasło **z instalacji**. Jeśli zmienisz je poleceniem `ldap reset-admin-password` (punkt 6), plik dalej pokazuje stare hasło.
-- Zapomniałeś hasła? `sudo adminaxis ldap reset-admin-password` ustawia nowe.
+- Zapomniałeś hasła? `adminaxis ldap reset-admin-password` ustawia nowe.
 
 ## 1. Aktualizacja do najnowszej wersji
 
@@ -99,14 +99,15 @@ whoami                                        # Twoje role i uprawnienia
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
 
-## 6. OpenLDAP (stan i logi po zalogowaniu; naprawy przez sudo)
+## 6. OpenLDAP (na serwerze bez sudo dla grupy adminaxis)
+
+Instalator dopisał Twoje konto do grupy `adminaxis`, więc wpisujesz te polecenia bez `sudo` i bez logowania. Inne konto: `sudo usermod -aG adminaxis LOGIN`.
 
 ```bash
-ldap status                                # w konsoli, po zalogowaniu (bez sudo): stan kontenera, konto 0
-ldap logs --tail 50                        # logi OpenLDAP
-sudo adminaxis ldap status                 # to samo na serwerze bez logowania – gdy AdminAxis nie działa
-sudo adminaxis ldap repair                 # naprawa / ponowne wdrożenie, dane zostają
-sudo adminaxis ldap reset-admin-password   # nowe hasło konta 0
+adminaxis ldap status                      # stan kontenera, konto 0 (działa też, gdy AdminAxis nie działa)
+adminaxis ldap logs --tail 50              # logi OpenLDAP
+adminaxis ldap repair                      # naprawa / ponowne wdrożenie, dane zostają
+adminaxis ldap reset-admin-password        # nowe hasło konta 0
 ```
 
 Test awarii (dane powinny przetrwać):
@@ -114,17 +115,16 @@ Test awarii (dane powinny przetrwać):
 ```bash
 sudo k3s kubectl -n adminaxis-system delete statefulset openldap
 adminaxis users list                       # błąd: katalog niedostępny
-sudo adminaxis ldap repair
+adminaxis ldap repair
 adminaxis users list                       # wszystko wraca
 ```
 
-## 6a. Baza danych PostgreSQL (stan i logi po zalogowaniu; naprawa przez sudo)
+## 6a. Baza danych PostgreSQL (na serwerze bez sudo dla grupy adminaxis)
 
 ```bash
-db status                                  # w konsoli (bez sudo): stan, szyfrowane połączenie, wersja schematu, aktywne sesje
-db logs --tail 50                          # logi PostgreSQL
-sudo adminaxis db status                   # to samo na serwerze bez logowania
-sudo adminaxis db repair                   # naprawa, dane zostają
+adminaxis db status                        # stan, szyfrowane połączenie, wersja schematu, aktywne sesje
+adminaxis db logs --tail 50                # logi PostgreSQL
+adminaxis db repair                        # naprawa, dane zostają
 ```
 
 Test: sesja przetrwa restart. Zaloguj się (`adminaxis login`), potem `sudo systemctl restart adminaxis` albo nawet `sudo reboot` – po chwili `adminaxis whoami` działa bez ponownego logowania.
@@ -134,7 +134,7 @@ Test awarii bazy:
 ```bash
 sudo k3s kubectl -n adminaxis-system delete statefulset postgres
 adminaxis whoami                           # błąd: baza danych nie odpowiada
-sudo adminaxis db repair
+adminaxis db repair
 adminaxis whoami                           # działa, sesja została
 ```
 

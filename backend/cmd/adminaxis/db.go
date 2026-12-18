@@ -10,7 +10,8 @@ import (
 )
 
 // The "db" repairs work on the server itself, as root, without the API, like
-// the "ldap" ones: they must work when the database is broken. status and
+// the "ldap" ones: they must work when the database is broken. Members of the
+// "adminaxis" group run them without typing sudo (operator.go); status and
 // logs also work through the API for logged-in people (services.go).
 
 func newDBCmd() *cobra.Command {
@@ -19,10 +20,10 @@ func newDBCmd() *cobra.Command {
 		Short: "Baza danych PostgreSQL: stan, logi i naprawa",
 		Long: `Baza danych AdminAxis (PostgreSQL w k3s): sesje i role.
 
-status i logs działają po zalogowaniu, bez sudo (uprawnienie system.view).
-Naprawa (repair) działa tylko na serwerze, przez sudo, bez logowania – także
-wtedy, gdy baza albo AdminAxis nie działa:
-  sudo adminaxis db repair`,
+Na serwerze konto z grupy adminaxis używa wszystkich tych poleceń bez sudo
+i bez logowania – także wtedy, gdy baza albo AdminAxis nie działa:
+  adminaxis db repair
+Poza tym status i logs działają po zalogowaniu (uprawnienie system.view).`,
 	}
 	cmd.AddCommand(newServiceStatusCmd(dbService), newServiceLogsCmd(dbService), newDBRepairCmd(), newDBDeployCmd())
 	return cmd
@@ -95,7 +96,11 @@ certyfikat, jeśli trzeba, ustawia hasło połączenia, restartuje kontener i
 sprawdza, czy działa. Dane w bazie zostają bez zmian.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
+			if archive == "" {
+				if done, err := asOperator("db", "repair"); done {
+					return err
+				}
+			} else if err := requireRoot(); err != nil {
 				return err
 			}
 			// A missing or damaged configuration is rebuilt by Deploy.

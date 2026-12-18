@@ -296,21 +296,27 @@ Sesja `adminaxis login` jest zapisywana osobno dla każdego konta systemowego (`
 Hasło konta 0 jest w OpenLDAP. Zmienisz je na serwerze, bez logowania do AdminAxis (działa też, gdy hasło zginęło):
 
 ```bash
-sudo adminaxis ldap reset-admin-password
+adminaxis ldap reset-admin-password
 ```
 
 Polecenie dwa razy zapyta o nowe hasło (co najmniej 12 znaków). Hasło w `/etc/adminaxis/adminaxis.env` to tylko hasło **początkowe** z instalacji – po zmianie jest nieaktualne.
 
 ### Katalog użytkowników (OpenLDAP) – stan i naprawa
 
-`ldap status` i `ldap logs` działają w konsoli po zalogowaniu, **bez sudo** (uprawnienie `system.view`, ma je rola AAAdmin). Naprawy działają tylko lokalnie na serwerze, przez `sudo`, także gdy logowanie nie działa – wtedy również stan i logi sprawdzisz przez `sudo adminaxis ldap status`.
+Na serwerze te polecenia działają **bez sudo i bez logowania** dla kont z grupy `adminaxis` – także wtedy, gdy logowanie albo cały AdminAxis nie działa. Instalator zakłada tę grupę i dopisuje do niej konto, z którego go uruchomiono. Inne konto dodasz tak (zmiana działa od razu):
+
+```bash
+sudo usermod -aG adminaxis LOGIN
+```
+
+Członkostwo w grupie to w praktyce pełna władza nad tym serwerem (naprawy sięgają do k3s i plików z hasłami) – dodawaj tylko zaufanych administratorów. Grupa nie daje uprawnień w samym AdminAxis: zarządzanie użytkownikami i rolami nadal wymaga zalogowania. Bez grupy te same polecenia działają przez `sudo adminaxis …`. Dodatkowo `ldap status` i `ldap logs` działają po zalogowaniu z każdego komputera (uprawnienie `system.view`, ma je rola AAAdmin).
 
 | Polecenie | Co robi |
 |---|---|
-| `ldap status` (albo `sudo adminaxis ldap status`) | stan kontenera i dysku, test połączenia, liczba kont, czy istnieje konto 0 |
-| `ldap logs` (albo `sudo adminaxis ldap logs`) | ostatnie logi OpenLDAP (`--tail 300` – więcej) |
-| `sudo adminaxis ldap repair` | ponownie wdraża OpenLDAP, odnawia certyfikat, restartuje kontener; **konta i hasła zostają** |
-| `sudo adminaxis ldap reset-admin-password` | nowe hasło konta 0; jeśli konta 0 brakuje – tworzy je |
+| `adminaxis ldap status` | stan kontenera i dysku, test połączenia, liczba kont, czy istnieje konto 0 |
+| `adminaxis ldap logs` | ostatnie logi OpenLDAP (`--tail 300` – więcej) |
+| `adminaxis ldap repair` | ponownie wdraża OpenLDAP, odnawia certyfikat, restartuje kontener; **konta i hasła zostają** |
+| `adminaxis ldap reset-admin-password` | nowe hasło konta 0; jeśli konta 0 brakuje – tworzy je |
 
 OpenLDAP nie jest wystawiony na zewnątrz VM: przyjmuje tylko szyfrowane połączenia (LDAPS) z wnętrza serwera.
 
@@ -318,13 +324,13 @@ Z sieci widać tylko port **8443** (AdminAxis) i **22** (SSH). Traefik – wbudo
 
 ### Baza danych (PostgreSQL) – stan i naprawa
 
-Tak jak przy OpenLDAP: stan i logi po zalogowaniu bez `sudo`, naprawa lokalnie przez `sudo`.
+Tak jak przy OpenLDAP: na serwerze bez `sudo` dla grupy `adminaxis`, stan i logi także po zalogowaniu.
 
 | Polecenie | Co robi |
 |---|---|
-| `db status` (albo `sudo adminaxis db status`) | stan kontenera i dysku, test szyfrowanego połączenia, wersja schematu bazy, liczba aktywnych sesji |
-| `db logs` (albo `sudo adminaxis db logs`) | ostatnie logi PostgreSQL (`--tail 300` – więcej) |
-| `sudo adminaxis db repair` | ponownie wdraża bazę, odnawia certyfikat, ustawia hasło połączenia, restartuje kontener; **dane zostają** |
+| `adminaxis db status` | stan kontenera i dysku, test szyfrowanego połączenia, wersja schematu bazy, liczba aktywnych sesji |
+| `adminaxis db logs` | ostatnie logi PostgreSQL (`--tail 300` – więcej) |
+| `adminaxis db repair` | ponownie wdraża bazę, odnawia certyfikat, ustawia hasło połączenia, restartuje kontener; **dane zostają** |
 
 Baza przyjmuje tylko szyfrowane połączenia (TLS) i tylko od AdminAxis; konto administratora bazy nie loguje się przez sieć w ogóle. Struktura bazy jest aktualizowana automatycznie przy starcie nowej wersji AdminAxis.
 
@@ -381,10 +387,10 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | „port 8443 jest zajęty” | inna usługa używa portu | zatrzymaj ją albo zmień `ADMINAXIS_ADDR` w `/etc/adminaxis/adminaxis.env` |
 | błąd certyfikatu po zmianie adresu IP | certyfikat zawiera adresy z dnia instalacji | `sudo rm -r /var/lib/adminaxis/tls && sudo systemctl restart adminaxis` (powstanie nowy) |
 | w `ldap logs` co ~10 s wpisy `BIND anonymous` / `err=48 … anonymous bind disallowed` | to sprawdzanie stanu przez k3s: łączy się przez LDAPS bez logowania, OpenLDAP odmawia – i tak ma być | nic, to normalne |
-| logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `sudo adminaxis ldap status`, potem `sudo adminaxis ldap repair`; szczegóły: `sudo adminaxis ldap logs` |
-| AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `sudo adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
-| zapomniane hasło konta 0 | – | `sudo adminaxis ldap reset-admin-password` |
-| „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `sudo adminaxis ldap status` i `sudo adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
+| logowanie: „katalog użytkowników (OpenLDAP) nie odpowiada” | kontener OpenLDAP nie działa | `adminaxis ldap status`, potem `adminaxis ldap repair`; szczegóły: `adminaxis ldap logs` |
+| AdminAxis nie startuje po nagłym wyłączeniu VM; w `journalctl -u adminaxis`: „…ldap.json: unexpected end of JSON input” | plik konfiguracji uszkodzony przy zaniku zasilania (wersje do v0.3.0) | `adminaxis ldap repair` – odtwarza konfigurację, konta zostają. Od v0.3.1 pliki są zapisywane odpornie na zanik prądu |
+| zapomniane hasło konta 0 | – | `adminaxis ldap reset-admin-password` |
+| „wdrożenie OpenLDAP nie powiodło się” w instalatorze | zwykle za mało pamięci albo miejsca | `adminaxis ldap status` i `adminaxis ldap logs`, po usunięciu przyczyny uruchom instalator ponownie |
 | brak adresu IP w Proxmoxie (Summary → IPs) | wyłączona opcja agenta | VM → **Options → QEMU Guest Agent → Enabled**, potem restart VM |
 
 ## 7. Co zostało przetestowane
@@ -403,5 +409,6 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** – v0.5.0 (**PostgreSQL**) | ✅ czysta instalacja w 3 min (k3s, OpenLDAP, PostgreSQL; baza zajmuje ok. 45 MB RAM); aktualizacja instalacji z kontami – baza utworzona, schemat zaktualizowany przy starcie; **sesja przetrwała restart usługi i restart całej VM** (AdminAxis czeka na bazę); `db deploy` na działającej bazie nic nie zmienia; usunięty kontener bazy – instalator sam naprawia, sesje zostają; uszkodzony `db.json` – odtworzony z nowym hasłem, sesje zostają; połączenie tylko przez TLS z weryfikacją certyfikatu, administrator bazy bez dostępu z sieci; odinstalowanie usuwa bazę i obrazy |
 | VM KVM, **Rocky Linux 9.9** – v0.6.0 (**role i uprawnienia, RBAC**) | ✅ aktualizacja instalacji z kontami: rola `AASuper` sama zamieniona na `AAAdmin` (2 osoby), sesja sprzed aktualizacji działa dalej; własna rola `AARegistrar` daje tylko swoje uprawnienia (lista i zakładanie kont tak, nadawanie ról, role i wybór trybu – odmowa); `AAAdmin` nie nada `AAAdmin` ani jej nie zmieni; zmiana nazwy roli – osoby ją zachowują; usunięcie roli w użyciu wymaga `--force` i od razu kończy sesje; role wbudowane chronione; role zostają po restarcie usługi |
 | VM KVM, **Rocky Linux 9.9** + **Windows Server 2019** (AD, AD CS) – v0.7.0 (**tryb 2: Active Directory**) | ✅ podłączenie przez LDAPS z certyfikatem CA firmy; przed zapisem czytelne błędy: nieznane CA, zła nazwa w certyfikacie, złe hasło konta serwisowego, brak gałęzi startowej; logowanie osób z AD (rola z grupy bezpośrednio i przez grupę zagnieżdżoną); konto wyłączone, z wymuszoną zmianą hasła i zablokowane po 5 błędnych hasłach – osobne komunikaty; konto poza gałęzią startową i login z domeną – odmowa; konto `admin` z AD nie loguje się jako konto 0; grupa `AAAdmin` spoza gałęzi nie daje roli; odebranie grupy w AD kończy sesję po ok. 1 min; rola bez grupy oznaczona w `roles list`; zakładanie kont i nadawanie ról odrzucone; gdy AD nie odpowiada – konto 0 działa; tryb i połączenie zostają po restarcie usługi; hasło konta serwisowego tylko w pliku roota, nie w dzienniku |
-| VM KVM, **Rocky Linux 9.9** – v0.8.0 (**konsola: poziomy i widoczność**) | ✅ przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; konto z rolą AAUser widzi tylko `users list/show` (bez `roles`, `db`, `ldap`, ustawień katalogu); AAAdmin widzi `db/ldap status` i `logs` bez `sudo`, ale nie naprawy; poziomy `adminaxis(users)>`, `exit`/`end`; polskie komunikaty o brakujących argumentach; `sudo adminaxis db status` działa bez logowania |
+| VM KVM, **Rocky Linux 9.9** – v0.8.0 (**konsola: poziomy i widoczność**) | ✅ przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; konto z rolą AAUser widzi tylko `users list/show` (bez `roles`, `db`, `ldap`, ustawień katalogu); AAAdmin widzi `db/ldap status` i `logs` bez `sudo`, ale nie naprawy; poziomy `adminaxis(users)>`, `exit`/`end`; polskie komunikaty o brakujących argumentach; `adminaxis db status` działa bez logowania |
+| VM KVM, **Rocky Linux 9.9** – v0.8.1 (**grupa `adminaxis`**) | ✅ konto spoza wheel, tylko w grupie `adminaxis`: `db status`, `ldap logs`, `ldap repair` bez `sudo` i bez logowania; `ldap deploy` i inne argumenty odrzucone przez regułę sudo; w konsoli przed zalogowaniem widzi tylko `ldap`/`db` (bez `deploy`) i `login`; konto bez grupy dostaje wskazówkę `usermod`/`sudo` |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

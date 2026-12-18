@@ -31,7 +31,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := newRootCmd(false).ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "Błąd:", err)
+		if err != errReported {
+			fmt.Fprintln(os.Stderr, "Błąd:", err)
+		}
 		os.Exit(1)
 	}
 }

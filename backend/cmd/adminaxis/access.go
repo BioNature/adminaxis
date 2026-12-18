@@ -15,8 +15,9 @@ import (
 //	public    – also before logging in
 //	perm:X    – logged in with permission X (SuperAdmin has all)
 //	super     – account 0 only
-//	root      – only as root on the server (sudo): local repairs
-//	perm:X|root – either
+//	operator  – on the server, for a member of the "adminaxis" group or root
+//	root      – only as root (sudo): what the installer does
+//	perm:X|operator – either
 //
 // A command not listed needs only a login. A group (e.g. "users") is shown
 // when any of its commands is.
@@ -41,14 +42,14 @@ var commandAccess = map[string]string{
 	"directory setup internal": "super",
 	"directory setup ad":       "super",
 
-	"ldap status":               "perm:system.view|root",
-	"ldap logs":                 "perm:system.view|root",
-	"ldap repair":               "root",
+	"ldap status":               "perm:system.view|operator",
+	"ldap logs":                 "perm:system.view|operator",
+	"ldap repair":               "operator",
 	"ldap deploy":               "root",
-	"ldap reset-admin-password": "root",
-	"db status":                 "perm:system.view|root",
-	"db logs":                   "perm:system.view|root",
-	"db repair":                 "root",
+	"ldap reset-admin-password": "operator",
+	"db status":                 "perm:system.view|operator",
+	"db logs":                   "perm:system.view|operator",
+	"db repair":                 "operator",
 	"db deploy":                 "root",
 }
 
@@ -66,6 +67,7 @@ var commandArgs = map[string]string{
 type accessState struct {
 	loggedIn    bool
 	accountZero bool
+	operator    bool // member of the "adminaxis" group on this server
 	root        bool
 	perms       []string
 }
@@ -93,6 +95,8 @@ func (s accessState) allowed(c *cobra.Command) bool {
 		switch {
 		case alt == "root":
 			ok = ok || s.root
+		case alt == "operator":
+			ok = ok || s.root || s.operator
 		case !s.loggedIn:
 		case alt == "":
 			ok = true

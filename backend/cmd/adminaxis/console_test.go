@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -84,6 +85,8 @@ func TestConsoleVisibility(t *testing.T) {
 	}{
 		{"before login", accessState{}, nil, "", []string{"end ", "exit ", "help ", "login "}},
 		{"before login as root: emergency tools", accessState{root: true}, nil, "ldap ", []string{"deploy ", "logs ", "repair ", "reset-admin-password ", "status "}},
+		{"group adminaxis, not logged in: service tools, no deploy", accessState{operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
+		{"group adminaxis, not logged in: no users", accessState{operator: true}, nil, "", []string{"db ", "end ", "exit ", "help ", "ldap ", "login "}},
 		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
 		{"AAUser in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
 		{"AAAdmin: service status, no repairs", accessState{loggedIn: true, perms: []string{"users.view", "roles.view", "system.view"}}, nil, "db ", []string{"logs ", "status "}},
@@ -195,5 +198,29 @@ func TestTranslate(t *testing.T) {
 		if got := translate(in); got != want {
 			t.Errorf("translate(%q) = %q; want %q", in, got, want)
 		}
+	}
+}
+
+// TestSudoRuleMatchesCommands: the installer's sudo rule allows exactly the
+// commands the CLI runs through it (asOperator) – nothing more.
+func TestSudoRuleMatchesCommands(t *testing.T) {
+	b, err := os.ReadFile("../../../scripts/install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	start := strings.Index(s, "Cmnd_Alias ADMINAXIS_OPS")
+	end := strings.Index(s[start:], "\n%")
+	rule := strings.NewReplacer("\\\\\n", " ", "\t", " ").Replace(s[start : start+end])
+	var got []string
+	for _, c := range strings.Split(strings.SplitN(rule, "=", 2)[1], ",") {
+		got = append(got, strings.Join(strings.Fields(c), " "))
+	}
+	var want []string
+	for _, c := range operatorCommands {
+		want = append(want, "$INSTALL_BIN "+strings.Join(c, " "))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("sudo rule in install.sh = %q; want %q", got, want)
 	}
 }

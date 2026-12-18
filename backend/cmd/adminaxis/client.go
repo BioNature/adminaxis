@@ -191,9 +191,9 @@ func explain(err error) error {
 			case "external directory unavailable":
 				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory status")
 			case "user directory unavailable":
-				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – sprawdź: " + opsHint("ldap status"))
 			case "session store unavailable", "role store unavailable":
-				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
+				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – sprawdź: " + opsHint("db status"))
 			}
 		}
 		return fmt.Errorf("serwer niedostępny: %w", err)

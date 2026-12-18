@@ -28,6 +28,8 @@ set -Eeuo pipefail
 
 REPO="BioNature/adminaxis"
 INSTALL_BIN="/usr/local/bin/adminaxis"
+OPERATOR_GROUP="adminaxis"
+SUDOERS_FILE="/etc/sudoers.d/adminaxis"
 CONF_DIR="/etc/adminaxis"
 ENV_FILE="${CONF_DIR}/adminaxis.env"
 DATA_DIR="/var/lib/adminaxis"
@@ -141,7 +143,8 @@ if [[ $UNINSTALL -eq 1 ]]; then
 			xargs -r /usr/local/bin/k3s ctr -n k8s.io images rm >/dev/null 2>&1 || true
 		ok "usunięto wewnętrzny OpenLDAP i bazę danych z k3s (razem z danymi)"
 	fi
-	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh
+	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh "$SUDOERS_FILE"
+	groupdel "$OPERATOR_GROUP" 2>/dev/null || true
 	remove_link adminaxis
 	systemctl daemon-reload
 	rm -rf "$CONF_DIR" "$DATA_DIR"
@@ -468,6 +471,40 @@ for b in adminaxis k3s kubectl; do add_link "$b"; done
 rm -f /etc/profile.d/adminaxis.sh # obejście z wcześniejszych wersji instalatora
 ok "polecenia adminaxis, k3s i kubectl dostępne także przez sudo"
 
+# Grupa adminaxis: jej członkowie używają narzędzi serwisowych (stan, logi,
+# naprawa OpenLDAP i bazy, hasło konta 0) bez wpisywania sudo – program sam
+# uruchamia je przez tę regułę. Argumenty w regule muszą się zgadzać dokładnie,
+# więc nic innego (np. ldap deploy z innym obrazem) nie przejdzie. Członkostwo
+# to w praktyce root na tym serwerze – tylko dla zaufanych administratorów.
+groupadd -r -f "$OPERATOR_GROUP"
+if command -v visudo >/dev/null 2>&1 && [[ -d /etc/sudoers.d ]]; then
+	sudoers_tmp="$(mktemp)"
+	cat >"$sudoers_tmp" <<SUDOERS
+# AdminAxis: narzędzia serwisowe dla grupy $OPERATOR_GROUP (zakłada install.sh)
+Cmnd_Alias ADMINAXIS_OPS = \\
+	$INSTALL_BIN ldap status, $INSTALL_BIN ldap logs --tail *, \\
+	$INSTALL_BIN ldap repair, $INSTALL_BIN ldap reset-admin-password, \\
+	$INSTALL_BIN db status, $INSTALL_BIN db logs --tail *, \\
+	$INSTALL_BIN db repair
+%$OPERATOR_GROUP ALL=(root) NOPASSWD: ADMINAXIS_OPS
+SUDOERS
+	if visudo -cqf "$sudoers_tmp"; then
+		install -m 0440 "$sudoers_tmp" "$SUDOERS_FILE"
+		ok "grupa $OPERATOR_GROUP: narzędzia serwisowe bez wpisywania sudo"
+	else
+		warn "reguła sudo dla grupy $OPERATOR_GROUP jest niepoprawna – pominięto (narzędzia działają przez sudo)"
+	fi
+	rm -f "$sudoers_tmp"
+else
+	warn "brak sudo – grupa $OPERATOR_GROUP nie daje dostępu do narzędzi serwisowych"
+fi
+if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]] && id "$SUDO_USER" >/dev/null 2>&1; then
+	if ! id -nG "$SUDO_USER" | tr ' ' '\n' | grep -qx "$OPERATOR_GROUP"; then
+		usermod -aG "$OPERATOR_GROUP" "$SUDO_USER"
+		ok "dodano $SUDO_USER do grupy $OPERATOR_GROUP (inne konta: sudo usermod -aG $OPERATOR_GROUP LOGIN)"
+	fi
+fi
+
 # --- 5. usługa systemd --------------------------------------------------------------
 
 step "Konfigurowanie usługi adminaxis"
@@ -632,11 +669,13 @@ cat <<EOF
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi
     sudo journalctl -u adminaxis -f       logi Control Plane
-    sudo adminaxis ldap status            stan katalogu użytkowników (OpenLDAP)
-    sudo adminaxis ldap repair            naprawa OpenLDAP (dane zostają)
-    sudo adminaxis ldap reset-admin-password   nowe hasło konta 0
-    sudo adminaxis db status              stan bazy danych (PostgreSQL)
-    sudo adminaxis db repair              naprawa bazy danych (dane zostają)
+  Narzędzia serwisowe – bez sudo dla kont z grupy $OPERATOR_GROUP
+  (dodanie konta: sudo usermod -aG $OPERATOR_GROUP LOGIN):
+    adminaxis ldap status                 stan katalogu użytkowników (OpenLDAP)
+    adminaxis ldap repair                 naprawa OpenLDAP (dane zostają)
+    adminaxis ldap reset-admin-password   nowe hasło konta 0
+    adminaxis db status                   stan bazy danych (PostgreSQL)
+    adminaxis db repair                   naprawa bazy danych (dane zostają)
     sudo k3s kubectl get pods -A          stan klastra k3s
 
   Panelu webowego jeszcze nie ma – na razie API i CLI.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -51,11 +52,15 @@ func newServiceStatusCmd(si serviceInfo) *cobra.Command {
 		Short: "Pokazuje stan i sprawdza połączenie (" + si.title + ")",
 		Long: `Pokazuje stan i sprawdza połączenie (` + si.title + `).
 
-Po zalogowaniu działa bez sudo (uprawnienie system.view). Na serwerze, gdy
-AdminAxis nie działa: sudo adminaxis ` + si.cmdName + ` status.`,
+Na serwerze konto z grupy adminaxis sprawdza usługę bezpośrednio (także gdy
+AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view).`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var st *adminaxisv1.ServiceStatus
+			if os.Geteuid() != 0 && inOperatorGroup() {
+				_, err := asOperator(si.cmdName, "status")
+				return err
+			}
 			if os.Geteuid() == 0 {
 				st = sysstatus.DefaultPaths.Status(cmd.Context(), si.svc)
 			} else {
@@ -81,11 +86,15 @@ func newServiceLogsCmd(si serviceInfo) *cobra.Command {
 		Short: "Pokazuje ostatnie logi (" + si.title + ")",
 		Long: `Pokazuje ostatnie linie logu kontenera (` + si.title + `).
 
-Po zalogowaniu działa bez sudo (uprawnienie system.view). Na serwerze, gdy
-AdminAxis nie działa: sudo adminaxis ` + si.cmdName + ` logs.`,
+Na serwerze konto z grupy adminaxis czyta logi bezpośrednio (także gdy
+AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view).`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var lines []string
+			if os.Geteuid() != 0 && inOperatorGroup() {
+				_, err := asOperator(si.cmdName, "logs", "--tail", strconv.Itoa(tail))
+				return err
+			}
 			if os.Geteuid() == 0 {
 				var err error
 				if lines, err = sysstatus.Logs(cmd.Context(), si.svc, tail); err != nil {
@@ -117,7 +126,7 @@ AdminAxis nie działa: sudo adminaxis ` + si.cmdName + ` logs.`,
 
 func serviceLoginHint(si serviceInfo, sub string, err error) error {
 	if errors.Is(err, errNotLoggedIn) {
-		return fmt.Errorf("zaloguj się (login) – albo na serwerze, także gdy AdminAxis nie działa: sudo adminaxis %s %s", si.cmdName, sub)
+		return fmt.Errorf("zaloguj się (login) – albo na serwerze, także gdy AdminAxis nie działa: %s", opsHint(si.cmdName+" "+sub))
 	}
 	return err
 }
@@ -138,9 +147,9 @@ var checkLabels = map[adminaxisv1.Service]map[string]string{
 func printServiceStatus(si serviceInfo, st *adminaxisv1.ServiceStatus) error {
 	if !st.GetDeployed() {
 		if st.GetError() == "not deployed on this server" {
-			return fmt.Errorf("%s nie jest wdrożony na tym serwerze – na serwerze uruchom: sudo adminaxis %s repair", si.title, si.cmdName)
+			return fmt.Errorf("%s nie jest wdrożony na tym serwerze – napraw: %s", si.title, opsHint(si.cmdName+" repair"))
 		}
-		return fmt.Errorf("%s: %s – na serwerze spróbuj: sudo adminaxis %s repair", si.title, st.GetError(), si.cmdName)
+		return fmt.Errorf("%s: %s – spróbuj: %s", si.title, st.GetError(), opsHint(si.cmdName+" repair"))
 	}
 	fmt.Printf("%-10s %s", si.nameLbl+":", st.GetName())
 	if si.svc == adminaxisv1.Service_SERVICE_DATABASE {
@@ -170,7 +179,7 @@ func printServiceStatus(si serviceInfo, st *adminaxisv1.ServiceStatus) error {
 		}
 	}
 	if problems > 0 {
-		return fmt.Errorf("wykryto problemy: %d – logi: %s logs; naprawa na serwerze: sudo adminaxis %s repair", problems, si.cmdName, si.cmdName)
+		return fmt.Errorf("wykryto problemy: %d – logi: %s logs; naprawa: %s", problems, si.cmdName, opsHint(si.cmdName+" repair"))
 	}
 	fmt.Printf("\n%s działa poprawnie.\n", si.title)
 	return nil

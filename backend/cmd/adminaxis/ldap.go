@@ -16,7 +16,8 @@ import (
 
 // The "ldap" repairs work on the server itself, as root, without the API:
 // they must be usable exactly when OpenLDAP – and with it every login – is
-// broken (docs/architektura/plan-backendu.md, section 7, point 6). status
+// broken (docs/architektura/plan-backendu.md, section 7, point 6). Members of
+// the "adminaxis" group run them without typing sudo (operator.go); status
 // and logs also work through the API for logged-in people (services.go).
 
 func newLDAPCmd() *cobra.Command {
@@ -25,10 +26,10 @@ func newLDAPCmd() *cobra.Command {
 		Short: "Wewnętrzny katalog OpenLDAP: stan, logi i naprawa",
 		Long: `Wewnętrzny OpenLDAP działający w k3s (konto 0, a w trybie 1 wszystkie konta).
 
-status i logs działają po zalogowaniu, bez sudo (uprawnienie system.view).
-Naprawy (repair, reset-admin-password) działają tylko na serwerze, przez sudo,
-bez logowania – także wtedy, gdy LDAP albo AdminAxis nie działa:
-  sudo adminaxis ldap repair`,
+Na serwerze konto z grupy adminaxis używa wszystkich tych poleceń bez sudo
+i bez logowania – także wtedy, gdy LDAP albo AdminAxis nie działa:
+  adminaxis ldap repair
+Poza tym status i logs działają po zalogowaniu (uprawnienie system.view).`,
 	}
 	cmd.AddCommand(newServiceStatusCmd(ldapService), newServiceLogsCmd(ldapService), newLDAPRepairCmd(), newLDAPResetAdminCmd(), newLDAPDeployCmd())
 	return cmd
@@ -36,7 +37,7 @@ bez logowania – także wtedy, gdy LDAP albo AdminAxis nie działa:
 
 func requireRoot() error {
 	if os.Geteuid() != 0 {
-		return errors.New("to polecenie wymaga uprawnień administratora – uruchom: sudo adminaxis " + strings.Join(os.Args[1:], " "))
+		return errors.New("to polecenie wymaga uprawnień roota (robi je instalator) – uruchom: sudo adminaxis " + strings.Join(os.Args[1:], " "))
 	}
 	return nil
 }
@@ -128,10 +129,14 @@ func newLDAPRepairCmd() *cobra.Command {
 certyfikat, jeśli trzeba, restartuje kontener i sprawdza, czy działa. Dane
 katalogu (konta, grupy, hasła) zostają bez zmian.
 
-Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-password`,
+Jeśli brakuje konta 0, utwórz je poleceniem: adminaxis ldap reset-admin-password`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
+			if archive == "" {
+				if done, err := asOperator("ldap", "repair"); done {
+					return err
+				}
+			} else if err := requireRoot(); err != nil {
 				return err
 			}
 			// A missing or damaged configuration is rebuilt by Deploy.
@@ -162,7 +167,7 @@ AdminAxis. Hasło jest pobierane z terminala (dwa razy, bez wyświetlania) albo
 z pierwszej linii standardowego wejścia.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
+			if done, err := asOperator("ldap", "reset-admin-password"); done {
 				return err
 			}
 			cfg, err := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
@@ -174,7 +179,7 @@ z pierwszej linii standardowego wejścia.`,
 				return err
 			}
 			if err := dir.Ping(cmd.Context()); err != nil {
-				return fmt.Errorf("OpenLDAP nie odpowiada (%v) – najpierw: sudo adminaxis ldap repair", err)
+				return fmt.Errorf("OpenLDAP nie odpowiada (%v) – najpierw: adminaxis ldap repair", err)
 			}
 			pw, err := readNewPassword(cfg.AdminUser)
 			if err != nil {

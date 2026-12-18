@@ -179,16 +179,17 @@ func (c *console) tree() *cobra.Command {
 // the server cannot be reached the last known state stays.
 func (c *console) refresh() {
 	c.state.root = os.Geteuid() == 0
+	c.state.operator = inOperatorGroup()
 	cfg, err := loadConfig()
 	if err != nil || cfg.Token == "" {
-		c.state = accessState{root: c.state.root}
+		c.state = accessState{root: c.state.root, operator: c.state.operator}
 	} else if _, authClient, _, err := loggedInClients(); err == nil {
 		res, werr := authClient.WhoAmI(context.Background(), &adminaxisv1.WhoAmIRequest{})
 		switch {
 		case werr == nil:
-			c.state = accessState{loggedIn: true, accountZero: res.GetUser().GetAccountZero(), root: c.state.root, perms: res.GetPermissions()}
+			c.state = accessState{loggedIn: true, accountZero: res.GetUser().GetAccountZero(), root: c.state.root, operator: c.state.operator, perms: res.GetPermissions()}
 		case connect.CodeOf(werr) == connect.CodeUnauthenticated:
-			c.state = accessState{root: c.state.root}
+			c.state = accessState{root: c.state.root, operator: c.state.operator}
 		}
 	}
 	// The level may have disappeared (logout, a role taken away).
@@ -307,7 +308,7 @@ func runConsoleLine(root *cobra.Command, args []string) {
 	root.SetArgs(args)
 	err := root.ExecuteContext(ctx)
 	switch {
-	case err == nil:
+	case err == nil, err == errReported:
 	case ctx.Err() != nil || err.Error() == "przerwano":
 		fmt.Fprintln(os.Stderr, "Przerwano.")
 	case strings.HasPrefix(err.Error(), "unknown command"):
