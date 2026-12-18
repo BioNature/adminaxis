@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.5.0). Wszystko wpisujesz w VM, na swoim koncie (np. `TWOJ-LOGIN`). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.5.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
