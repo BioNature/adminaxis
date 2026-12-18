@@ -1,0 +1,344 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../theme.dart';
+import 'icons.dart';
+import 'shapes.dart';
+
+/// Text field from the mockup (§3 "Pole tekstowe"): label above, slanted
+/// right end, outline on the left, top and bottom fading out towards the
+/// cut, no colour change on hover or focus.
+class AaField extends StatelessWidget {
+  const AaField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.obscure = false,
+    this.autofocus = false,
+    this.autofillHints,
+    this.onSubmitted,
+    this.focusNode,
+    this.textInputAction,
+    this.keyboardType,
+    this.maxLength,
+    this.enabled = true,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool obscure;
+  final bool autofocus;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final TextInputType? keyboardType;
+  final int? maxLength;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: AaText.label(p)),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 48,
+          child: ClipPath(
+            clipper: const SlantClipper(cutRight: 14),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [AaPalette.fieldOutline, AaPalette.fieldOutline, p.field],
+                  stops: const [0, 0.62, 1],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(1, 1, 0, 1),
+                child: ClipPath(
+                  clipper: const SlantClipper(cutRight: 13.4),
+                  child: ColoredBox(
+                    color: p.field,
+                    child: Center(
+                      child: Semantics(
+                        label: label,
+                        child: TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          enabled: enabled,
+                          obscureText: obscure,
+                          autofocus: autofocus,
+                          autofillHints: autofillHints,
+                          onSubmitted: onSubmitted,
+                          textInputAction: textInputAction,
+                          keyboardType: keyboardType,
+                          inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength)],
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          style: TextStyle(fontFamily: bodyFont, fontSize: 15, color: p.ftext),
+                          cursorColor: p.acc,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.fromLTRB(13, 0, 28, 0),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum AaButtonKind { primary, secondary }
+
+/// Button with the slanted right end. Primary: #2563EB, hover #1D4ED8
+/// (150 ms), white Chakra Petch 700 capitals aligned left (§3).
+class AaButton extends StatefulWidget {
+  const AaButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.kind = AaButtonKind.primary,
+    this.busy = false,
+    this.busyLabel,
+    this.expand = false,
+    this.compact = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final AaButtonKind kind;
+  final bool busy;
+  final String? busyLabel;
+  final bool expand;
+  final bool compact;
+
+  @override
+  State<AaButton> createState() => _AaButtonState();
+}
+
+class _AaButtonState extends State<AaButton> {
+  bool _hover = false;
+  bool _focus = false;
+
+  bool get _enabled => widget.onPressed != null && !widget.busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final primary = widget.kind == AaButtonKind.primary;
+    final height = widget.compact ? 36.0 : 48.0;
+    final cut = widget.compact ? 10.5 : 14.0;
+    Color bg = primary ? (_hover && _enabled ? AaPalette.primaryHover : AaPalette.primary) : p.segOffBg;
+    if (!primary && _hover && _enabled) bg = p.line;
+    final fg = primary ? Colors.white : p.body;
+    final text = widget.busy ? (widget.busyLabel ?? widget.label) : widget.label;
+
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      label: text,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        enabled: _enabled,
+        mouseCursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call())},
+        child: GestureDetector(
+          onTap: _enabled ? widget.onPressed : null,
+          child: CustomPaint(
+            foregroundPainter: SlantFocusPainter(visible: _focus, color: p.acc, cutRight: cut),
+            child: Opacity(
+              opacity: _enabled || widget.busy ? 1 : 0.5,
+              child: ClipPath(
+                clipper: SlantClipper(cutRight: cut),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  height: height,
+                  width: widget.expand ? double.infinity : null,
+                  color: bg,
+                  padding: EdgeInsets.only(left: widget.compact ? 14 : 20, right: widget.compact ? 26 : 34),
+                  // Full width only when asked; otherwise as wide as the text.
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: widget.expand ? null : 1,
+                    child: Text(
+                      text.toUpperCase(),
+                      style: AaText.button(fg).copyWith(fontSize: widget.compact ? 12 : 14),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// DARK | LIGHT switch (§5): two parallelograms, cut 8 px, height 32.
+class ThemeSwitch extends StatelessWidget {
+  const ThemeSwitch({super.key, required this.dark, required this.onChanged});
+
+  final bool dark;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: 'Motyw',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Segment(label: 'DARK', active: dark, onTap: () => onChanged(true)),
+          const SizedBox(width: 4),
+          _Segment(label: 'LIGHT', active: !dark, onTap: () => onChanged(false)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Segment extends StatefulWidget {
+  const _Segment({required this.label, required this.active, required this.onTap});
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  State<_Segment> createState() => _SegmentState();
+}
+
+class _SegmentState extends State<_Segment> {
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Semantics(
+      button: true,
+      toggled: widget.active,
+      label: widget.label,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: CustomPaint(
+            foregroundPainter: SlantFocusPainter(visible: _focus, color: p.acc, cutLeft: 8, cutRight: 8),
+            child: ClipPath(
+              clipper: const SlantClipper(cutLeft: 8, cutRight: 8),
+              child: Container(
+                height: 32,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                color: widget.active ? p.segOnBg : p.segOffBg,
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontFamily: display,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    letterSpacing: 1,
+                    color: widget.active ? p.segOnFg : p.segOffFg,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Icon button 44×44 (log out, back): muted, header colour on hover.
+class AaIconButton extends StatefulWidget {
+  const AaIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
+
+  final LineIcon icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  State<AaIconButton> createState() => _AaIconButtonState();
+}
+
+class _AaIconButtonState extends State<AaIconButton> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Tooltip(
+      message: widget.tooltip,
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
+        excludeSemantics: true,
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowHoverHighlight: (v) => setState(() => _hover = v),
+          onShowFocusHighlight: (v) => setState(() => _focus = v),
+          actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed())},
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(border: _focus ? Border.all(color: p.acc, width: 2) : null),
+              alignment: Alignment.center,
+              child: LineIconView(widget.icon, size: 20, color: _hover ? p.head : p.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Error line (Sora 13, #E11D48), announced to screen readers.
+class AaError extends StatelessWidget {
+  const AaError(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(liveRegion: true, child: Text(text, style: AaText.error()));
+}
+
+/// Confirmation line after a successful change.
+class AaSuccess extends StatelessWidget {
+  const AaSuccess(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        style: TextStyle(fontFamily: bodyFont, fontSize: 13, color: p.success, height: 1.4),
+      ),
+    );
+  }
+}

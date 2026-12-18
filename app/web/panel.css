@@ -1,0 +1,3 @@
+/* Page colour before Flutter starts, so there is no white flash. */
+html, body { margin: 0; height: 100%; background: #040B1A; }
+@media (prefers-color-scheme: light) { html, body { background: #E2E8F0; } }

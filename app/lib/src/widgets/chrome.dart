@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+import 'brand.dart';
+import 'controls.dart';
+import 'icons.dart';
+
+/// Horizontal page padding: clamp(20px, 3.3vw, 64px) from the mockup.
+double sidePadding(BuildContext context) => (MediaQuery.sizeOf(context).width * 0.033).clamp(20.0, 64.0);
+
+/// Top bar after login (§4): logo on the left; theme switch, user name and
+/// log out on the right.
+class TopBar extends StatelessWidget {
+  const TopBar({
+    super.key,
+    required this.userName,
+    required this.dark,
+    required this.onTheme,
+    required this.onLogout,
+    this.onHome,
+  });
+
+  final String userName;
+  final bool dark;
+  final ValueChanged<bool> onTheme;
+  final VoidCallback onLogout;
+  final VoidCallback? onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final side = sidePadding(context);
+    Widget logo = const LogoInline();
+    if (onHome != null) {
+      logo = Semantics(
+        button: true,
+        label: 'Menu główne',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(onTap: onHome, child: logo),
+        ),
+      );
+    }
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: side, vertical: 20),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.line)),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          logo,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ThemeSwitch(dark: dark, onChanged: onTheme),
+              const SizedBox(width: 16),
+              Text(
+                userName,
+                style: TextStyle(fontFamily: bodyFont, fontSize: 14, color: p.muted),
+              ),
+              const SizedBox(width: 8),
+              AaIconButton(icon: LineIcon.logout, tooltip: 'Wyloguj', onPressed: onLogout),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Menu tile (§4): blue, radius 4, icon at the top, title at the bottom;
+/// on hover or focus it rises 4 px and gets a 3 px outline 4 px away.
+class MenuTile extends StatefulWidget {
+  const MenuTile({super.key, required this.title, required this.icon, required this.onTap});
+
+  final String title;
+  final LineIcon icon;
+  final VoidCallback onTap;
+
+  @override
+  State<MenuTile> createState() => _MenuTileState();
+}
+
+class _MenuTileState extends State<MenuTile> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final lifted = _hover || _focus;
+    const curve = Cubic(0.2, 0.8, 0.2, 1);
+    const duration = Duration(milliseconds: 180);
+    return Semantics(
+      button: true,
+      label: widget.title,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowHoverHighlight: (v) => setState(() => _hover = v),
+        onShowFocusHighlight: (v) => setState(() => _focus = v),
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onTap())},
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedSlide(
+            duration: duration,
+            curve: curve,
+            offset: Offset(0, lifted ? -4 / 260 : 0),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    padding: const EdgeInsets.all(26),
+                    decoration: BoxDecoration(color: AaPalette.primary, borderRadius: BorderRadius.circular(4)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        LineIconView(widget.icon, size: 40, color: Colors.white, stroke: 1.8),
+                        Text(
+                          widget.title,
+                          style: const TextStyle(
+                            fontFamily: display,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 30,
+                            height: 1,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Outline 3 px, 4 px outside the tile; it takes no space.
+                Positioned(
+                  left: -7,
+                  top: -7,
+                  right: -7,
+                  bottom: -7,
+                  child: IgnorePointer(
+                    child: AnimatedContainer(
+                      duration: duration,
+                      curve: curve,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: lifted ? p.sel : p.sel.withValues(alpha: 0), width: 3),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section of a page: card background, 1 px border, radius 10 (§4),
+/// section label in accent capitals.
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: p.card,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(header: true, child: Text(title.toUpperCase(), style: AaText.section(p))),
+          const SizedBox(height: 18),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Status pill: radius 99, background at ~15 % opacity, text in full colour.
+class StatusPill extends StatelessWidget {
+  const StatusPill({super.key, required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(99)),
+    child: Text(
+      text,
+      style: TextStyle(fontFamily: bodyFont, fontWeight: FontWeight.w600, fontSize: 12, color: color),
+    ),
+  );
+}

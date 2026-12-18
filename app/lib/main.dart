@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'gen/adminaxis/v1/auth.pb.dart';
+import 'src/api.dart';
+import 'src/session.dart';
+import 'src/screens/account.dart';
+import 'src/screens/login.dart';
+import 'src/screens/menu.dart';
+import 'src/screens/set_password.dart';
+import 'src/theme.dart';
+import 'src/widgets/chrome.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  runApp(PanelApp(api: Api(), prefs: prefs));
+}
+
+enum _Stage { starting, login, setPassword, home }
+
+enum _Page { menu, account }
+
+/// The whole panel. It keeps only what the screens share: the theme, who is
+/// logged in, and which screen is shown. Everything else is the API's.
+class PanelApp extends StatefulWidget {
+  const PanelApp({super.key, required this.api, required this.prefs});
+
+  final Api api;
+  final SharedPreferences prefs;
+
+  @override
+  State<PanelApp> createState() => _PanelAppState();
+}
+
+class _PanelAppState extends State<PanelApp> {
+  static const _themeKey = 'adminaxis.theme';
+
+  late bool _dark;
+  _Stage _stage = _Stage.starting;
+  _Page _page = _Page.menu;
+  Me? _me;
+  String? _notice; // shown on the login screen (e.g. session expired)
+  (String, String)? _temporary; // login + temporary password
+
+  @override
+  void initState() {
+    super.initState();
+    // Remembered choice; on the first visit the system setting.
+    final saved = widget.prefs.getString(_themeKey);
+    _dark = saved == null
+        ? WidgetsBinding.instance.platformDispatcher.platformBrightness != Brightness.light
+        : saved == 'dark';
+    _resume();
+  }
+
+  /// An open session (cookie) survives a page reload.
+  Future<void> _resume() async {
+    try {
+      final who = await widget.api.auth.whoAmI(WhoAmIRequest());
+      setState(() {
+        _me = Me.fromWhoAmI(who);
+        _stage = _Stage.home;
+      });
+    } catch (_) {
+      setState(() => _stage = _Stage.login);
+    }
+  }
+
+  void _setTheme(bool dark) {
+    setState(() => _dark = dark);
+    widget.prefs.setString(_themeKey, dark ? 'dark' : 'light');
+  }
+
+  void _loggedIn(Me me) => setState(() {
+    _me = me;
+    _notice = null;
+    _temporary = null;
+    _page = _Page.menu;
+    _stage = _Stage.home;
+  });
+
+  void _needsNewPassword(String user, String password) => setState(() {
+    _temporary = (user, password);
+    _notice = null;
+    _stage = _Stage.setPassword;
+  });
+
+  Future<void> _logout() async {
+    try {
+      await widget.api.auth.logout(LogoutRequest());
+    } catch (_) {
+      // The session may already be gone; the screen goes back to login.
+    }
+    _toLogin(null);
+  }
+
+  void _toLogin(String? notice) => setState(() {
+    _me = null;
+    _temporary = null;
+    _notice = notice;
+    _stage = _Stage.login;
+  });
+
+  void _sessionExpired() => _toLogin('Sesja wygasła. Zaloguj się ponownie.');
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _dark ? AaPalette.night : AaPalette.light;
+    return AaTheme(
+      palette: p,
+      child: MaterialApp(
+        title: 'AdminAxis',
+        debugShowCheckedModeBanner: false,
+        theme: materialTheme(p),
+        locale: const Locale('pl'),
+        home: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: _dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          child: Scaffold(
+            body: AnimatedContainer(duration: const Duration(milliseconds: 250), color: p.bg, child: _body()),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    switch (_stage) {
+      case _Stage.starting:
+        return const SizedBox.expand();
+      case _Stage.login:
+        return LoginScreen(
+          api: widget.api,
+          dark: _dark,
+          onTheme: _setTheme,
+          notice: _notice,
+          onLoggedIn: _loggedIn,
+          onPasswordChangeRequired: _needsNewPassword,
+        );
+      case _Stage.setPassword:
+        final (user, password) = _temporary!;
+        return SetPasswordScreen(
+          api: widget.api,
+          dark: _dark,
+          onTheme: _setTheme,
+          username: user,
+          temporaryPassword: password,
+          onLoggedIn: _loggedIn,
+          onCancel: () => _toLogin(null),
+          onLoginFailed: _toLogin,
+        );
+      case _Stage.home:
+        final me = _me!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TopBar(
+              userName: me.user.username,
+              dark: _dark,
+              onTheme: _setTheme,
+              onLogout: _logout,
+              onHome: _page == _Page.menu ? null : () => setState(() => _page = _Page.menu),
+            ),
+            Expanded(
+              child: switch (_page) {
+                _Page.menu => MenuScreen(me: me, onOpenAccount: () => setState(() => _page = _Page.account)),
+                _Page.account => AccountScreen(
+                  api: widget.api,
+                  me: me,
+                  onMeChanged: (m) => setState(() => _me = m),
+                  onSessionExpired: _sessionExpired,
+                  onBack: () => setState(() => _page = _Page.menu),
+                ),
+              },
+            ),
+          ],
+        );
+    }
+  }
+}

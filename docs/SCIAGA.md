@@ -183,7 +183,17 @@ sudo k3s kubectl -n adminaxis-system get pods,pvc
 sudo firewall-cmd --list-all               # z sieci dostępne powinny być tylko ssh (22) i 8443
 ```
 
-## 8. Z innego komputera w LAN (opcjonalnie)
+## 8. Panel webowy
+
+W przeglądarce: `https://ADRES-SERWERA:8443/` (ostrzeżenie o certyfikacie: na razie samopodpisany, można zaakceptować).
+
+Do sprawdzenia:
+- logowanie: puste pola, złe hasło, dobre hasło; przełącznik DARK/LIGHT (zapamiętuje się);
+- konto z hasłem tymczasowym (`users create` / `users reset-password`): panel prosi o własne hasło, pokazuje wymagania domeny i od razu loguje;
+- odświeżenie strony (F5) – sesja zostaje; ikona w prawym górnym rogu wylogowuje;
+- kafelek **Moje konto**: dane, zmiana komórki, zmiana hasła, zgłoszenie zmiany imienia/nazwiska/stanowiska i jego wycofanie; zatwierdzenie w konsoli (`users approve NR`) widać w panelu po odświeżeniu.
+
+## 9. Z innego komputera w LAN (opcjonalnie)
 
 Na swoim komputerze (Linux), z binarką `adminaxis` pobraną z GitHub Releases:
 
@@ -193,7 +203,7 @@ adminaxis login --server https://ADRES-SERWERA:8443 --ca-cert adminaxis-ca.pem
 adminaxis users list
 ```
 
-## 9. Od zera
+## 10. Od zera
 
 Wszystko usunąć (AdminAxis, OpenLDAP, konta; k3s zostaje) i zainstalować na nowo – np. żeby jeszcze raz przejść „pierwszy krok”:
 

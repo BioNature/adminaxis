@@ -28,6 +28,20 @@ jobs:
         working-directory: backend
         run: go test ./...
 
+      # Web panel (Flutter), embedded into the binary. Flutter comes straight
+      # from its repository, pinned to the version the panel is built with.
+      - name: Flutter
+        run: |
+          git clone --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Panel
+        run: |
+          flutter --disable-analytics
+          (cd app && flutter pub get && flutter analyze && flutter test)
+          scripts/build-panel.sh
+          test -f backend/internal/webui/dist/index.html
+
       - uses: docker/setup-qemu-action@v4
 
       - uses: docker/setup-buildx-action@v4

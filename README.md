@@ -12,9 +12,14 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   user.proto            UserService: ListUsers, GetUser, CreateUser, UpdateUserRoles
   directory.proto       DirectoryService: wybór trybu bazy użytkowników
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
-backend/              Go: jedna binarka `adminaxis` (serwer + CLI)
+app/                  Flutter: panel webowy (logowanie, menu, Moje konto) – cienki klient API
+  lib/gen/              wygenerowane przez `buf generate` – nie edytować
+  fonts/                Sora i Chakra Petch (SIL OFL 1.1), hostowane lokalnie
+scripts/build-panel.sh  buduje panel i kładzie go w backend/internal/webui/dist
+backend/              Go: jedna binarka `adminaxis` (serwer + CLI + wbudowany panel)
   cmd/adminaxis/        komendy: serve, login, logout, whoami, users …, directory …, ldap …, konsola
   internal/server/      HTTPS (HTTP/2 + TLS), rejestracja usług, certyfikat deweloperski
+  internal/webui/       podaje wbudowany panel webowy (nagłówki CSP, pliki skompresowane gzip)
   internal/auth/        AuthService, sesje, interceptor autoryzacji
   internal/users/       UserService
   internal/directory/   interfejs katalogu użytkowników i role: OpenLDAP (produkcja) i w pamięci (testy)
@@ -222,3 +227,17 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
 - Token przyjmowany z nagłówka `Authorization: Bearer` (CLI) albo z ciasteczka `adminaxis_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) dla panelu webowego.
 - Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; bez wymaganego uprawnienia (tabela `Policy` w `backend/internal/server/server.go`): `permission_denied`. `ConfigureDirectory` – tylko SuperAdmin. Przy każdym wywołaniu grupy są czytane z katalogu na nowo, a definicje ról z pamięci podręcznej odświeżanej po każdej zmianie, więc odebranie albo usunięcie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
 - `Login` i `WhoAmI` zwracają listę uprawnień, żeby klienci mogli ukryć niedostępne funkcje (to wygoda – serwer sprawdza każde wywołanie).
+
+## Panel webowy
+
+Panel (Flutter, web) jest wbudowany w binarkę i dostępny pod tym samym adresem co API: `https://ADRES-SERWERA:8443/`. Nie pobiera niczego spoza serwera (CanvasKit i czcionki są w binarce; nagłówek `Content-Security-Policy` blokuje inne adresy). Sesja to ciasteczko `adminaxis_session` ustawiane przez `Login`.
+
+Zakres (v0.13): logowanie, wymuszona zmiana hasła tymczasowego, menu, **Moje konto** (dane, komórka, hasło, zgłoszenia zmian). Widoczność sekcji według uprawnień; serwer i tak sprawdza każde wywołanie.
+
+```bash
+scripts/build-panel.sh        # wymaga flutter w PATH; potem zwykłe go build
+cd app && flutter analyze && flutter test
+```
+
+Bez `scripts/build-panel.sh` binarka działa normalnie, a pod adresem panelu jest tylko krótka informacja, że ta kompilacja go nie zawiera. Workflow wydania buduje panel zawsze.
+

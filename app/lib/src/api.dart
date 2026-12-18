@@ -1,0 +1,144 @@
+import 'package:connectrpc/connect.dart';
+import 'package:connectrpc/protobuf.dart';
+import 'package:connectrpc/protocol/connect.dart' as protocol;
+
+import '../gen/adminaxis/v1/auth.connect.client.dart';
+import '../gen/adminaxis/v1/change_request.connect.client.dart';
+import '../gen/adminaxis/v1/user.connect.client.dart';
+import 'http_io.dart' if (dart.library.js_interop) 'http_web.dart' as http;
+
+/// The panel's only way to the Control Plane: the same Connect API the CLI
+/// uses. The browser keeps the session in an HttpOnly cookie set by Login,
+/// so the panel never sees the token.
+class Api {
+  Api([String? baseUrl])
+    : _transport = protocol.Transport(
+        baseUrl: baseUrl ?? http.defaultBaseUrl(),
+        codec: const ProtoCodec(),
+        httpClient: http.createClient(),
+      );
+
+  final Transport _transport;
+
+  AuthServiceClient get auth => AuthServiceClient(_transport);
+  UserServiceClient get users => UserServiceClient(_transport);
+  ChangeRequestServiceClient get requests => ChangeRequestServiceClient(_transport);
+}
+
+/// Server message for a temporary password (Login → failed_precondition).
+const passwordChangeRequired = 'password_change_required';
+
+bool isPasswordChangeRequired(Object e) =>
+    e is ConnectException && e.code == Code.failedPrecondition && e.message == passwordChangeRequired;
+
+bool isUnauthenticated(Object e) => e is ConnectException && e.code == Code.unauthenticated;
+
+/// Turns an API error into a sentence for the person at the screen. The API
+/// speaks English, like for the CLI (cmd/adminaxis/client.go: explain).
+String explain(Object e, {bool passwordChange = false}) {
+  if (e is! ConnectException) {
+    return 'Nieoczekiwany błąd: $e';
+  }
+  final msg = e.message;
+  switch (e.code) {
+    case Code.unauthenticated:
+      if (msg == 'invalid username or password') {
+        return passwordChange ? 'Obecne hasło jest nieprawidłowe.' : 'Nieprawidłowy login lub hasło.';
+      }
+      return 'Sesja wygasła. Zaloguj się ponownie.';
+    case Code.permissionDenied:
+      if (msg.contains('only account 0 can log in')) {
+        return 'Baza użytkowników nie jest jeszcze skonfigurowana – na razie może się logować tylko konto 0 (admin).';
+      }
+      switch (msg) {
+        case 'account disabled':
+          return 'Konto jest wyłączone.';
+        case 'account locked':
+          return 'Konto jest zablokowane po zbyt wielu błędnych hasłach. Spróbuj później albo poproś administratora o odblokowanie.';
+        case 'account has no AdminAxis role':
+          return 'To konto nie ma roli AdminAxis, więc nie może się logować. Rolę nadaje administrator.';
+      }
+      return _translate(msg) ?? 'Brak uprawnień.';
+    case Code.unavailable:
+    case Code.deadlineExceeded:
+      switch (msg) {
+        case 'external directory unavailable':
+          return 'Katalog użytkowników (Active Directory) nie odpowiada. Spróbuj za chwilę.';
+        case 'user directory unavailable':
+          return 'Katalog użytkowników nie odpowiada. Spróbuj za chwilę.';
+        case 'session store unavailable':
+        case 'role store unavailable':
+        case 'change request store unavailable':
+          return 'Baza danych AdminAxis nie odpowiada. Spróbuj za chwilę.';
+      }
+      return 'Brak połączenia z serwerem AdminAxis. Sprawdź sieć i spróbuj ponownie.';
+    case Code.unknown:
+    case Code.internal:
+      return 'Błąd serwera AdminAxis. Spróbuj ponownie.';
+    default:
+      return _translate(msg) ?? msg;
+  }
+}
+
+String? _translate(String msg) {
+  for (final (re, pl) in _messages) {
+    final m = re.firstMatch(msg);
+    if (m != null) {
+      return pl.replaceAllMapped(RegExp(r'\$(\d)'), (g) => m.group(int.parse(g.group(1)!)) ?? '');
+    }
+  }
+  return null;
+}
+
+final _messages = <(RegExp, String)>[
+  (RegExp(r'^username and password are required$'), 'Wpisz login i hasło.'),
+  (RegExp(r'^username, current and new password are required$'), 'Wypełnij wszystkie pola.'),
+  (RegExp(r'^new password must differ from the current one$'), 'Nowe hasło musi być inne niż obecne.'),
+  (RegExp(r'^password must have at least (\d+) characters$'), r'Hasło musi mieć co najmniej $1 znaków.'),
+  (
+    RegExp(r'^password does not meet the domain password policy$'),
+    'Hasło nie spełnia zasad haseł domeny: jest za krótkie, za proste albo było już używane. '
+        'Jeśli hasło zmieniono niedawno, domena może jeszcze nie pozwalać na kolejną zmianę – wtedy poproś administratora o reset.',
+  ),
+  (RegExp(r'^current password is wrong$'), 'Obecne hasło jest nieprawidłowe.'),
+  (RegExp(r'^this password cannot be changed in AdminAxis$'), 'Tego hasła nie zmienia się w AdminAxis.'),
+  (
+    RegExp(r'^the directory refused the change$'),
+    'Katalog użytkowników odrzucił zmianę. Poproś administratora o sprawdzenie.',
+  ),
+  (
+    RegExp(r'^mobile may contain only digits.*$'),
+    'Numer komórki może zawierać tylko cyfry, spacje, „+”, „-” i nawiasy.',
+  ),
+  (RegExp(r'^mobile must be one line of at most (\d+) characters$'), r'Numer komórki – najwyżej $1 znaków.'),
+  (RegExp(r'^given_name must be one line of at most (\d+) characters$'), r'Imię – najwyżej $1 znaków, w jednej linii.'),
+  (
+    RegExp(r'^surname must be one line of at most (\d+) characters$'),
+    r'Nazwisko – najwyżej $1 znaków, w jednej linii.',
+  ),
+  (
+    RegExp(r'^title must be one line of at most (\d+) characters$'),
+    r'Stanowisko – najwyżej $1 znaków, w jednej linii.',
+  ),
+  (RegExp(r'^permission "(.*)" required$'), r'Brak uprawnienia „$1” – poproś administratora o odpowiednią rolę.'),
+  (RegExp(r'^field "(.*)" cannot be changed by yourself$'), 'Tego pola nie zmieniasz sam – zgłoś zmianę.'),
+  (RegExp(r'^field "(.*)" cannot be requested.*'), 'Zgłoszenie dotyczy tylko imienia, nazwiska i stanowiska.'),
+  (RegExp(r'^nothing to change: .*'), 'Nic się nie zmienia – podane wartości są już takie same.'),
+  (
+    RegExp(r'^you already have a pending change request; .*'),
+    'Masz już zgłoszenie czekające na decyzję. Możesz je wycofać i złożyć nowe.',
+  ),
+  (RegExp(r'^change request not found$'), 'Nie ma takiego zgłoszenia.'),
+  (RegExp(r'^change request is no longer pending$'), 'To zgłoszenie jest już rozpatrzone albo wycofane.'),
+  (RegExp(r'^comment is longer than (\d+) characters$'), r'Komentarz może mieć najwyżej $1 znaków.'),
+  (RegExp(r'^account 0 has no profile to change$'), 'Konto 0 nie ma danych osobowych do zmiany.'),
+  (
+    RegExp(r'^accounts are managed in the external directory.*'),
+    'Konta są zarządzane w katalogu zewnętrznym, nie w AdminAxis.',
+  ),
+  (RegExp(r'^user directory not configured$'), 'Baza użytkowników nie jest jeszcze skonfigurowana.'),
+  (
+    RegExp(r'^the service account may not make this change.*'),
+    'Konto serwisowe AdminAxis nie ma prawa do tej zmiany w katalogu. Poproś administratora o sprawdzenie.',
+  ),
+];

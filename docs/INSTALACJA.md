@@ -4,7 +4,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 
 **Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
-> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s i Control Plane z API do logowania i listy użytkowników. **Panelu webowego jeszcze nie ma**, obsługa jest przez polecenie `adminaxis` w terminalu. Użytkownicy są na razie trzymani w pamięci – po restarcie zostaje tylko konto 0 (`admin`). OpenLDAP, step-ca i moduły dojdą w kolejnych wersjach.
+> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie i „Moje konto”. step-ca i moduły dojdą w kolejnych wersjach.
 
 ---
 
@@ -394,6 +394,10 @@ Tak jak przy OpenLDAP: stan i logi po zalogowaniu (`system.view`), naprawa na se
 Baza przyjmuje tylko szyfrowane połączenia (TLS) i tylko od AdminAxis; konto administratora bazy nie loguje się przez sieć w ogóle. Struktura bazy jest aktualizowana automatycznie przy starcie nowej wersji AdminAxis.
 
 Po restarcie VM AdminAxis czeka na bazę (zwykle ok. 30–40 s od startu systemu), zanim zacznie przyjmować logowania.
+
+### Panel webowy
+
+W przeglądarce: `https://<adres-VM>:8443/`. Przeglądarka ostrzeże o certyfikacie (jest na razie samopodpisany, docelowo wyda go step-ca) – można go zaakceptować albo dodać `adminaxis-ca.pem` (niżej) do zaufanych. Logujesz się tym samym loginem i hasłem co w konsoli. Na razie panel ma ekran logowania, zmianę hasła tymczasowego i „Moje konto”; resztę robi się w konsoli.
 
 ### Dostęp z innego komputera w sieci
 

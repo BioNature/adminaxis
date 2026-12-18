@@ -28,6 +28,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
 	"github.com/BioNature/adminaxis/backend/internal/systemsvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
+	"github.com/BioNature/adminaxis/backend/internal/webui"
 )
 
 // HealthPath answers 200 "ok" while the process is serving. It is a plain
@@ -166,6 +167,9 @@ func NewHandler(cfg Config) http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
+	// Everything else is the web panel; the API paths above are more
+	// specific, so they win.
+	mux.Handle("/", webui.Handler())
 	return mux
 }
 

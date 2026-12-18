@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><radialGradient id="sp" cx="42%" cy="30%" r="65%" fx="36%" fy="25%"><stop offset="0%" stop-color="#2563EB"/><stop offset="50%" stop-color="#112759"/><stop offset="88%" stop-color="#06112B"/><stop offset="100%" stop-color="#0D224D"/></radialGradient>
+          <linearGradient id="rm" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#60A5FA" stop-opacity="0.7"/><stop offset="55%" stop-color="#1E3A8A" stop-opacity="0.2"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.45"/></linearGradient>
+          <linearGradient id="av" gradientUnits="userSpaceOnUse" x1="116" y1="156" x2="96" y2="148"><stop offset="0%" stop-color="#0EA5E9" stop-opacity="0"/><stop offset="45%" stop-color="#0EA5E9" stop-opacity="0.75"/><stop offset="100%" stop-color="#38BDF8"/></linearGradient>
+          <linearGradient id="ah" gradientUnits="userSpaceOnUse" x1="49" y1="85" x2="47" y2="102"><stop offset="0%" stop-color="#0EA5E9" stop-opacity="0"/><stop offset="45%" stop-color="#0EA5E9" stop-opacity="0.75"/><stop offset="100%" stop-color="#22D3EE"/></linearGradient>
+          <clipPath id="cl"><circle cx="110" cy="96" r="56"/></clipPath>
+          <mask id="nm"><rect width="200" height="200" fill="white"/><circle cx="76.56" cy="115.4" r="7.5" fill="black"/></mask></defs>
+  <rect width="64" height="64" rx="14" fill="#060F24"/>
+  <g transform="translate(1, 2) scale(0.30)">
+    <circle cx="110" cy="96" r="56" fill="url(#sp)" stroke="url(#rm)" stroke-width="2.5"/>
+                  
+    <g mask="url(#nm)">
+                    <path d="M 116 156 C 109 166, 90.5 165, 81.5 141 C 78.62 133.32, 76.81 124.72, 76.56 115.4" fill="none" stroke="url(#av)" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M 76.56 115.4 C 76.07 95.88, 82.64 73.44, 101 51" fill="none" stroke="#38BDF8" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M 49 85 C 39 89, 38 100, 58 110 C 63.14 112.57, 69.47 114.41, 76.56 115.4" fill="none" stroke="url(#ah)" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M 76.56 115.4 C 97.01 117.83, 123.71 112.32, 146 93" fill="none" stroke="#22D3EE" stroke-width="7.5" stroke-linecap="round"/>
+                  </g>
+                  <g transform="translate(101, 51) rotate(-50.7)"><polygon points="13,0 -7,-8.5 -3,0 -7,8.5" fill="#38BDF8"/></g>
+                  <g transform="translate(146, 93) rotate(-40.9)"><polygon points="13,0 -7,-8.5 -3,0 -7,8.5" fill="#22D3EE"/></g>
+                  <circle cx="76.56" cy="115.4" r="7.5" fill="none" stroke="#38BDF8" stroke-width="3.2"/>
+                  <circle cx="76.56" cy="115.4" r="2.8" fill="#E0F2FE"/>
+  </g>
+  
+</svg>

@@ -11,3 +11,7 @@ cli.json
 .idea/
 .vscode/
 .DS_Store
+
+# web panel build (scripts/build-panel.sh), embedded into the binary
+/backend/internal/webui/dist/*
+!/backend/internal/webui/dist/.gitkeep
