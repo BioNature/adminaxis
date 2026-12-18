@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.1). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.2). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -101,7 +101,7 @@ whoami                                        # Twoje role i uprawnienia
 
 ## 6. OpenLDAP (na serwerze bez sudo dla grupy adminaxis)
 
-Instalator dopisał Twoje konto do grupy `adminaxis`, więc wpisujesz te polecenia bez `sudo` i bez logowania. Inne konto: `sudo usermod -aG adminaxis LOGIN`.
+Instalator dopisał Twoje konto do grupy `adminaxis`, więc – po ponownym zalogowaniu się na serwer – wpisujesz te polecenia bez `sudo` i bez logowania do AdminAxis. Inne konto: `sudo usermod -aG adminaxis LOGIN`.
 
 ```bash
 adminaxis ldap status                      # stan kontenera, konto 0 (działa też, gdy AdminAxis nie działa)

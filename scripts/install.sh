@@ -501,7 +501,7 @@ fi
 if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]] && id "$SUDO_USER" >/dev/null 2>&1; then
 	if ! id -nG "$SUDO_USER" | tr ' ' '\n' | grep -qx "$OPERATOR_GROUP"; then
 		usermod -aG "$OPERATOR_GROUP" "$SUDO_USER"
-		ok "dodano $SUDO_USER do grupy $OPERATOR_GROUP (inne konta: sudo usermod -aG $OPERATOR_GROUP LOGIN)"
+		ok "dodano $SUDO_USER do grupy $OPERATOR_GROUP – działa po ponownym zalogowaniu (inne konta: sudo usermod -aG $OPERATOR_GROUP LOGIN)"
 	fi
 fi
 

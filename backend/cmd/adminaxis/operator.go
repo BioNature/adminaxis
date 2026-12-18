@@ -44,23 +44,36 @@ var operatorCommands = [][]string{
 // wrong (the elevated copy printed its own error): exit code 1, no message.
 var errReported = errors.New("")
 
-// inOperatorGroup reports whether the user running the CLI is a member of the
-// "adminaxis" group (read from the group database, like sudo does, so it is
-// true right after "usermod -aG", without logging in again).
+// inOperatorGroup reports whether this session has the "adminaxis" group.
+// sudo checks the groups of the session, not the group database, so someone
+// just added with "usermod -aG" gets it after logging in again
+// (addedNotActive).
 func inOperatorGroup() bool {
 	g, err := user.LookupGroup(operatorGroup)
 	if err != nil {
 		return false
 	}
-	if strconv.Itoa(os.Getgid()) == g.Gid {
-		return true
+	gid, err := strconv.Atoi(g.Gid)
+	if err != nil {
+		return false
+	}
+	groups, _ := os.Getgroups()
+	return os.Getgid() == gid || slices.Contains(groups, gid)
+}
+
+// addedNotActive reports whether the user is in the group in the group
+// database but this session does not have it yet.
+func addedNotActive() bool {
+	g, err := user.LookupGroup(operatorGroup)
+	if err != nil {
+		return false
 	}
 	u, err := user.Current()
 	if err != nil {
 		return false
 	}
 	ids, err := u.GroupIds()
-	return err == nil && slices.Contains(ids, g.Gid)
+	return err == nil && slices.Contains(ids, g.Gid) && !inOperatorGroup()
 }
 
 // asOperator runs a service command as root. As root it returns false and the
@@ -70,6 +83,10 @@ func inOperatorGroup() bool {
 func asOperator(args ...string) (done bool, err error) {
 	if os.Geteuid() == 0 {
 		return false, nil
+	}
+	if addedNotActive() {
+		return true, fmt.Errorf("konto jest już w grupie %s, ale ta sesja jeszcze tego nie wie – wyloguj się z serwera "+
+			"i zaloguj ponownie (albo teraz: sudo adminaxis %s)", operatorGroup, strings.Join(args, " "))
 	}
 	if !inOperatorGroup() {
 		return true, fmt.Errorf("to polecenie działa tylko na serwerze AdminAxis, dla konta z grupy %s "+

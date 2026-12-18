@@ -57,7 +57,7 @@ AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var st *adminaxisv1.ServiceStatus
-			if os.Geteuid() != 0 && inOperatorGroup() {
+			if os.Geteuid() != 0 && (inOperatorGroup() || addedNotActive()) {
 				_, err := asOperator(si.cmdName, "status")
 				return err
 			}
@@ -91,7 +91,7 @@ AdminAxis nie działa); poza tym działa po zalogowaniu (uprawnienie system.view
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var lines []string
-			if os.Geteuid() != 0 && inOperatorGroup() {
+			if os.Geteuid() != 0 && (inOperatorGroup() || addedNotActive()) {
 				_, err := asOperator(si.cmdName, "logs", "--tail", strconv.Itoa(tail))
 				return err
 			}
