@@ -44,7 +44,7 @@ func newUsersListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "Wyświetla listę użytkowników",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, _, userClient, err := loggedInClients()
 			if err != nil {
@@ -108,7 +108,7 @@ func newUsersShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show LOGIN",
 		Short: "Pokazuje osobę: role, stan i uprawnienia",
-		Args:  cobra.ExactArgs(1),
+		Args:  exactArg("login", "users show jan.kowalski"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, uc, err := loggedInClients()
 			if err != nil {
@@ -187,7 +187,7 @@ Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
 role: roles list.
 
 Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AARegistrar`,
-		Args: cobra.ExactArgs(1),
+		Args: exactArg("login nowego konta", "users create jan --name \"Jan Kowalski\""),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, userClient, err := loggedInClients()
 			if err != nil {
@@ -225,7 +225,7 @@ Przykłady:
   users set-roles jan AAAdmin               jan zostaje administratorem (tylko SuperAdmin)
   users set-roles jan AARegistrar AASms     jan ma dwie role
   users set-roles jan                       jan traci wszystkie role`,
-		Args: cobra.MinimumNArgs(1),
+		Args: minArgs("login (a po nim role)", "users set-roles jan AAUser"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, userClient, err := loggedInClients()
 			if err != nil {

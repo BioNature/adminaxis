@@ -8,7 +8,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/peterh/liner"
@@ -35,7 +37,7 @@ func newConsoleCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "console",
 		Short: "Otwiera konsolę AdminAxis (to samo co adminaxis bez argumentów)",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return runConsole()
 		},
@@ -85,11 +87,10 @@ func runConsole() error {
 		secrets = secretReader{Read: func(string) (string, error) { return line.Prompt("") }}
 	}
 
+	con := &console{names: map[string]cachedNames{}}
 	line.SetCtrlCAborts(true)
 	line.SetTabCompletionStyle(liner.TabPrints)
-	completionRoot := newRootCmd(true)
-	completionRoot.InitDefaultHelpCmd() // so that "help" is completed too
-	line.SetWordCompleter(newCompleter(completionRoot))
+	line.SetWordCompleter(newCompleter(con.tree, con.currentPath, con.argNames))
 	histPath := historyPath()
 	if f, err := os.Open(histPath); err == nil {
 		_, _ = line.ReadHistory(f)
@@ -99,9 +100,10 @@ func runConsole() error {
 
 	fmt.Println("AdminAxis – konsola. Wpisz help, aby zobaczyć polecenia; exit albo Ctrl+D kończy.")
 	consoleLogin(line, toNormal, toLine)
+	con.refresh()
 
 	for {
-		input, err := line.Prompt(consolePrompt)
+		input, err := line.Prompt(con.prompt())
 		if errors.Is(err, liner.ErrPromptAborted) { // Ctrl+C: discard the line
 			continue
 		}
@@ -124,22 +126,184 @@ func runConsole() error {
 			fmt.Fprintln(os.Stderr, "Błąd:", err)
 			continue
 		}
-		if args[0] == "exit" || args[0] == "quit" {
-			return nil
+		if con.handleLevel(args) {
+			if len(args) == 1 && (args[0] == "exit" || args[0] == "quit") && len(con.path) == 0 && con.quit {
+				return nil
+			}
+			continue
 		}
 		toNormal()
-		runConsoleLine(args)
+		con.run(args)
 		toLine()
 	}
+}
+
+// console is the state of an interactive session: the current level (as on
+// a network switch: "users" enters "adminaxis(users)>") and what the person
+// may use, which decides the commands shown, completed and run.
+type console struct {
+	path  []string
+	state accessState
+	quit  bool
+	names map[string]cachedNames
+}
+
+type cachedNames struct {
+	at    time.Time
+	names []string
+}
+
+func (c *console) prompt() string {
+	if len(c.path) == 0 {
+		return consolePrompt
+	}
+	return "adminaxis(" + strings.Join(c.path, " ") + ")> "
+}
+
+func (c *console) currentPath() []string { return c.path }
+
+// tree is the command tree the person may use now.
+func (c *console) tree() *cobra.Command {
+	root := newRootCmd(true)
+	root.InitDefaultHelpCmd()
+	root.AddCommand(&cobra.Command{
+		Use:   "end",
+		Short: "Wraca na najwyższy poziom konsoli",
+		Run:   func(*cobra.Command, []string) {},
+	})
+	c.state.prune(root)
+	return root
+}
+
+// refresh asks the server who is logged in and with which permissions. When
+// the server cannot be reached the last known state stays.
+func (c *console) refresh() {
+	c.state.root = os.Geteuid() == 0
+	cfg, err := loadConfig()
+	if err != nil || cfg.Token == "" {
+		c.state = accessState{root: c.state.root}
+	} else if _, authClient, _, err := loggedInClients(); err == nil {
+		res, werr := authClient.WhoAmI(context.Background(), &adminaxisv1.WhoAmIRequest{})
+		switch {
+		case werr == nil:
+			c.state = accessState{loggedIn: true, accountZero: res.GetUser().GetAccountZero(), root: c.state.root, perms: res.GetPermissions()}
+		case connect.CodeOf(werr) == connect.CodeUnauthenticated:
+			c.state = accessState{root: c.state.root}
+		}
+	}
+	// The level may have disappeared (logout, a role taken away).
+	if len(c.path) > 0 {
+		if t, rest, err := c.tree().Find(c.path); err != nil || len(rest) > 0 || commandKey(t) != strings.Join(c.path, " ") {
+			c.path = nil
+		}
+	}
+	c.names = map[string]cachedNames{}
+}
+
+// handleLevel moves between levels: exit/quit goes up (and quits at the top),
+// end goes to the top, and a group command alone ("users") enters its level.
+// It reports whether the line was handled.
+func (c *console) handleLevel(args []string) bool {
+	c.quit = false
+	if len(args) == 1 {
+		switch args[0] {
+		case "exit", "quit":
+			if len(c.path) > 0 {
+				c.path = c.path[:len(c.path)-1]
+			} else {
+				c.quit = true
+			}
+			return true
+		case "end":
+			c.path = nil
+			return true
+		}
+	}
+	root := c.tree()
+	full := c.resolve(root, args)
+	t, rest, err := root.Find(full)
+	if err == nil && t != root && len(rest) == 0 && t.HasSubCommands() && !t.Runnable() {
+		c.path = strings.Fields(commandKey(t))
+		return true
+	}
+	return false
+}
+
+// resolve turns a line typed at the current level into the full command:
+// first as a command of the level ("list" in users), then as a command from
+// the top ("whoami", "roles list").
+func (c *console) resolve(root *cobra.Command, args []string) []string {
+	if len(c.path) == 0 {
+		return args
+	}
+	full := append(slices.Clone(c.path), args...)
+	if args[0] == "help" {
+		return append([]string{"help"}, append(slices.Clone(c.path), args[1:]...)...)
+	}
+	level, _, _ := root.Find(c.path)
+	if t, _, err := root.Find(full); err == nil && t != level {
+		return full
+	}
+	if t, _, err := root.Find(args); err == nil && t != root {
+		return args
+	}
+	return full
+}
+
+// run runs one line at the current level, then checks again who is logged in
+// (login, logout and role changes alter what can be used).
+func (c *console) run(args []string) {
+	root := c.tree()
+	full := c.resolve(root, args)
+	// A group with words it does not know ("users db status" when db is not
+	// available): Cobra would print the group's help instead of an error.
+	if t, rest, err := root.Find(full); err == nil && t != root && t.HasSubCommands() && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz help)\n", strings.Join(args, " "))
+		return
+	}
+	runConsoleLine(root, full)
+	c.refresh()
+}
+
+// argNames returns logins or role names for Tab (kind "users" or "roles"),
+// asked from the server at most every 30 seconds; nothing when not allowed.
+func (c *console) argNames(kind string) []string {
+	if e, ok := c.names[kind]; ok && time.Since(e.at) < 30*time.Second {
+		return e.names
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	var out []string
+	switch kind {
+	case "users":
+		if _, _, uc, err := loggedInClients(); err == nil && c.state.has("users.view") {
+			if res, err := uc.ListUsers(ctx, &adminaxisv1.ListUsersRequest{}); err == nil {
+				for _, u := range res.GetUsers() {
+					out = append(out, u.GetUsername())
+				}
+			}
+		}
+	case "roles":
+		if rc, err := roleClient(); err == nil && c.state.has("roles.view") {
+			if res, err := rc.ListRoles(ctx, &adminaxisv1.ListRolesRequest{}); err == nil {
+				for _, r := range res.GetRoles() {
+					if r.GetName() != "SuperAdmin" {
+						out = append(out, r.GetName())
+					}
+				}
+			}
+		}
+	}
+	c.names[kind] = cachedNames{at: time.Now(), names: out}
+	return out
 }
 
 // runConsoleLine runs one command line through a fresh command tree, so no
 // flag values leak from one line to the next. Ctrl+C cancels only this
 // command, not the console.
-func runConsoleLine(args []string) {
+func runConsoleLine(root *cobra.Command, args []string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	root := newRootCmd(true)
 	root.SetArgs(args)
 	err := root.ExecuteContext(ctx)
 	switch {
@@ -147,7 +311,7 @@ func runConsoleLine(args []string) {
 	case ctx.Err() != nil || err.Error() == "przerwano":
 		fmt.Fprintln(os.Stderr, "Przerwano.")
 	case strings.HasPrefix(err.Error(), "unknown command"):
-		fmt.Fprintf(os.Stderr, "Nieznane polecenie: %s (wpisz help)\n", args[0])
+		fmt.Fprintf(os.Stderr, "Nieznane albo niedostępne polecenie: %s (wpisz help)\n", strings.Join(args, " "))
 	default:
 		// Messages written for the shell say "adminaxis login"; in the console
 		// commands are typed without the prefix.
@@ -294,16 +458,32 @@ func splitArgs(s string) ([]string, error) {
 	return args, nil
 }
 
-// newCompleter completes command names, subcommands and flags with Tab,
-// based on the same Cobra tree that runs the commands.
-func newCompleter(root *cobra.Command) liner.WordCompleter {
+// newCompleter completes command names, subcommands, flags and – where a
+// command takes them – logins and role names with Tab. Commands come from
+// the tree the person may use (tree), relative to the current level (path).
+func newCompleter(tree func() *cobra.Command, path func() []string, names func(kind string) []string) liner.WordCompleter {
 	return func(line string, pos int) (string, []string, string) {
 		head, tail := line[:pos], line[pos:]
 		start := strings.LastIndexAny(head, " \t") + 1
 		word := head[start:]
+		root := tree()
+		words := strings.Fields(head[:start])
 		cmd := root
+		if p := path(); len(p) > 0 {
+			if level, rest, err := root.Find(p); err == nil && len(rest) == 0 {
+				cmd = level
+				// A command from the top typed at a level (e.g. "whoami").
+				if len(words) > 0 {
+					if sub, _, err := level.Find(words[:1]); err != nil || sub == level {
+						cmd = root
+					}
+				}
+			}
+		}
+		level := cmd
 		skipValue := false
-		for _, w := range strings.Fields(head[:start]) {
+		positional := 0
+		for _, w := range words {
 			if skipValue { // value of the previous flag, e.g. "jan" in "-u jan"
 				skipValue = false
 				continue
@@ -313,7 +493,8 @@ func newCompleter(root *cobra.Command) liner.WordCompleter {
 				continue
 			}
 			if !cmd.HasSubCommands() {
-				continue // an argument of the final command, e.g. "jan"
+				positional++ // an argument of the final command, e.g. "jan"
+				continue
 			}
 			sub, _, err := cmd.Find([]string{w})
 			if err != nil || sub == cmd {
@@ -322,7 +503,8 @@ func newCompleter(root *cobra.Command) liner.WordCompleter {
 			cmd = sub
 		}
 		var candidates []string
-		if strings.HasPrefix(word, "-") {
+		switch {
+		case strings.HasPrefix(word, "-"):
 			seen := map[string]bool{}
 			visit := func(f *pflag.Flag) {
 				if !f.Hidden && !seen[f.Name] {
@@ -332,21 +514,46 @@ func newCompleter(root *cobra.Command) liner.WordCompleter {
 			}
 			cmd.LocalFlags().VisitAll(visit)
 			cmd.InheritedFlags().VisitAll(visit)
-		} else {
+		case skipValue:
+			// a flag's value: nothing to suggest
+		case !cmd.HasSubCommands():
+			if kind := argKind(commandArgs[commandKey(cmd)], positional); kind != "" && names != nil {
+				candidates = names(kind)
+			}
+		default:
 			for _, sub := range cmd.Commands() {
-				if sub.IsAvailableCommand() || (cmd == root && sub.Name() == "help") {
+				if sub.IsAvailableCommand() || sub.Name() == "help" {
 					candidates = append(candidates, sub.Name())
 				}
+			}
+			if cmd == level && cmd != root {
+				candidates = append(candidates, "exit", "end", "help")
 			}
 		}
 		var out []string
 		for _, c := range candidates {
-			if strings.HasPrefix(c, word) {
+			if strings.HasPrefix(c, word) && !slices.Contains(out, c+" ") {
 				out = append(out, c+" ")
 			}
 		}
 		return head[:start], out, tail
 	}
+}
+
+// argKind says what the n-th argument is, from a commandArgs entry: "users"
+// or "roles"; in "users roles…" the first is a login, the rest roles.
+func argKind(spec string, n int) string {
+	kinds := strings.Fields(spec)
+	if len(kinds) == 0 {
+		return ""
+	}
+	if n < len(kinds) {
+		return strings.TrimSuffix(kinds[n], "…")
+	}
+	if last := kinds[len(kinds)-1]; strings.HasSuffix(last, "…") {
+		return strings.TrimSuffix(last, "…")
+	}
+	return ""
 }
 
 // flagTakesValue reports whether a flag token such as "-u" or "--server" is

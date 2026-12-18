@@ -23,6 +23,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/dirsource"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
+	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
+	"github.com/BioNature/adminaxis/backend/internal/systemsvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
 
@@ -45,6 +47,8 @@ var Policy = auth.Policy{
 	adminaxisv1connect.RoleServiceCreateRoleProcedure:              auth.Require(rbac.RolesManage),
 	adminaxisv1connect.RoleServiceUpdateRoleProcedure:              auth.Require(rbac.RolesManage),
 	adminaxisv1connect.RoleServiceDeleteRoleProcedure:              auth.Require(rbac.RolesManage),
+	adminaxisv1connect.SystemServiceGetServiceStatusProcedure:      auth.Require(rbac.SystemView),
+	adminaxisv1connect.SystemServiceGetServiceLogsProcedure:        auth.Require(rbac.SystemView),
 }
 
 // Config configures the API handler.
@@ -53,6 +57,9 @@ type Config struct {
 	Directory directory.Directory
 	// AdminUser is account 0's login (default "admin").
 	AdminUser string
+	// Services are the configuration files of the services in k3s, for
+	// SystemService (default: the files on a server).
+	Services *sysstatus.Paths
 	// Settings holds the chosen user directory mode.
 	Settings   *dirsettings.Store
 	SessionTTL time.Duration
@@ -104,6 +111,11 @@ func NewHandler(cfg Config) http.Handler {
 	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, dir, roles, cfg.Settings, log))
 	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(dir, roles, cfg.Settings, log))
 	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, dir, cfg.Settings, log))
+	paths := sysstatus.DefaultPaths
+	if cfg.Services != nil {
+		paths = *cfg.Services
+	}
+	adminaxisv1connect.RegisterSystemServiceHandler(srv, systemsvc.NewService(paths, log))
 	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, cfg.Directory, admin, log))
 
 	mux := http.NewServeMux()

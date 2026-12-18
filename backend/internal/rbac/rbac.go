@@ -18,6 +18,7 @@ const (
 	UsersSetRoles = "users.set_roles"
 	RolesView     = "roles.view"
 	RolesManage   = "roles.manage"
+	SystemView    = "system.view"
 )
 
 // Permission is one operation of a module.
@@ -41,6 +42,9 @@ var Modules = []Module{
 		{UsersSetRoles, "Nadawanie i odbieranie ról"},
 		{RolesView, "Przeglądanie ról"},
 		{RolesManage, "Tworzenie, zmiana i usuwanie ról"},
+	}},
+	{ID: "system", Title: "System", Permissions: []Permission{
+		{SystemView, "Stan i logi usług (katalog, baza danych)"},
 	}},
 }
 

@@ -33,13 +33,14 @@ Login: Enter (= `admin`), potem hasło z punktu 0. W konsoli:
 
 | Polecenie | Co robi |
 |---|---|
-| `help` | lista poleceń; `help users`, `users create --help` – szczegóły |
-| Tab | podpowiada polecenia i opcje |
+| `help` | lista poleceń, które **Ty** możesz wykonać (przed zalogowaniem tylko `login`, `help`, `exit`); `help users`, `users create --help` – szczegóły |
+| Tab | podpowiada polecenia, opcje, a także nazwy ról i loginy (np. `roles show A` + Tab) |
+| `users` | przejście na poziom `adminaxis(users)>` – tam wystarczy `list`, `show jan`; `exit` wraca poziom wyżej, `end` na samą górę |
 | strzałka w górę | poprzednie polecenia |
 | `whoami` | kto jest zalogowany i z jakimi rolami |
 | `login -u jan` | przelogowanie na inne konto |
 | `logout` | wylogowanie |
-| `exit` albo Ctrl+D | wyjście z konsoli |
+| `exit` (na najwyższym poziomie) albo Ctrl+D | wyjście z konsoli |
 
 ## 3. Pierwszy krok: wybór bazy użytkowników
 
@@ -98,11 +99,12 @@ whoami                                        # Twoje role i uprawnienia
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
 
-## 6. OpenLDAP (polecenia serwisowe, wymagają sudo)
+## 6. OpenLDAP (stan i logi po zalogowaniu; naprawy przez sudo)
 
 ```bash
-sudo adminaxis ldap status                 # stan kontenera, konto 0
-sudo adminaxis ldap logs --tail 50         # logi OpenLDAP
+ldap status                                # w konsoli, po zalogowaniu (bez sudo): stan kontenera, konto 0
+ldap logs --tail 50                        # logi OpenLDAP
+sudo adminaxis ldap status                 # to samo na serwerze bez logowania – gdy AdminAxis nie działa
 sudo adminaxis ldap repair                 # naprawa / ponowne wdrożenie, dane zostają
 sudo adminaxis ldap reset-admin-password   # nowe hasło konta 0
 ```
@@ -116,11 +118,12 @@ sudo adminaxis ldap repair
 adminaxis users list                       # wszystko wraca
 ```
 
-## 6a. Baza danych PostgreSQL (wymagają sudo)
+## 6a. Baza danych PostgreSQL (stan i logi po zalogowaniu; naprawa przez sudo)
 
 ```bash
-sudo adminaxis db status                   # stan, szyfrowane połączenie, wersja schematu, aktywne sesje
-sudo adminaxis db logs --tail 50           # logi PostgreSQL
+db status                                  # w konsoli (bez sudo): stan, szyfrowane połączenie, wersja schematu, aktywne sesje
+db logs --tail 50                          # logi PostgreSQL
+sudo adminaxis db status                   # to samo na serwerze bez logowania
 sudo adminaxis db repair                   # naprawa, dane zostają
 ```
 

@@ -303,12 +303,12 @@ Polecenie dwa razy zapyta o nowe hasło (co najmniej 12 znaków). Hasło w `/etc
 
 ### Katalog użytkowników (OpenLDAP) – stan i naprawa
 
-Te polecenia działają lokalnie na serwerze, także gdy logowanie nie działa. Można je wpisać w powłoce albo w konsoli otwartej przez `sudo adminaxis`.
+`ldap status` i `ldap logs` działają w konsoli po zalogowaniu, **bez sudo** (uprawnienie `system.view`, ma je rola AAAdmin). Naprawy działają tylko lokalnie na serwerze, przez `sudo`, także gdy logowanie nie działa – wtedy również stan i logi sprawdzisz przez `sudo adminaxis ldap status`.
 
 | Polecenie | Co robi |
 |---|---|
-| `sudo adminaxis ldap status` | stan kontenera i dysku, test połączenia, liczba kont, czy istnieje konto 0 |
-| `sudo adminaxis ldap logs` | ostatnie logi OpenLDAP (`--tail 300` – więcej) |
+| `ldap status` (albo `sudo adminaxis ldap status`) | stan kontenera i dysku, test połączenia, liczba kont, czy istnieje konto 0 |
+| `ldap logs` (albo `sudo adminaxis ldap logs`) | ostatnie logi OpenLDAP (`--tail 300` – więcej) |
 | `sudo adminaxis ldap repair` | ponownie wdraża OpenLDAP, odnawia certyfikat, restartuje kontener; **konta i hasła zostają** |
 | `sudo adminaxis ldap reset-admin-password` | nowe hasło konta 0; jeśli konta 0 brakuje – tworzy je |
 
@@ -318,12 +318,12 @@ Z sieci widać tylko port **8443** (AdminAxis) i **22** (SSH). Traefik – wbudo
 
 ### Baza danych (PostgreSQL) – stan i naprawa
 
-Tak jak przy OpenLDAP – lokalnie na serwerze, bez logowania do AdminAxis.
+Tak jak przy OpenLDAP: stan i logi po zalogowaniu bez `sudo`, naprawa lokalnie przez `sudo`.
 
 | Polecenie | Co robi |
 |---|---|
-| `sudo adminaxis db status` | stan kontenera i dysku, test szyfrowanego połączenia, wersja schematu bazy, liczba aktywnych sesji |
-| `sudo adminaxis db logs` | ostatnie logi PostgreSQL (`--tail 300` – więcej) |
+| `db status` (albo `sudo adminaxis db status`) | stan kontenera i dysku, test szyfrowanego połączenia, wersja schematu bazy, liczba aktywnych sesji |
+| `db logs` (albo `sudo adminaxis db logs`) | ostatnie logi PostgreSQL (`--tail 300` – więcej) |
 | `sudo adminaxis db repair` | ponownie wdraża bazę, odnawia certyfikat, ustawia hasło połączenia, restartuje kontener; **dane zostają** |
 
 Baza przyjmuje tylko szyfrowane połączenia (TLS) i tylko od AdminAxis; konto administratora bazy nie loguje się przez sieć w ogóle. Struktura bazy jest aktualizowana automatycznie przy starcie nowej wersji AdminAxis.

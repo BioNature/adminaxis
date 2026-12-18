@@ -32,16 +32,17 @@ func TestSplitArgs(t *testing.T) {
 }
 
 func TestCompleter(t *testing.T) {
-	root := newRootCmd(true)
-	root.InitDefaultHelpCmd()
-	complete := newCompleter(root)
+	everything := &console{state: accessState{loggedIn: true, accountZero: true, root: true}}
+	complete := newCompleter(everything.tree, everything.currentPath, func(kind string) []string {
+		return map[string][]string{"roles": {"AAAdmin", "AAUser"}, "users": {"anna.nowak", "jan.kowalski"}}[kind]
+	})
 
 	for _, tc := range []struct {
 		line     string
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"db ", "directory ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
+		{"", "", []string{"db ", "directory ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"create ", "list ", "set-roles ", "show "}},
@@ -52,11 +53,116 @@ func TestCompleter(t *testing.T) {
 		{"login --s", "login ", []string{"--server "}},
 		{"login -u jan --ca", "login -u jan ", []string{"--ca-cert "}},
 		{"nothing ", "nothing ", nil},
+		{"roles show ", "roles show ", []string{"AAAdmin ", "AAUser "}},
+		{"roles show AAU", "roles show ", []string{"AAUser "}},
+		{"users show j", "users show ", []string{"jan.kowalski "}},
+		{"users set-roles jan.kowalski A", "users set-roles jan.kowalski ", []string{"AAAdmin ", "AAUser "}},
+		{"users set-roles jan.kowalski AAUser AAA", "users set-roles jan.kowalski AAUser ", []string{"AAAdmin "}},
+		{"users list ", "users list ", nil},
 	} {
 		head, got, tail := complete(tc.line, len(tc.line))
 		slices.Sort(got)
 		if head != tc.wantHead || tail != "" || !slices.Equal(got, tc.want) {
 			t.Errorf("complete(%q) = %q, %q, %q; want %q, %q", tc.line, head, got, tail, tc.wantHead, tc.want)
+		}
+	}
+}
+
+func TestConsoleVisibility(t *testing.T) {
+	names := func(st accessState, path []string, line string) []string {
+		c := &console{state: st, path: path}
+		_, got, _ := newCompleter(c.tree, c.currentPath, nil)(line, len(line))
+		slices.Sort(got)
+		return got
+	}
+	for _, tc := range []struct {
+		name string
+		st   accessState
+		path []string
+		line string
+		want []string
+	}{
+		{"before login", accessState{}, nil, "", []string{"end ", "exit ", "help ", "login "}},
+		{"before login as root: emergency tools", accessState{root: true}, nil, "ldap ", []string{"deploy ", "logs ", "repair ", "reset-admin-password ", "status "}},
+		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
+		{"AAUser in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
+		{"AAAdmin: service status, no repairs", accessState{loggedIn: true, perms: []string{"users.view", "roles.view", "system.view"}}, nil, "db ", []string{"logs ", "status "}},
+		{"AAAdmin: no directory setup", accessState{loggedIn: true, perms: []string{"system.view"}}, nil, "directory ", []string{"status "}},
+		{"level users: first word from the level only", accessState{loggedIn: true, accountZero: true}, []string{"users"}, "who", nil},
+		{"level users: a full command from the top completes", accessState{loggedIn: true, accountZero: true}, []string{"users"}, "roles l", []string{"list "}},
+	} {
+		if got := names(tc.st, tc.path, tc.line); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: complete(%q) = %q; want %q", tc.name, tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestConsoleLevels(t *testing.T) {
+	c := &console{state: accessState{loggedIn: true, accountZero: true}}
+	if !c.handleLevel([]string{"users"}) || c.prompt() != "adminaxis(users)> " {
+		t.Fatalf("enter users: path %v prompt %q", c.path, c.prompt())
+	}
+	root := c.tree()
+	for in, want := range map[string]string{
+		"list":           "users list",
+		"show jan":       "users show jan",
+		"whoami":         "whoami",
+		"roles list":     "roles list",
+		"users list":     "users list",
+		"help":           "help users",
+		"help set-roles": "help users set-roles",
+		"bogus":          "users bogus",
+	} {
+		if got := strings.Join(c.resolve(root, strings.Fields(in)), " "); got != want {
+			t.Errorf("at users: %q -> %q; want %q", in, got, want)
+		}
+	}
+	if c.handleLevel([]string{"list"}) {
+		t.Error("list is a command, not a level")
+	}
+	c.handleLevel([]string{"directory"})
+	c.handleLevel([]string{"setup"})
+	if c.prompt() != "adminaxis(directory setup)> " {
+		t.Fatalf("nested level prompt %q", c.prompt())
+	}
+	c.handleLevel([]string{"exit"})
+	if c.prompt() != "adminaxis(directory)> " {
+		t.Fatalf("exit goes one level up: %q", c.prompt())
+	}
+	c.handleLevel([]string{"end"})
+	if len(c.path) != 0 || c.quit {
+		t.Fatalf("end: path %v quit %v", c.path, c.quit)
+	}
+	c.handleLevel([]string{"exit"})
+	if !c.quit {
+		t.Fatal("exit at the top quits")
+	}
+	// Unknown words after a group are an error, not the group's help.
+	c.path = []string{"users"}
+	if cmd, rest, _ := c.tree().Find(c.resolve(c.tree(), []string{"bogus"})); !cmd.HasSubCommands() || len(rest) != 1 {
+		t.Errorf("users bogus resolved to %s %v", cmd.Name(), rest)
+	}
+	c.path = nil
+	// Levels the person may not use cannot be entered.
+	u := &console{state: accessState{loggedIn: true, perms: []string{"users.view"}}}
+	if u.handleLevel([]string{"roles"}) {
+		t.Error("AAUser entered roles")
+	}
+}
+
+func TestArgErrorsInPolish(t *testing.T) {
+	root := (&console{state: accessState{loggedIn: true, accountZero: true}}).tree()
+	for line, want := range map[string]string{
+		"roles show":      "podaj nazwę roli, np.: roles show AAAdmin",
+		"users show":      "podaj login, np.: users show jan.kowalski",
+		"users set-roles": "podaj login (a po nim role)",
+		"roles show a b":  "za dużo argumentów",
+		"whoami extra":    "whoami nie przyjmuje argumentów",
+	} {
+		root.SetArgs(strings.Fields(line))
+		err := root.Execute()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v; want %q", line, err, want)
 		}
 	}
 }

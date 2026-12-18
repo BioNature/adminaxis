@@ -115,9 +115,12 @@ admin  Konto 0 (administrator)  -       2026-12-17 15:12
 adminaxis> exit
 ```
 
-- **Tab** uzupełnia polecenia i opcje (dwa razy Tab – lista możliwości), **strzałki** przewijają historię (zapisywaną w `~/.config/adminaxis/history`, bez haseł).
-- **Ctrl+C** czyści bieżącą linię albo przerywa działające polecenie, **Ctrl+D** lub `exit` zamyka konsolę.
+- **Tab** uzupełnia polecenia, opcje, nazwy ról i loginy (dwa razy Tab – lista możliwości), **strzałki** przewijają historię (zapisywaną w `~/.config/adminaxis/history`, bez haseł).
+- **Poziomy** jak na przełącznikach sieciowych: `users` przechodzi do `adminaxis(users)>`, gdzie wystarczy `list` albo `show jan`; `exit` wraca poziom wyżej, `end` na najwyższy poziom. Pełne polecenia działają z każdego poziomu.
+- **Widoczność:** przed zalogowaniem konsola zna tylko `login`, `help`, `exit`; po zalogowaniu pokazuje i wykonuje tylko polecenia dozwolone dla Twoich ról (uprawnienia i tak sprawdza serwer).
+- **Ctrl+C** czyści bieżącą linię albo przerywa działające polecenie, **Ctrl+D** lub `exit` na najwyższym poziomie zamyka konsolę.
 - Konsola to tylko inny sposób wpisywania tych samych poleceń: każda linia jest wykonywana dokładnie tak, jak `adminaxis <linia>`. `serve` nie jest dostępne w konsoli.
+- `ldap status|logs` i `db status|logs` działają po zalogowaniu bez `sudo` (uprawnienie `system.view`); naprawy (`repair`, `reset-admin-password`) tylko na serwerze przez `sudo`.
 
 **Polecenia jednorazowe** (skrypty, automatyzacja) działają jak dotąd:
 

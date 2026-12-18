@@ -14,20 +14,23 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/password"
 )
 
-// The "ldap" commands work on the server itself, as root, without the API:
+// The "ldap" repairs work on the server itself, as root, without the API:
 // they must be usable exactly when OpenLDAP – and with it every login – is
-// broken (docs/architektura/plan-backendu.md, section 7, point 6).
+// broken (docs/architektura/plan-backendu.md, section 7, point 6). status
+// and logs also work through the API for logged-in people (services.go).
 
 func newLDAPCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ldap",
-		Short: "Wewnętrzny katalog OpenLDAP: stan i naprawa (na serwerze, przez sudo)",
-		Long: `Polecenia do sprawdzania i naprawy wewnętrznego OpenLDAP działającego w k3s.
+		Short: "Wewnętrzny katalog OpenLDAP: stan, logi i naprawa",
+		Long: `Wewnętrzny OpenLDAP działający w k3s (konto 0, a w trybie 1 wszystkie konta).
 
-Działają lokalnie na serwerze, bez logowania do AdminAxis (także gdy LDAP nie
-działa), dlatego wymagają uprawnień administratora: sudo adminaxis ldap …`,
+status i logs działają po zalogowaniu, bez sudo (uprawnienie system.view).
+Naprawy (repair, reset-admin-password) działają tylko na serwerze, przez sudo,
+bez logowania – także wtedy, gdy LDAP albo AdminAxis nie działa:
+  sudo adminaxis ldap repair`,
 	}
-	cmd.AddCommand(newLDAPStatusCmd(), newLDAPLogsCmd(), newLDAPRepairCmd(), newLDAPResetAdminCmd(), newLDAPDeployCmd())
+	cmd.AddCommand(newServiceStatusCmd(ldapService), newServiceLogsCmd(ldapService), newLDAPRepairCmd(), newLDAPResetAdminCmd(), newLDAPDeployCmd())
 	return cmd
 }
 
@@ -55,7 +58,7 @@ func newLDAPDeployCmd() *cobra.Command {
 Jeśli OpenLDAP już istnieje i działa, polecenie nic nie zmienia. Jeśli działa
 na starszej wersji obrazu (po aktualizacji AdminAxis), aktualizuje go – konta
 i hasła zostają. Jeśli istnieje, ale nie działa: sudo adminaxis ldap repair.`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err
@@ -116,80 +119,6 @@ func restartControlPlane(what string) {
 	}
 }
 
-func newLDAPStatusCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "status",
-		Short: "Pokazuje stan OpenLDAP i sprawdza połączenie",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
-				return err
-			}
-			cfg, err := ldapsys.LoadConfig(ldapsys.DefaultConfigPath)
-			if errors.Is(err, os.ErrNotExist) {
-				return errors.New("OpenLDAP nie jest wdrożony na tym serwerze (brak " + ldapsys.DefaultConfigPath + ") – uruchom: sudo adminaxis ldap repair")
-			}
-			if err != nil {
-				return err
-			}
-			fmt.Printf("Katalog:   %s\nAdres:     %s (%s)\nObraz:     %s\n\n", cfg.BaseDN, cfg.Addr, cfg.ServerName, cfg.Image)
-			out, err := ldapsys.Kubectl(cmd.Context(), "-n", ldapsys.Namespace, "get", "pods,pvc", "-l", "app.kubernetes.io/name="+ldapsys.Name, "-o", "wide")
-			if err != nil {
-				fmt.Println("Kubernetes:", err)
-			} else {
-				fmt.Print(out, "\n")
-			}
-			problems := 0
-			check := func(name string, err error) {
-				if err != nil {
-					problems++
-					fmt.Printf("  BŁĄD  %s: %v\n", name, err)
-				} else {
-					fmt.Printf("  OK    %s\n", name)
-				}
-			}
-			dir, err := cfg.Directory()
-			if err == nil {
-				err = dir.Ping(cmd.Context())
-			}
-			check("połączenie LDAPS i konto serwisowe", err)
-			if err == nil {
-				users, lerr := dir.ListUsers(cmd.Context())
-				check(fmt.Sprintf("lista kont (%d)", len(users)), lerr)
-				_, gerr := dir.GetUser(cmd.Context(), cfg.AdminUser)
-				check("konto 0 ("+cfg.AdminUser+")", gerr)
-			}
-			if problems > 0 {
-				return fmt.Errorf("wykryto problemy: %d – spróbuj: sudo adminaxis ldap repair (logi: sudo adminaxis ldap logs)", problems)
-			}
-			fmt.Println("\nOpenLDAP działa poprawnie.")
-			return nil
-		},
-	}
-}
-
-func newLDAPLogsCmd() *cobra.Command {
-	var tail int
-	cmd := &cobra.Command{
-		Use:   "logs",
-		Short: "Pokazuje ostatnie logi kontenera OpenLDAP",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
-				return err
-			}
-			out, err := ldapsys.Kubectl(cmd.Context(), "-n", ldapsys.Namespace, "logs", "statefulset/"+ldapsys.Name, "--all-containers", fmt.Sprintf("--tail=%d", tail))
-			if err != nil {
-				return err
-			}
-			fmt.Print(out)
-			return nil
-		},
-	}
-	cmd.Flags().IntVar(&tail, "tail", 100, "liczba ostatnich linii")
-	return cmd
-}
-
 func newLDAPRepairCmd() *cobra.Command {
 	var archive string
 	cmd := &cobra.Command{
@@ -200,7 +129,7 @@ certyfikat, jeśli trzeba, restartuje kontener i sprawdza, czy działa. Dane
 katalogu (konta, grupy, hasła) zostają bez zmian.
 
 Jeśli brakuje konta 0, utwórz je poleceniem: sudo adminaxis ldap reset-admin-password`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err
@@ -231,7 +160,7 @@ func newLDAPResetAdminCmd() *cobra.Command {
 		Long: `Ustawia nowe hasło konta 0 bezpośrednio w OpenLDAP, bez logowania do
 AdminAxis. Hasło jest pobierane z terminala (dwa razy, bez wyświetlania) albo
 z pierwszej linii standardowego wejścia.`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err

@@ -24,7 +24,7 @@ func newLoginCmd() *cobra.Command {
 standardowego wejścia.
 
 Sesja jest zapisywana w ~/.config/adminaxis/cli.json (tylko dla właściciela).`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			pw, err := readPassword(username)
 			if err != nil {
@@ -88,7 +88,7 @@ func newLogoutCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
 		Short: "Kończy sesję i usuwa zapisany token",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, authClient, _, err := loggedInClients()
 			if err != nil {
@@ -111,7 +111,7 @@ func newWhoAmICmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "whoami",
 		Short: "Pokazuje zalogowanego użytkownika",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, authClient, _, err := loggedInClients()
 			if err != nil {

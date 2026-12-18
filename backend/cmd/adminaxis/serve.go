@@ -22,6 +22,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/server"
+	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
 )
 
 // envAdminPassword sets the password of account 0. When empty, a random
@@ -57,7 +58,7 @@ bazie PostgreSQL, jeśli istnieje jej konfiguracja (--db-config, tworzy ją
 Bez niej (praca deweloperska) użytkownicy są trzymani w pamięci i znikają po
 restarcie; konto 0 dostaje wtedy hasło ze zmiennej ` + envAdminPassword + `,
 a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			level := slog.LevelInfo
 			if debug {
@@ -85,7 +86,8 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 				return err
 			}
 			defer closeDB()
-			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, AdminUser: admin, Logger: log})
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, AdminUser: admin,
+				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
 	}

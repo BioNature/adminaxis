@@ -63,7 +63,7 @@ te same polecenia bez przedrostka "adminaxis" (np. users list).`,
 		root.Long = "Konsola AdminAxis – wpisuj polecenia bez przedrostka \"adminaxis\"."
 		root.AddCommand(&cobra.Command{
 			Use:   "exit",
-			Short: "Zamyka konsolę (także: quit, Ctrl+D)",
+			Short: "Poziom wyżej; na najwyższym zamyka konsolę (także: quit, Ctrl+D)",
 			Run:   func(*cobra.Command, []string) {},
 		})
 	} else {
@@ -112,7 +112,7 @@ func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Pokazuje wersję zainstalowanej binarki",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		Run: func(*cobra.Command, []string) {
 			fmt.Println(version)
 		},

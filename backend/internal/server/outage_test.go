@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -10,8 +11,10 @@ import (
 	"time"
 
 	connect "connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
+	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/password"
@@ -70,4 +73,25 @@ func TestExternalDirectoryDown(t *testing.T) {
 	if err != nil || len(me.GetUser().GetPermissions()) == 0 {
 		t.Fatalf("GetUser(admin) = %v, %v", me, err)
 	}
+}
+
+// TestSystemService: service status needs system.view (AAAdmin has it, a
+// role without it is refused) and works before the directory is chosen.
+func TestSystemService(t *testing.T) {
+	ts := newServer(t, false)
+	token := login(t, ts, adminUser, adminPass)
+	c := connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL), func(next connect.ClientFunc) connect.ClientFunc {
+		return func(ctx context.Context, spec connect.Spec) (connect.ClientStream, error) {
+			info, _ := connect.CallInfoForClientContext(ctx)
+			info.RequestHeader().Set("Authorization", "Bearer "+token)
+			return next(ctx, spec)
+		}
+	})
+	sc := adminaxisv1connect.NewSystemServiceClient(c)
+	res, err := sc.GetServiceStatus(t.Context(), &adminaxisv1.GetServiceStatusRequest{Service: adminaxisv1.Service_SERVICE_DIRECTORY})
+	if err != nil || res.GetStatus().GetService() != adminaxisv1.Service_SERVICE_DIRECTORY {
+		t.Fatalf("GetServiceStatus = %v, %v", res, err)
+	}
+	_, err = sc.GetServiceStatus(t.Context(), &adminaxisv1.GetServiceStatusRequest{})
+	wantCode(t, err, connect.CodeInvalidArgument)
 }

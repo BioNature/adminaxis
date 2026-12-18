@@ -134,7 +134,8 @@ func NewInterceptor(sessions SessionStore, dir directory.Directory, roles rbac.S
 // including services added later – waits for the first configuration step.
 func worksUnconfigured(procedure string) bool {
 	return strings.HasPrefix(procedure, "/adminaxis.v1.AuthService/") ||
-		strings.HasPrefix(procedure, "/adminaxis.v1.DirectoryService/")
+		strings.HasPrefix(procedure, "/adminaxis.v1.DirectoryService/") ||
+		strings.HasPrefix(procedure, "/adminaxis.v1.SystemService/")
 }
 
 // TokenFromHeader reads the session token from "Authorization: Bearer <token>"

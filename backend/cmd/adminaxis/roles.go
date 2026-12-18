@@ -82,7 +82,7 @@ func newRolesListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "Wyświetla role",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rc, err := roleClient()
 			if err != nil {
@@ -134,7 +134,7 @@ func newRolesShowCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show ROLA",
 		Short: "Pokazuje rolę z listą uprawnień",
-		Args:  cobra.ExactArgs(1),
+		Args:  exactArg("nazwę roli", "roles show AAAdmin"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rc, err := roleClient()
 			if err != nil {
@@ -197,7 +197,7 @@ func newRolesPermissionsCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "permissions",
 		Short: "Wyświetla wszystkie uprawnienia, pogrupowane według modułów",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			rc, err := roleClient()
 			if err != nil {
@@ -229,7 +229,7 @@ Możesz nadać tylko uprawnienia, które masz sam.
 
 Przykład:
   roles create AARegistrar --description "Sekretariat" --permission users.view,users.create`,
-		Args: cobra.ExactArgs(1),
+		Args: exactArg("nazwę nowej roli (z przedrostkiem AA)", "roles create AARegistrar -p users.view"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rc, err := roleClient()
 			if err != nil {
@@ -275,7 +275,7 @@ Przykłady:
   roles update AARegistrar --permission users.view,users.create,users.set_roles
   roles update AARegistrar --name AASekretariat
   roles update AAAdmin --all-permissions=false --permission users.view   (tylko SuperAdmin)`,
-		Args: cobra.ExactArgs(1),
+		Args: exactArg("nazwę roli", "roles update AARegistrar -p users.view"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			role := &adminaxisv1.Role{Name: name, Description: description, Permissions: perms, AllPermissions: all}
 			var paths []string
@@ -316,7 +316,7 @@ func newRolesDeleteCmd() *cobra.Command {
 		Short: "Usuwa rolę",
 		Long: `Usuwa rolę (w trybie 1 także jej grupę w katalogu). Gdy ktoś ma tę rolę,
 trzeba dodać --force – te osoby od razu ją tracą.`,
-		Args: cobra.ExactArgs(1),
+		Args: exactArg("nazwę roli", "roles delete AARegistrar"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rc, err := roleClient()
 			if err != nil {

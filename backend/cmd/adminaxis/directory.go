@@ -62,7 +62,7 @@ func newDirectoryCmd() *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
 		Short: "Pokazuje wybrany tryb bazy użytkowników",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dc, err := directoryClient()
 			if err != nil {
@@ -100,7 +100,7 @@ func newDirectoryCmd() *cobra.Command {
 	setup.AddCommand(&cobra.Command{
 		Use:   "internal",
 		Short: "Tryb 1: wszystkie konta w wewnętrznym OpenLDAP (start od zera)",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dc, err := directoryClient()
 			if err != nil {
@@ -176,7 +176,7 @@ Przykład:
   directory setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
     --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan \
     --ca-cert firma-ca.crt`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var caPEM string
 			if caFile != "" {

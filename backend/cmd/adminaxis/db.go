@@ -1,29 +1,30 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
 
-	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 )
 
-// The "db" commands work on the server itself, as root, without the API,
-// like the "ldap" commands: they must work when the database is broken.
+// The "db" repairs work on the server itself, as root, without the API, like
+// the "ldap" ones: they must work when the database is broken. status and
+// logs also work through the API for logged-in people (services.go).
 
 func newDBCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "db",
-		Short: "Baza danych PostgreSQL: stan i naprawa (na serwerze, przez sudo)",
-		Long: `Polecenia do sprawdzania i naprawy bazy danych AdminAxis (PostgreSQL w k3s).
+		Short: "Baza danych PostgreSQL: stan, logi i naprawa",
+		Long: `Baza danych AdminAxis (PostgreSQL w k3s): sesje i role.
 
-Działają lokalnie na serwerze, bez logowania do AdminAxis, dlatego wymagają
-uprawnień administratora: sudo adminaxis db …`,
+status i logs działają po zalogowaniu, bez sudo (uprawnienie system.view).
+Naprawa (repair) działa tylko na serwerze, przez sudo, bez logowania – także
+wtedy, gdy baza albo AdminAxis nie działa:
+  sudo adminaxis db repair`,
 	}
-	cmd.AddCommand(newDBStatusCmd(), newDBLogsCmd(), newDBRepairCmd(), newDBDeployCmd())
+	cmd.AddCommand(newServiceStatusCmd(dbService), newServiceLogsCmd(dbService), newDBRepairCmd(), newDBDeployCmd())
 	return cmd
 }
 
@@ -53,7 +54,7 @@ func newDBDeployCmd() *cobra.Command {
 Jeśli baza już istnieje i działa, polecenie nic nie zmienia. Jeśli działa na
 starszej wersji obrazu (po aktualizacji AdminAxis), aktualizuje ją – dane
 zostają. Jeśli istnieje, ale nie działa: sudo adminaxis db repair.`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err
@@ -84,86 +85,6 @@ zostają. Jeśli istnieje, ale nie działa: sudo adminaxis db repair.`,
 	return cmd
 }
 
-func newDBStatusCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "status",
-		Short: "Pokazuje stan bazy danych i sprawdza połączenie",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
-				return err
-			}
-			ctx := cmd.Context()
-			cfg, err := pgsys.LoadConfig(pgsys.DefaultConfigPath)
-			if errors.Is(err, os.ErrNotExist) {
-				return errors.New("baza danych nie jest wdrożona na tym serwerze (brak " + pgsys.DefaultConfigPath + ") – uruchom: sudo adminaxis db repair")
-			}
-			if err != nil {
-				return fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
-			}
-			fmt.Printf("Baza:      %s (użytkownik %s)\nAdres:     %s (%s)\nObraz:     %s\n\n", cfg.Database, cfg.User, cfg.Addr, cfg.ServerName, cfg.Image)
-			out, err := pgsys.Kubectl(ctx, "-n", pgsys.Namespace, "get", "pods,pvc", "-l", "app.kubernetes.io/name="+pgsys.Name, "-o", "wide")
-			if err != nil {
-				fmt.Println("Kubernetes:", err)
-			} else {
-				fmt.Print(out, "\n")
-			}
-			problems := 0
-			check := func(name string, err error) {
-				if err != nil {
-					problems++
-					fmt.Printf("  BŁĄD  %s: %v\n", name, err)
-				} else {
-					fmt.Printf("  OK    %s\n", name)
-				}
-			}
-			pool, err := cfg.Open(ctx)
-			if err == nil {
-				defer pool.Close()
-				err = pool.Ping(ctx)
-			}
-			check("połączenie szyfrowane (TLS) i logowanie", err)
-			if err == nil {
-				v, verr := db.SchemaVersion(ctx, pool)
-				if verr == nil && v != db.LatestVersion() {
-					verr = fmt.Errorf("wersja %d, ta wersja AdminAxis potrzebuje %d (migracje wykonuje usługa adminaxis przy starcie)", v, db.LatestVersion())
-				}
-				check(fmt.Sprintf("schemat bazy (wersja %d)", v), verr)
-				var n int
-				serr := pool.QueryRow(ctx, "SELECT count(*) FROM sessions WHERE expires_at > now()").Scan(&n)
-				check(fmt.Sprintf("aktywne sesje: %d", n), serr)
-			}
-			if problems > 0 {
-				return fmt.Errorf("wykryto problemy: %d – spróbuj: sudo adminaxis db repair (logi: sudo adminaxis db logs)", problems)
-			}
-			fmt.Println("\nBaza danych działa poprawnie.")
-			return nil
-		},
-	}
-}
-
-func newDBLogsCmd() *cobra.Command {
-	var tail int
-	cmd := &cobra.Command{
-		Use:   "logs",
-		Short: "Pokazuje ostatnie logi bazy danych",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireRoot(); err != nil {
-				return err
-			}
-			out, err := pgsys.Kubectl(cmd.Context(), "-n", pgsys.Namespace, "logs", "statefulset/"+pgsys.Name, "--all-containers", fmt.Sprintf("--tail=%d", tail))
-			if err != nil {
-				return err
-			}
-			fmt.Print(out)
-			return nil
-		},
-	}
-	cmd.Flags().IntVar(&tail, "tail", 100, "liczba ostatnich linii")
-	return cmd
-}
-
 func newDBRepairCmd() *cobra.Command {
 	var archive string
 	cmd := &cobra.Command{
@@ -172,7 +93,7 @@ func newDBRepairCmd() *cobra.Command {
 		Long: `Ponownie wdraża bazę danych PostgreSQL z zapisanej konfiguracji, odnawia
 certyfikat, jeśli trzeba, ustawia hasło połączenia, restartuje kontener i
 sprawdza, czy działa. Dane w bazie zostają bez zmian.`,
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := requireRoot(); err != nil {
 				return err
