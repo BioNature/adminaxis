@@ -20,6 +20,10 @@ service DirectoryService {
   // changed (e.g. a new service account password). Leaving mode 1 is a
   // separate migration.
   rpc ConfigureDirectory(ConfigureDirectoryRequest) returns (ConfigureDirectoryResponse);
+  // UpdateLoginPattern sets how logins of new accounts are made from the
+  // name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+  // nothing is saved: the answer only shows examples.
+  rpc UpdateLoginPattern(UpdateLoginPatternRequest) returns (UpdateLoginPatternResponse);
 }
 
 // DirectoryMode is the source of user accounts. Account 0 always lives in
@@ -45,6 +49,8 @@ message DirectorySettings {
   repeated string available_roles = 3;
   // Mode 2: the connection, without the password.
   ActiveDirectory active_directory = 4;
+  // How logins of new accounts are made (the default until it is set).
+  LoginPattern login_pattern = 5;
 }
 
 message GetDirectorySettingsRequest {
@@ -125,4 +131,53 @@ message ConfigureDirectoryResponse {
   DirectorySettings settings = 1;
   // What the test of an external directory found.
   DirectoryCheck check = 2;
+}
+
+// LoginOrder is which part of the name comes first in a login.
+enum LoginOrder {
+  LOGIN_ORDER_UNSPECIFIED = 0;
+  // jan.kowalski
+  LOGIN_ORDER_GIVEN_NAME_FIRST = 1;
+  // kowalski.jan
+  LOGIN_ORDER_SURNAME_FIRST = 2;
+}
+
+// LoginPattern is how a login is made from the given name and surname:
+// lowercase, Polish and other accented letters without diacritics, cut to
+// the directory's limit (Active Directory: 20 characters). When the login
+// is taken, a number is added: the first repeat gets first_number, the next
+// one more, written with at least number_digits digits.
+message LoginPattern {
+  LoginOrder order = 1;
+  // How many first letters of the given name; 0 – the whole name.
+  int32 given_name_letters = 2;
+  // How many first letters of the surname; 0 – the whole surname.
+  int32 surname_letters = 3;
+  // Between the parts: "", ".", "_" or "-".
+  string separator = 4;
+  // 1 (2, 3, …) or 2 (02, 03, …).
+  int32 number_digits = 5;
+  // The number of the first repeat: 1 or 2.
+  int32 first_number = 6;
+  // With a shortened given name: before adding a number, take more letters
+  // of the given name (jkowalski, jakowalski, jankowalski, jankowalski2).
+  bool extend_given_name = 7;
+}
+
+// LoginExample is what the pattern makes of a sample name.
+message LoginExample {
+  string given_name = 1;
+  string surname = 2;
+  // Logins in order: free, then for the following repeats.
+  repeated string usernames = 3;
+}
+
+message UpdateLoginPatternRequest {
+  LoginPattern login_pattern = 1;
+  bool validate_only = 2;
+}
+
+message UpdateLoginPatternResponse {
+  DirectorySettings settings = 1;
+  repeated LoginExample examples = 2;
 }

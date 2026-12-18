@@ -84,16 +84,12 @@ void main() {
   test('account management errors in Polish', () {
     expect(explainMessage('user "jan.nowak" already exists'), 'Konto „jan.nowak” już istnieje – wybierz inny login.');
     expect(explainMessage('account "jan.nowak" must be disabled before it is deleted'), contains('najpierw je wyłącz'));
-    expect(explainMessage('account "adm.kowalski" is protected: AdminAxis does not change account 0'), contains('chronione'));
+    expect(
+      explainMessage('account "adm.kowalski" is protected: AdminAxis does not change account 0'),
+      contains('chronione'),
+    );
     expect(explainMessage('department must be one line of at most 128 characters'), contains('Dział'));
-  });
-
-  test('login proposed from the name', () {
-    expect(suggestLogin('Łukasz', 'Żółkiewski-Nowak'), 'lukasz.zolkiewski-nowak');
-    expect(suggestLogin(' Anna ', 'Nowak'), 'anna.nowak');
-    expect(suggestLogin('Krzysztof', 'Brzęczyszczykiewicz', activeDirectory: true), 'krzysztof.brzeczyszc');
-    expect(suggestLogin('', 'Kowalski'), 'kowalski');
-    expect(suggestLogin('3M', ''), 'm');
+    expect(explainMessage('given_name, surname and email are required'), 'Imię, nazwisko i e-mail są obowiązkowe.');
   });
 
   test('generated temporary password meets complexity', () {

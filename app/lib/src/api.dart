@@ -99,6 +99,19 @@ String? _translate(String msg) {
 
 final _messages = <(RegExp, String)>[
   // Managing accounts (UserService).
+  (RegExp(r'^given_name, surname and email are required$'), 'Imię, nazwisko i e-mail są obowiązkowe.'),
+  (
+    RegExp(r'^the name has no letters to make a login of$'),
+    'Z tego imienia i nazwiska nie da się zrobić loginu – wpisz login.',
+  ),
+  (RegExp(r'^no free login found for this name.*'), 'Nie znaleziono wolnego loginu dla tej osoby – wpisz login.'),
+  (RegExp(r'^separator must be .*'), 'Znak między częściami loginu: kropka, podkreślenie, łącznik albo nic.'),
+  (
+    RegExp(r'^letters of a name part must be 0 \(whole\) to (\d+)$'),
+    r'Liczba liter imienia lub nazwiska: od 1 do $1 albo całe.',
+  ),
+  (RegExp(r'^number digits must be 1 or 2$'), 'Numer powtórki: jedna albo dwie cyfry.'),
+  (RegExp(r'^first number must be 1 or 2$'), 'Pierwsza powtórka: z numerem 1 albo 2.'),
   (RegExp(r'^user "(.*)" already exists$'), r'Konto „$1” już istnieje – wybierz inny login.'),
   (
     RegExp(r'^username must start .*'),

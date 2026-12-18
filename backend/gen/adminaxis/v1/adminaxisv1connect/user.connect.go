@@ -30,6 +30,9 @@ const (
 	UserServiceGetUserProcedure = "/adminaxis.v1.UserService/GetUser"
 	// UserServiceCreateUserProcedure is the procedure name of the UserService's CreateUser RPC.
 	UserServiceCreateUserProcedure = "/adminaxis.v1.UserService/CreateUser"
+	// UserServiceProposeUsernameProcedure is the procedure name of the UserService's ProposeUsername
+	// RPC.
+	UserServiceProposeUsernameProcedure = "/adminaxis.v1.UserService/ProposeUsername"
 	// UserServiceUpdateUserRolesProcedure is the procedure name of the UserService's UpdateUserRoles
 	// RPC.
 	UserServiceUpdateUserRolesProcedure = "/adminaxis.v1.UserService/UpdateUserRoles"
@@ -74,6 +77,14 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("CreateUser"),
 			Procedure:  UserServiceCreateUserProcedure,
+		}
+	})
+	userServiceProposeUsernameSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("ProposeUsername"),
+			Procedure:        UserServiceProposeUsernameProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
 	userServiceUpdateUserRolesSpec = sync.OnceValue(func() connect.Spec {
@@ -143,6 +154,10 @@ type UserServiceClient interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
+	// ProposeUsername makes a free login from the name by the login pattern
+	// (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+	// Active Directory "free" means in the whole domain.
+	ProposeUsername(context.Context, *v1.ProposeUsernameRequest) (*v1.ProposeUsernameResponse, error)
 	// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
 	// Directory: membership in the role groups of the start branch.
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
@@ -182,6 +197,10 @@ type UserServiceHandler interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
+	// ProposeUsername makes a free login from the name by the login pattern
+	// (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+	// Active Directory "free" means in the whole domain.
+	ProposeUsername(context.Context, *v1.ProposeUsernameRequest) (*v1.ProposeUsernameResponse, error)
 	// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
 	// Directory: membership in the role groups of the start branch.
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
@@ -215,6 +234,7 @@ func RegisterUserServiceHandler(server *connect.Server, svc UserServiceHandler) 
 		connect.Method{Spec: userServiceListUsersSpec(), Handler: adapter.listUsers},
 		connect.Method{Spec: userServiceGetUserSpec(), Handler: adapter.getUser},
 		connect.Method{Spec: userServiceCreateUserSpec(), Handler: adapter.createUser},
+		connect.Method{Spec: userServiceProposeUsernameSpec(), Handler: adapter.proposeUsername},
 		connect.Method{Spec: userServiceUpdateUserRolesSpec(), Handler: adapter.updateUserRoles},
 		connect.Method{Spec: userServiceUpdateUserSpec(), Handler: adapter.updateUser},
 		connect.Method{Spec: userServiceResetUserPasswordSpec(), Handler: adapter.resetUserPassword},
@@ -239,6 +259,10 @@ func (UnimplementedUserServiceHandler) GetUser(context.Context, *v1.GetUserReque
 
 func (UnimplementedUserServiceHandler) CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.CreateUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) ProposeUsername(context.Context, *v1.ProposeUsernameRequest) (*v1.ProposeUsernameResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.ProposeUsername is not implemented")
 }
 
 func (UnimplementedUserServiceHandler) UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error) {
@@ -296,6 +320,14 @@ func (c *userServiceClient) GetUser(ctx context.Context, req *v1.GetUserRequest)
 func (c *userServiceClient) CreateUser(ctx context.Context, req *v1.CreateUserRequest) (*v1.CreateUserResponse, error) {
 	var res v1.CreateUserResponse
 	if err := c.client.CallUnary(ctx, userServiceCreateUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) ProposeUsername(ctx context.Context, req *v1.ProposeUsernameRequest) (*v1.ProposeUsernameResponse, error) {
+	var res v1.ProposeUsernameResponse
+	if err := c.client.CallUnary(ctx, userServiceProposeUsernameSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -397,6 +429,18 @@ func (h userServiceHandler) createUser(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CreateUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) proposeUsername(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ProposeUsernameRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ProposeUsername(ctx, &req)
 	if err != nil {
 		return err
 	}

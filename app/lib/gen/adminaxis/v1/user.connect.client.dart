@@ -64,6 +64,26 @@ extension type UserServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// ProposeUsername makes a free login from the name by the login pattern
+  /// (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+  /// Active Directory "free" means in the whole domain.
+  Future<adminaxisv1user.ProposeUsernameResponse> proposeUsername(
+    adminaxisv1user.ProposeUsernameRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.proposeUsername,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
   /// Directory: membership in the role groups of the start branch.
   Future<adminaxisv1user.UpdateUserRolesResponse> updateUserRoles(

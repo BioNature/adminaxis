@@ -63,11 +63,14 @@ directory-services status            # tryb 1, data wyboru, dostępne role
 ```
 users create jan --given-name Jan --surname Kowalski --title Kadrowy --department Kadry \
   --company "Firma Sp. z o.o." --mobile "+48 600 100 200" --email jan@firma.pl --role AAAdmin
-users create ewa --name "Ewa Nowak"          # rola AAUser (samoobsługa)
-users create gosc --no-role                   # bez roli: widoczny, ale nie zaloguje się
+users create --given-name Ewa --surname Nowak --email ewa@firma.pl   # login według wzorca (np. ewa.nowak), rola AAUser
+users suggest-login Jan Kowalski              # jaki login dostałaby osoba (zajęty – z numerem)
+users create gosc --given-name Gość --surname Testowy --email gosc@firma.pl --no-role   # bez roli: nie zaloguje się
 users list                                    # kolumny ROLE i STAN
 users show jan                                # dane (imię, nazwisko, stanowisko, dział, firma, komórka, e-mail), role i uprawnienia
 users set-roles ewa AAAdmin                   # nadanie roli
+directory-services login-pattern              # wzorzec loginów; zmiana (tylko konto 0), np.:
+directory-services login-pattern --given-letters 1 --separator "" --test   # podgląd: jkowalski, jkowalski2
 users set-roles ewa                           # odebranie wszystkich ról
 users edit jan --title "Główny księgowy" --mobile "+48 600 100 201"   # zmiana danych ("" czyści pole)
 users reset-password jan                      # hasło tymczasowe
@@ -129,7 +132,7 @@ whoami                                        # Twoje role i uprawnienia
 | Zgłoszenie zmiany | jako `kasia`: `profile request --surname Kowalska`; jako admin: `users requests`, `users approve NR`, `users show kasia` | nowe nazwisko i nazwa; `profile requests` u kasi: „zatwierdzone (admin)” |
 | Hasło tymczasowe | `users create test --role AAAdmin`, potem `login -u test` | prośba o nowe hasło, potem logowanie |
 | Usuwanie tylko wyłączonych | `users remove test`, potem `users disable test`, `users remove test` | najpierw błąd „jest włączone”, potem usunięte |
-| Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |
+| Walidacja | `users create Jan` (zła wielkość liter), `users create ola` bez imienia/nazwiska/e-maila, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
 | Restart całej VM | `sudo reboot`, po ~30 s `adminaxis`, `users list` | konta i role są |
 
@@ -194,9 +197,9 @@ Do sprawdzenia:
 - kafelek **Moje konto**: dane, zmiana komórki, zmiana hasła, zgłoszenie zmiany imienia/nazwiska/stanowiska i jego wycofanie; zatwierdzenie w konsoli (`users approve NR`) widać w panelu po odświeżeniu;
 - kafelek **Użytkownicy** – widzi go konto 0 i każdy z uprawnieniem „Przeglądanie kont” (`users.view`):
   - zakładka **Konta**: lista z wyszukiwaniem, stany (wyłączone, hasło tymczasowe, bez roli); kliknięcie osoby – jej dane i role; pola wyboru ról i „Zapisz role” (uprawnienie `users.set_roles`); AAAdmin nadaje i odbiera tylko konto 0 (u innych pole jest zablokowane z wyjaśnieniem); zmianę widać w konsoli: `users list`;
-  - **Nowe konto** (uprawnienie `users.create`): imię i nazwisko podpowiadają login (bez polskich liter, w AD najwyżej 20 znaków), w AD wybór jednostki (OU), hasło tymczasowe wpisane albo „Wygeneruj hasło” (pokazuje je do przekazania), role – konto pojawia się na liście; sprawdzenie: `users show LOGIN`, logowanie tym kontem prosi o własne hasło;
+  - **Nowe konto** (uprawnienie `users.create`): pola z gwiazdką (imię, nazwisko, e-mail, login, hasło i jego powtórzenie) są obowiązkowe – bez nich komunikat „Uzupełnij pola obowiązkowe”; login podpowiada serwer według wzorca loginów (zajęty – z numerem i wyjaśnieniem pod polem; w AD sprawdzany w całej domenie), w AD wybór jednostki (OU), hasło tymczasowe wpisane albo „Wygeneruj hasło” (pokazuje je do przekazania), role – konto pojawia się na liście; sprawdzenie: `users show LOGIN`, logowanie tym kontem prosi o własne hasło;
   - w szczegółach osoby sekcja **Konto**: „Zmień dane” (`users.edit`), „Hasło tymczasowe” (`users.reset_password`), „Wyłącz” / „Włącz” (`users.disable`, z potwierdzeniem) i „Usuń” (`users.delete`, tylko wyłączone konto, z potwierdzeniem); przyciski są nieaktywne z wyjaśnieniem przy koncie 0, własnym koncie, kontach z AAAdmin (dla innych niż konto 0) i osobach z uprawnieniami, których nie masz; konta chronione (administratorzy domeny, konto serwisowe) odrzuca serwer z czytelnym komunikatem;
-  - zakładka **Źródło kont** (tylko konto 0 – `admin`): przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
+  - zakładka **Źródło kont** (tylko konto 0 – `admin`): panel **Wzorzec loginów** – „Zmień wzorzec”: kolejność, ile liter z imienia i nazwiska, znak między nimi, numer przy powtórce (jedna/dwie cyfry, od 1 albo 2), „najpierw więcej liter imienia”; przykłady zmieniają się od razu, zapis dopiero przyciskiem (sprawdzenie: `directory-services status`, `users suggest-login Jan Kowalski`); przy pierwszym podłączaniu AD wzorzec jest krokiem 5 kreatora; przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
 
 ## 9. Z innego komputera w LAN (opcjonalnie)
 

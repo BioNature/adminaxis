@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/chrome.dart';
 import '../widgets/controls.dart';
 import '../widgets/icons.dart';
+import 'login_pattern.dart';
 
 /// Tab "Źródło kont" of "Użytkownicy", for SuperAdmin (account 0): where the
 /// accounts come from. Not configured: choose the built-in directory or
@@ -64,6 +65,11 @@ class _DirectorySectionState extends State<DirectorySection> {
     }
   }
 
+  void _patternSaved(DirectorySettings st) {
+    setState(() => _settings = st);
+    widget.onConfigured(st);
+  }
+
   void _saved(ConfigureDirectoryResponse res) {
     setState(() {
       _settings = res.settings;
@@ -87,6 +93,7 @@ class _DirectorySectionState extends State<DirectorySection> {
       body = _AdForm(
         api: widget.api,
         saved: editing ? st.activeDirectory : null,
+        pattern: st.loginPattern,
         availableRoles: st.availableRoles,
         onSessionExpired: widget.onSessionExpired,
         onSaved: _saved,
@@ -100,20 +107,31 @@ class _DirectorySectionState extends State<DirectorySection> {
           onChooseAd: () => setState(() => _view = _View.adForm),
           onSaved: _saved,
         ),
-        DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY => _AdOverview(
-          settings: st,
-          check: _check,
-          checking: _loading,
-          onRecheck: _load,
-          onEdit: () => setState(() => _view = _View.adForm),
+        DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY => Column(
+          children: [
+            _AdOverview(
+              settings: st,
+              check: _check,
+              checking: _loading,
+              onRecheck: _load,
+              onEdit: () => setState(() => _view = _View.adForm),
+            ),
+            const SizedBox(height: 24),
+            _patternPanel(st),
+          ],
         ),
-        DirectoryMode.DIRECTORY_MODE_INTERNAL => Panel(
-          title: 'Źródło kont',
-          child: Text(
-            'Konta są w wbudowanym katalogu AdminAxis (tryb 1). Lista kont i role: zakładka „Konta”. '
-            'Zakładanie kont na razie w konsoli: users create.',
-            style: AaText.body(p),
-          ),
+        DirectoryMode.DIRECTORY_MODE_INTERNAL => Column(
+          children: [
+            Panel(
+              title: 'Źródło kont',
+              child: Text(
+                'Konta są w wbudowanym katalogu AdminAxis (tryb 1). Lista kont, zakładanie i role: zakładka „Konta”.',
+                style: AaText.body(p),
+              ),
+            ),
+            const SizedBox(height: 24),
+            _patternPanel(st),
+          ],
         ),
         _ => Panel(
           title: 'Źródło kont',
@@ -124,6 +142,14 @@ class _DirectorySectionState extends State<DirectorySection> {
 
     return body;
   }
+
+  Widget _patternPanel(DirectorySettings st) => LoginPatternPanel(
+    key: ValueKey(st.loginPattern.writeToJson()),
+    api: widget.api,
+    settings: st,
+    onSessionExpired: widget.onSessionExpired,
+    onSaved: _patternSaved,
+  );
 }
 
 /// First configuration: where do the accounts come from?
@@ -485,6 +511,7 @@ class _AdForm extends StatefulWidget {
   const _AdForm({
     required this.api,
     required this.saved,
+    required this.pattern,
     required this.availableRoles,
     required this.onSessionExpired,
     required this.onSaved,
@@ -492,6 +519,9 @@ class _AdForm extends StatefulWidget {
   });
 
   final Api api;
+
+  /// The login pattern in force (set together with the first connection).
+  final LoginPattern pattern;
 
   /// The saved connection when changing it; null the first time.
   final ActiveDirectory? saved;
@@ -515,6 +545,7 @@ class _AdFormState extends State<_AdForm> {
   String? _checkedFor; // the values the last successful test used
   String? _error;
   bool _testing = false, _saving = false;
+  late LoginPattern _pattern = normalizedPattern(widget.pattern);
 
   bool get _editing => widget.saved != null;
 
@@ -595,6 +626,15 @@ class _AdFormState extends State<_AdForm> {
     });
     try {
       final res = await widget.api.directory.configureDirectory(_request(validateOnly: false));
+      if (!_editing && !samePattern(_pattern, widget.pattern)) {
+        try {
+          final up = await widget.api.directory.updateLoginPattern(UpdateLoginPatternRequest(loginPattern: _pattern));
+          res.settings = up.settings;
+        } catch (e) {
+          // The connection is saved; the pattern can be set in Źródło kont.
+          if (isUnauthenticated(e)) return widget.onSessionExpired();
+        }
+      }
       widget.onSaved(res);
     } catch (e) {
       if (isUnauthenticated(e)) return widget.onSessionExpired();
@@ -702,6 +742,19 @@ class _AdFormState extends State<_AdForm> {
               help: 'np. OU=Biuro,OU=Firma,DC=firma,DC=lan – AdminAxis widzi tylko konta i grupy w niej i niżej',
             ),
           ),
+          if (!_editing) ...[
+            const SizedBox(height: 20),
+            step('5', 'Wzorzec loginów nowych kont'),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: LoginPatternEditor(
+                api: widget.api,
+                initial: widget.pattern,
+                enabled: !_saving,
+                onChanged: (v) => _pattern = v,
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           Wrap(
             spacing: 12,

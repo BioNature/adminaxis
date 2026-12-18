@@ -81,6 +81,9 @@ func newDirectoryCmd() *cobra.Command {
 				fmt.Printf("Ustawiono:         %s\n", st.GetConfigureTime().AsTime().Local().Format("2006-01-02 15:04"))
 			}
 			fmt.Printf("Role AdminAxis:    %s\n", strings.Join(st.GetAvailableRoles(), ", "))
+			if st.GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED {
+				fmt.Printf("Wzorzec loginów:   %s\n", describePattern(st.GetLoginPattern()))
+			}
 			if ad := st.GetActiveDirectory(); ad != nil {
 				fmt.Printf("Kontroler domeny:  %s (certyfikat: %s)\n", ad.GetAddress(), ad.GetServerName())
 				fmt.Printf("Gałąź startowa:    %s\n", ad.GetBaseDn())
@@ -123,6 +126,7 @@ func newDirectoryCmd() *cobra.Command {
 	})
 	setup.AddCommand(newSetupADCmd())
 	cmd.AddCommand(setup)
+	cmd.AddCommand(newLoginPatternCmd())
 	return cmd
 }
 

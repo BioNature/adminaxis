@@ -142,7 +142,7 @@ adminaxis directory-services setup ad --address DC01.firma.lan \
   --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis --ca-cert firma-ca.crt
                                     # albo tryb 2: Active Directory (opis: docs/INSTALACJA.md)
 adminaxis users list
-adminaxis users create jan --name "Jan Kowalski" --role AAAdmin
+adminaxis users create --given-name Jan --surname Kowalski --email jan@firma.pl --role AAAdmin   # login według wzorca
 adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania
 adminaxis users edit jan --title Księgowy    # zmiana danych osoby
 adminaxis users reset-password jan  # hasło tymczasowe (zmiana przy pierwszym logowaniu)

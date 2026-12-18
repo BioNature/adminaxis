@@ -159,7 +159,7 @@ Zalogowano jako admin. Sesja ważna do 2026-12-18 03:12.
 Baza użytkowników nie jest jeszcze skonfigurowana.
 adminaxis> directory-services setup internal
 Wybrano tryb 1 – wewnętrzna baza OpenLDAP.
-adminaxis> users create jan --name "Jan Kowalski" --role AAAdmin
+adminaxis> users create jan --given-name Jan --surname Kowalski --email jan@firma.pl --role AAAdmin
 Nowe hasło dla jan:
 Powtórz hasło:
 Utworzono konto jan, role: AAAdmin
@@ -239,7 +239,9 @@ Działa w trybie 1 (wewnętrzny OpenLDAP) i w trybie 2 (AD, po skrypcie delegacj
 
 | Polecenie | Co robi | Uprawnienie |
 |---|---|---|
-| `users create jan --given-name Jan --surname Kowalski [--ou Ludzie]` | zakłada konto; w AD w gałęzi startowej albo w jej jednostce (`users ous`) | `users.create` |
+| `users create [LOGIN] --given-name Jan --surname Kowalski --email jan@firma.pl [--ou Ludzie]` | zakłada konto (imię, nazwisko i e-mail obowiązkowe; bez LOGIN – według wzorca loginów); w AD w gałęzi startowej albo w jej jednostce (`users ous`) | `users.create` |
+| `users suggest-login Jan Kowalski` | wolny login według wzorca (w AD sprawdzany w całej domenie; zajęty dostaje numer) | `users.create` |
+| `directory-services login-pattern [--order given\|surname] [--given-letters N] [--surname-letters N] [--separator .] [--digits 1\|2] [--first-number 1\|2] [--extend-given] [--test]` | pokazuje albo ustawia wzorzec loginów nowych kont (panel: Użytkownicy → Źródło kont) | SuperAdmin |
 | `users edit jan --title Księgowy --mobile "+48 600 100 200"` | zmienia podane pola (`""` czyści pole) | `users.edit` |
 | `users reset-password jan` | nadaje hasło tymczasowe | `users.reset_password` |
 | `users disable jan` / `users enable jan` | wyłącza / włącza (i odblokowuje) konto | `users.disable` |

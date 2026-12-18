@@ -403,15 +403,16 @@ type CreateUserRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Username    string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Email       string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// Required, as are given_name and surname.
+	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// Initial password, at least 12 characters.
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`
 	// AdminAxis roles to grant, e.g. "AARegistrar". Empty: the account is
 	// created but cannot log in to AdminAxis. AAAdmin can be granted only by
 	// SuperAdmin; other roles only by someone who has all their permissions.
 	Roles []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
-	// Optional details, as in User. display_name defaults to "given_name
-	// surname" when only those are set.
+	// Details, as in User; given_name and surname are required.
+	// display_name defaults to "given_name surname".
 	GivenName  string `protobuf:"bytes,6,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
 	Surname    string `protobuf:"bytes,7,opt,name=surname,proto3" json:"surname,omitempty"`
 	Mobile     string `protobuf:"bytes,8,opt,name=mobile,proto3" json:"mobile,omitempty"`
@@ -1435,6 +1436,112 @@ func (x *UpdateMyProfileResponse) GetUser() *User {
 	return nil
 }
 
+type ProposeUsernameRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GivenName     string                 `protobuf:"bytes,1,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
+	Surname       string                 `protobuf:"bytes,2,opt,name=surname,proto3" json:"surname,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeUsernameRequest) Reset() {
+	*x = ProposeUsernameRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeUsernameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeUsernameRequest) ProtoMessage() {}
+
+func (x *ProposeUsernameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeUsernameRequest.ProtoReflect.Descriptor instead.
+func (*ProposeUsernameRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ProposeUsernameRequest) GetGivenName() string {
+	if x != nil {
+		return x.GivenName
+	}
+	return ""
+}
+
+func (x *ProposeUsernameRequest) GetSurname() string {
+	if x != nil {
+		return x.Surname
+	}
+	return ""
+}
+
+type ProposeUsernameResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	// The login made from the name was taken: username has a number or more
+	// letters of the given name.
+	Repeated      bool `protobuf:"varint,2,opt,name=repeated,proto3" json:"repeated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProposeUsernameResponse) Reset() {
+	*x = ProposeUsernameResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProposeUsernameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProposeUsernameResponse) ProtoMessage() {}
+
+func (x *ProposeUsernameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProposeUsernameResponse.ProtoReflect.Descriptor instead.
+func (*ProposeUsernameResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ProposeUsernameResponse) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *ProposeUsernameResponse) GetRepeated() bool {
+	if x != nil {
+		return x.Repeated
+	}
+	return false
+}
+
 var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
@@ -1537,12 +1644,20 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
 	"updateMask\"A\n" +
 	"\x17UpdateMyProfileResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user2\xd9\a\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"Q\n" +
+	"\x16ProposeUsernameRequest\x12\x1d\n" +
+	"\n" +
+	"given_name\x18\x01 \x01(\tR\tgivenName\x12\x18\n" +
+	"\asurname\x18\x02 \x01(\tR\asurname\"Q\n" +
+	"\x17ProposeUsernameResponse\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
+	"\brepeated\x18\x02 \x01(\bR\brepeated2\xbe\b\n" +
 	"\vUserService\x12Q\n" +
 	"\tListUsers\x12\x1e.adminaxis.v1.ListUsersRequest\x1a\x1f.adminaxis.v1.ListUsersResponse\"\x03\x90\x02\x01\x12K\n" +
 	"\aGetUser\x12\x1c.adminaxis.v1.GetUserRequest\x1a\x1d.adminaxis.v1.GetUserResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\n" +
-	"CreateUser\x12\x1f.adminaxis.v1.CreateUserRequest\x1a .adminaxis.v1.CreateUserResponse\x12^\n" +
+	"CreateUser\x12\x1f.adminaxis.v1.CreateUserRequest\x1a .adminaxis.v1.CreateUserResponse\x12c\n" +
+	"\x0fProposeUsername\x12$.adminaxis.v1.ProposeUsernameRequest\x1a%.adminaxis.v1.ProposeUsernameResponse\"\x03\x90\x02\x01\x12^\n" +
 	"\x0fUpdateUserRoles\x12$.adminaxis.v1.UpdateUserRolesRequest\x1a%.adminaxis.v1.UpdateUserRolesResponse\x12O\n" +
 	"\n" +
 	"UpdateUser\x12\x1f.adminaxis.v1.UpdateUserRequest\x1a .adminaxis.v1.UpdateUserResponse\x12d\n" +
@@ -1567,7 +1682,7 @@ func file_adminaxis_v1_user_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_user_proto_rawDescData
 }
 
-var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_adminaxis_v1_user_proto_goTypes = []any{
 	(*User)(nil),                       // 0: adminaxis.v1.User
 	(*ListUsersRequest)(nil),           // 1: adminaxis.v1.ListUsersRequest
@@ -1594,49 +1709,53 @@ var file_adminaxis_v1_user_proto_goTypes = []any{
 	(*ListUserContainersResponse)(nil), // 22: adminaxis.v1.ListUserContainersResponse
 	(*UpdateMyProfileRequest)(nil),     // 23: adminaxis.v1.UpdateMyProfileRequest
 	(*UpdateMyProfileResponse)(nil),    // 24: adminaxis.v1.UpdateMyProfileResponse
-	(*timestamppb.Timestamp)(nil),      // 25: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),      // 26: google.protobuf.FieldMask
-	(*durationpb.Duration)(nil),        // 27: google.protobuf.Duration
+	(*ProposeUsernameRequest)(nil),     // 25: adminaxis.v1.ProposeUsernameRequest
+	(*ProposeUsernameResponse)(nil),    // 26: adminaxis.v1.ProposeUsernameResponse
+	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),      // 28: google.protobuf.FieldMask
+	(*durationpb.Duration)(nil),        // 29: google.protobuf.Duration
 }
 var file_adminaxis_v1_user_proto_depIdxs = []int32{
-	25, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
+	27, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
 	0,  // 1: adminaxis.v1.ListUsersResponse.users:type_name -> adminaxis.v1.User
 	0,  // 2: adminaxis.v1.GetUserResponse.user:type_name -> adminaxis.v1.User
 	0,  // 3: adminaxis.v1.CreateUserResponse.user:type_name -> adminaxis.v1.User
 	0,  // 4: adminaxis.v1.UpdateUserRolesResponse.user:type_name -> adminaxis.v1.User
 	0,  // 5: adminaxis.v1.UpdateUserRequest.user:type_name -> adminaxis.v1.User
-	26, // 6: adminaxis.v1.UpdateUserRequest.update_mask:type_name -> google.protobuf.FieldMask
+	28, // 6: adminaxis.v1.UpdateUserRequest.update_mask:type_name -> google.protobuf.FieldMask
 	0,  // 7: adminaxis.v1.UpdateUserResponse.user:type_name -> adminaxis.v1.User
 	0,  // 8: adminaxis.v1.DisableUserResponse.user:type_name -> adminaxis.v1.User
 	0,  // 9: adminaxis.v1.EnableUserResponse.user:type_name -> adminaxis.v1.User
-	27, // 10: adminaxis.v1.GetPasswordPolicyResponse.min_age:type_name -> google.protobuf.Duration
+	29, // 10: adminaxis.v1.GetPasswordPolicyResponse.min_age:type_name -> google.protobuf.Duration
 	0,  // 11: adminaxis.v1.UpdateMyProfileRequest.user:type_name -> adminaxis.v1.User
-	26, // 12: adminaxis.v1.UpdateMyProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
+	28, // 12: adminaxis.v1.UpdateMyProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
 	0,  // 13: adminaxis.v1.UpdateMyProfileResponse.user:type_name -> adminaxis.v1.User
 	1,  // 14: adminaxis.v1.UserService.ListUsers:input_type -> adminaxis.v1.ListUsersRequest
 	3,  // 15: adminaxis.v1.UserService.GetUser:input_type -> adminaxis.v1.GetUserRequest
 	5,  // 16: adminaxis.v1.UserService.CreateUser:input_type -> adminaxis.v1.CreateUserRequest
-	7,  // 17: adminaxis.v1.UserService.UpdateUserRoles:input_type -> adminaxis.v1.UpdateUserRolesRequest
-	9,  // 18: adminaxis.v1.UserService.UpdateUser:input_type -> adminaxis.v1.UpdateUserRequest
-	11, // 19: adminaxis.v1.UserService.ResetUserPassword:input_type -> adminaxis.v1.ResetUserPasswordRequest
-	13, // 20: adminaxis.v1.UserService.DisableUser:input_type -> adminaxis.v1.DisableUserRequest
-	15, // 21: adminaxis.v1.UserService.EnableUser:input_type -> adminaxis.v1.EnableUserRequest
-	17, // 22: adminaxis.v1.UserService.DeleteUser:input_type -> adminaxis.v1.DeleteUserRequest
-	21, // 23: adminaxis.v1.UserService.ListUserContainers:input_type -> adminaxis.v1.ListUserContainersRequest
-	23, // 24: adminaxis.v1.UserService.UpdateMyProfile:input_type -> adminaxis.v1.UpdateMyProfileRequest
-	2,  // 25: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
-	4,  // 26: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
-	6,  // 27: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
-	8,  // 28: adminaxis.v1.UserService.UpdateUserRoles:output_type -> adminaxis.v1.UpdateUserRolesResponse
-	10, // 29: adminaxis.v1.UserService.UpdateUser:output_type -> adminaxis.v1.UpdateUserResponse
-	12, // 30: adminaxis.v1.UserService.ResetUserPassword:output_type -> adminaxis.v1.ResetUserPasswordResponse
-	14, // 31: adminaxis.v1.UserService.DisableUser:output_type -> adminaxis.v1.DisableUserResponse
-	16, // 32: adminaxis.v1.UserService.EnableUser:output_type -> adminaxis.v1.EnableUserResponse
-	18, // 33: adminaxis.v1.UserService.DeleteUser:output_type -> adminaxis.v1.DeleteUserResponse
-	22, // 34: adminaxis.v1.UserService.ListUserContainers:output_type -> adminaxis.v1.ListUserContainersResponse
-	24, // 35: adminaxis.v1.UserService.UpdateMyProfile:output_type -> adminaxis.v1.UpdateMyProfileResponse
-	25, // [25:36] is the sub-list for method output_type
-	14, // [14:25] is the sub-list for method input_type
+	25, // 17: adminaxis.v1.UserService.ProposeUsername:input_type -> adminaxis.v1.ProposeUsernameRequest
+	7,  // 18: adminaxis.v1.UserService.UpdateUserRoles:input_type -> adminaxis.v1.UpdateUserRolesRequest
+	9,  // 19: adminaxis.v1.UserService.UpdateUser:input_type -> adminaxis.v1.UpdateUserRequest
+	11, // 20: adminaxis.v1.UserService.ResetUserPassword:input_type -> adminaxis.v1.ResetUserPasswordRequest
+	13, // 21: adminaxis.v1.UserService.DisableUser:input_type -> adminaxis.v1.DisableUserRequest
+	15, // 22: adminaxis.v1.UserService.EnableUser:input_type -> adminaxis.v1.EnableUserRequest
+	17, // 23: adminaxis.v1.UserService.DeleteUser:input_type -> adminaxis.v1.DeleteUserRequest
+	21, // 24: adminaxis.v1.UserService.ListUserContainers:input_type -> adminaxis.v1.ListUserContainersRequest
+	23, // 25: adminaxis.v1.UserService.UpdateMyProfile:input_type -> adminaxis.v1.UpdateMyProfileRequest
+	2,  // 26: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
+	4,  // 27: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
+	6,  // 28: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
+	26, // 29: adminaxis.v1.UserService.ProposeUsername:output_type -> adminaxis.v1.ProposeUsernameResponse
+	8,  // 30: adminaxis.v1.UserService.UpdateUserRoles:output_type -> adminaxis.v1.UpdateUserRolesResponse
+	10, // 31: adminaxis.v1.UserService.UpdateUser:output_type -> adminaxis.v1.UpdateUserResponse
+	12, // 32: adminaxis.v1.UserService.ResetUserPassword:output_type -> adminaxis.v1.ResetUserPasswordResponse
+	14, // 33: adminaxis.v1.UserService.DisableUser:output_type -> adminaxis.v1.DisableUserResponse
+	16, // 34: adminaxis.v1.UserService.EnableUser:output_type -> adminaxis.v1.EnableUserResponse
+	18, // 35: adminaxis.v1.UserService.DeleteUser:output_type -> adminaxis.v1.DeleteUserResponse
+	22, // 36: adminaxis.v1.UserService.ListUserContainers:output_type -> adminaxis.v1.ListUserContainersResponse
+	24, // 37: adminaxis.v1.UserService.UpdateMyProfile:output_type -> adminaxis.v1.UpdateMyProfileResponse
+	26, // [26:38] is the sub-list for method output_type
+	14, // [14:26] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -1653,7 +1772,7 @@ func file_adminaxis_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_user_proto_rawDesc), len(file_adminaxis_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

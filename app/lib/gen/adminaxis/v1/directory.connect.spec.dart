@@ -33,4 +33,14 @@ abstract final class DirectoryService {
     adminaxisv1directory.ConfigureDirectoryRequest.new,
     adminaxisv1directory.ConfigureDirectoryResponse.new,
   );
+
+  /// UpdateLoginPattern sets how logins of new accounts are made from the
+  /// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+  /// nothing is saved: the answer only shows examples.
+  static const updateLoginPattern = connect.Spec(
+    '/$name/UpdateLoginPattern',
+    connect.StreamType.unary,
+    adminaxisv1directory.UpdateLoginPatternRequest.new,
+    adminaxisv1directory.UpdateLoginPatternResponse.new,
+  );
 }

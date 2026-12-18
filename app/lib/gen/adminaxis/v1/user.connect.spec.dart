@@ -38,6 +38,17 @@ abstract final class UserService {
     adminaxisv1user.CreateUserResponse.new,
   );
 
+  /// ProposeUsername makes a free login from the name by the login pattern
+  /// (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+  /// Active Directory "free" means in the whole domain.
+  static const proposeUsername = connect.Spec(
+    '/$name/ProposeUsername',
+    connect.StreamType.unary,
+    adminaxisv1user.ProposeUsernameRequest.new,
+    adminaxisv1user.ProposeUsernameResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
   /// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
   /// Directory: membership in the role groups of the start branch.
   static const updateUserRoles = connect.Spec(

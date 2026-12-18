@@ -115,7 +115,7 @@ func TestCustomRoleGrantsOnlyItsPermissions(t *testing.T) {
 	_, adminUsers := clients(ts, adminToken)
 	createRole(t, roleClient(ts, adminToken), "AARegistrar", rbac.UsersCreate, rbac.UsersView)
 
-	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "temp-" + pw, Roles: []string{"AARegistrar"}})
+	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "temp-" + pw, Roles: []string{"AARegistrar"}, GivenName: "Jan", Surname: "Kowalski", Email: "jan@firma.lan"})
 	if err != nil || !slices.Equal(created.GetUser().GetRoles(), []string{"AARegistrar"}) {
 		t.Fatalf("CreateUser(jan) = %v, %v", created, err)
 	}
@@ -132,7 +132,7 @@ func TestCustomRoleGrantsOnlyItsPermissions(t *testing.T) {
 	if _, err := janUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: pw}); err != nil {
+	if _, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: pw, GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = janUsers.UpdateUserRoles(t.Context(), &adminaxisv1.UpdateUserRolesRequest{Username: "ola", Roles: []string{"AARegistrar"}})

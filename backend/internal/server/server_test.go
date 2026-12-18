@@ -254,6 +254,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, adminUsers := clients(ts, login(t, ts, adminUser, adminPass))
 
 	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
+		GivenName: "Test", Surname: "Osoba",
 		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-temporary-1", NoRole: true,
 	})
 	if err != nil {
@@ -263,16 +264,16 @@ func TestCreateUserAndPermissions(t *testing.T) {
 		t.Fatalf("created user = %v", created.GetUser())
 	}
 
-	_, err = adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "another-password-1"})
+	_, err = adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "another-password-1", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"})
 	wantCode(t, err, connect.CodeAlreadyExists)
 
 	for _, bad := range []*adminaxisv1.CreateUserRequest{
-		{Username: "Jan", Password: "long-enough-password"},
-		{Username: "ola", Password: "short"},
-		{Username: "ola", Password: "long-enough-password", Email: "not an email"},
-		{Username: "ola", Password: "long-enough-password", Mobile: "call me"},
-		{Username: "ola", Password: "long-enough-password", Title: "two\nlines"},
-		{Username: "ola", Password: "long-enough-password", Company: strings.Repeat("x", 129)},
+		{Username: "Jan", Password: "long-enough-password", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"},
+		{Username: "ola", Password: "short", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"},
+		{Username: "ola", Password: "long-enough-password", Email: "not an email", GivenName: "Test", Surname: "Osoba"},
+		{Username: "ola", Password: "long-enough-password", Mobile: "call me", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"},
+		{Username: "ola", Password: "long-enough-password", Title: "two\nlines", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"},
+		{Username: "ola", Password: "long-enough-password", Company: strings.Repeat("x", 129), GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"},
 	} {
 		_, err = adminUsers.CreateUser(t.Context(), bad)
 		wantCode(t, err, connect.CodeInvalidArgument)
@@ -284,6 +285,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	}
 	// Details; the display name defaults to "given name surname".
 	ewa, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
+		Email:    "test@firma.lan",
 		Username: "ewa", Password: "ewa-password-123", GivenName: "Ewa", Surname: "Zielińska",
 		Mobile: "+48 600 100 200", Title: "Księgowa", Department: "Księgowość", Company: "Firma Sp. z o.o.",
 	})
@@ -341,7 +343,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	// Only SuperAdmin grants AAAdmin.
 	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{rbac.AdminRole}})
 	wantCode(t, err, connect.CodePermissionDenied)
-	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123"})
+	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"})
 	if err != nil || !slices.Equal(ola.GetUser().GetRoles(), []string{rbac.UserRole}) {
 		t.Fatalf("CreateUser(ola) by jan = %v, %v", ola, err)
 	}

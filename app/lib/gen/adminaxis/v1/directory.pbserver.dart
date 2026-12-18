@@ -25,6 +25,8 @@ abstract class DirectoryServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.GetDirectorySettingsRequest request);
   $async.Future<$1.ConfigureDirectoryResponse> configureDirectory(
       $pb.ServerContext ctx, $1.ConfigureDirectoryRequest request);
+  $async.Future<$1.UpdateLoginPatternResponse> updateLoginPattern(
+      $pb.ServerContext ctx, $1.UpdateLoginPatternRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -32,6 +34,8 @@ abstract class DirectoryServiceBase extends $pb.GeneratedService {
         return $1.GetDirectorySettingsRequest();
       case 'ConfigureDirectory':
         return $1.ConfigureDirectoryRequest();
+      case 'UpdateLoginPattern':
+        return $1.UpdateLoginPatternRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -45,6 +49,8 @@ abstract class DirectoryServiceBase extends $pb.GeneratedService {
             ctx, request as $1.GetDirectorySettingsRequest);
       case 'ConfigureDirectory':
         return configureDirectory(ctx, request as $1.ConfigureDirectoryRequest);
+      case 'UpdateLoginPattern':
+        return updateLoginPattern(ctx, request as $1.UpdateLoginPatternRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

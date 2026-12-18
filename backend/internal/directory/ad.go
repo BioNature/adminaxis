@@ -647,3 +647,33 @@ func search(conn *ldap.Conn, req *ldap.SearchRequest) (*ldap.SearchResult, error
 	}
 	return res, err
 }
+
+// UsernameTaken reports whether sAMAccountName username is used anywhere in
+// the domain, also outside the start branch: AD requires it to be unique
+// in the whole domain. When the domain cannot be searched, only the start
+// branch is checked (CreateUser still refuses a duplicate).
+func (d *AD) UsernameTaken(_ context.Context, username string) (bool, error) {
+	conn, err := d.service()
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	filter := "(sAMAccountName=" + ldap.EscapeFilter(username) + ")"
+	for _, base := range []string{d.domainDN(), d.cfg.BaseDN} {
+		if base == "" {
+			continue
+		}
+		res, err := search(conn, ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 1,
+			int(d.cfg.Timeout.Seconds()), false, filter, []string{"dn"}, nil))
+		if ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) {
+			return true, nil
+		}
+		if err == nil {
+			return len(res.Entries) > 0, nil
+		}
+		if base == d.cfg.BaseDN {
+			return false, fmt.Errorf("ad: check username: %w", err)
+		}
+	}
+	return false, nil
+}

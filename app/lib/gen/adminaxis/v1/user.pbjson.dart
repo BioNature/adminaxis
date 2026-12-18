@@ -499,6 +499,36 @@ final $typed_data.Uint8List updateMyProfileResponseDescriptor =
         'ChdVcGRhdGVNeVByb2ZpbGVSZXNwb25zZRImCgR1c2VyGAEgASgLMhIuYWRtaW5heGlzLnYxLl'
         'VzZXJSBHVzZXI=');
 
+@$core.Deprecated('Use proposeUsernameRequestDescriptor instead')
+const ProposeUsernameRequest$json = {
+  '1': 'ProposeUsernameRequest',
+  '2': [
+    {'1': 'given_name', '3': 1, '4': 1, '5': 9, '10': 'givenName'},
+    {'1': 'surname', '3': 2, '4': 1, '5': 9, '10': 'surname'},
+  ],
+};
+
+/// Descriptor for `ProposeUsernameRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List proposeUsernameRequestDescriptor =
+    $convert.base64Decode(
+        'ChZQcm9wb3NlVXNlcm5hbWVSZXF1ZXN0Eh0KCmdpdmVuX25hbWUYASABKAlSCWdpdmVuTmFtZR'
+        'IYCgdzdXJuYW1lGAIgASgJUgdzdXJuYW1l');
+
+@$core.Deprecated('Use proposeUsernameResponseDescriptor instead')
+const ProposeUsernameResponse$json = {
+  '1': 'ProposeUsernameResponse',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+    {'1': 'repeated', '3': 2, '4': 1, '5': 8, '10': 'repeated'},
+  ],
+};
+
+/// Descriptor for `ProposeUsernameResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List proposeUsernameResponseDescriptor =
+    $convert.base64Decode(
+        'ChdQcm9wb3NlVXNlcm5hbWVSZXNwb25zZRIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWUSGg'
+        'oIcmVwZWF0ZWQYAiABKAhSCHJlcGVhdGVk');
+
 const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
   '1': 'UserService',
   '2': [
@@ -518,6 +548,12 @@ const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
       '1': 'CreateUser',
       '2': '.adminaxis.v1.CreateUserRequest',
       '3': '.adminaxis.v1.CreateUserResponse'
+    },
+    {
+      '1': 'ProposeUsername',
+      '2': '.adminaxis.v1.ProposeUsernameRequest',
+      '3': '.adminaxis.v1.ProposeUsernameResponse',
+      '4': {'34': 1},
     },
     {
       '1': 'UpdateUserRoles',
@@ -574,6 +610,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.GetUserResponse': GetUserResponse$json,
   '.adminaxis.v1.CreateUserRequest': CreateUserRequest$json,
   '.adminaxis.v1.CreateUserResponse': CreateUserResponse$json,
+  '.adminaxis.v1.ProposeUsernameRequest': ProposeUsernameRequest$json,
+  '.adminaxis.v1.ProposeUsernameResponse': ProposeUsernameResponse$json,
   '.adminaxis.v1.UpdateUserRolesRequest': UpdateUserRolesRequest$json,
   '.adminaxis.v1.UpdateUserRolesResponse': UpdateUserRolesResponse$json,
   '.adminaxis.v1.UpdateUserRequest': UpdateUserRequest$json,
@@ -599,17 +637,19 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'VzdBofLmFkbWluYXhpcy52MS5MaXN0VXNlcnNSZXNwb25zZSIDkAIBEksKB0dldFVzZXISHC5h'
     'ZG1pbmF4aXMudjEuR2V0VXNlclJlcXVlc3QaHS5hZG1pbmF4aXMudjEuR2V0VXNlclJlc3Bvbn'
     'NlIgOQAgESTwoKQ3JlYXRlVXNlchIfLmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVxdWVzdBog'
-    'LmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVzcG9uc2USXgoPVXBkYXRlVXNlclJvbGVzEiQuYW'
-    'RtaW5heGlzLnYxLlVwZGF0ZVVzZXJSb2xlc1JlcXVlc3QaJS5hZG1pbmF4aXMudjEuVXBkYXRl'
-    'VXNlclJvbGVzUmVzcG9uc2USTwoKVXBkYXRlVXNlchIfLmFkbWluYXhpcy52MS5VcGRhdGVVc2'
-    'VyUmVxdWVzdBogLmFkbWluYXhpcy52MS5VcGRhdGVVc2VyUmVzcG9uc2USZAoRUmVzZXRVc2Vy'
-    'UGFzc3dvcmQSJi5hZG1pbmF4aXMudjEuUmVzZXRVc2VyUGFzc3dvcmRSZXF1ZXN0GicuYWRtaW'
-    '5heGlzLnYxLlJlc2V0VXNlclBhc3N3b3JkUmVzcG9uc2USUgoLRGlzYWJsZVVzZXISIC5hZG1p'
-    'bmF4aXMudjEuRGlzYWJsZVVzZXJSZXF1ZXN0GiEuYWRtaW5heGlzLnYxLkRpc2FibGVVc2VyUm'
-    'VzcG9uc2USTwoKRW5hYmxlVXNlchIfLmFkbWluYXhpcy52MS5FbmFibGVVc2VyUmVxdWVzdBog'
-    'LmFkbWluYXhpcy52MS5FbmFibGVVc2VyUmVzcG9uc2USTwoKRGVsZXRlVXNlchIfLmFkbWluYX'
-    'hpcy52MS5EZWxldGVVc2VyUmVxdWVzdBogLmFkbWluYXhpcy52MS5EZWxldGVVc2VyUmVzcG9u'
-    'c2USbAoSTGlzdFVzZXJDb250YWluZXJzEicuYWRtaW5heGlzLnYxLkxpc3RVc2VyQ29udGFpbm'
-    'Vyc1JlcXVlc3QaKC5hZG1pbmF4aXMudjEuTGlzdFVzZXJDb250YWluZXJzUmVzcG9uc2UiA5AC'
-    'ARJeCg9VcGRhdGVNeVByb2ZpbGUSJC5hZG1pbmF4aXMudjEuVXBkYXRlTXlQcm9maWxlUmVxdW'
-    'VzdBolLmFkbWluYXhpcy52MS5VcGRhdGVNeVByb2ZpbGVSZXNwb25zZQ==');
+    'LmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVzcG9uc2USYwoPUHJvcG9zZVVzZXJuYW1lEiQuYW'
+    'RtaW5heGlzLnYxLlByb3Bvc2VVc2VybmFtZVJlcXVlc3QaJS5hZG1pbmF4aXMudjEuUHJvcG9z'
+    'ZVVzZXJuYW1lUmVzcG9uc2UiA5ACARJeCg9VcGRhdGVVc2VyUm9sZXMSJC5hZG1pbmF4aXMudj'
+    'EuVXBkYXRlVXNlclJvbGVzUmVxdWVzdBolLmFkbWluYXhpcy52MS5VcGRhdGVVc2VyUm9sZXNS'
+    'ZXNwb25zZRJPCgpVcGRhdGVVc2VyEh8uYWRtaW5heGlzLnYxLlVwZGF0ZVVzZXJSZXF1ZXN0Gi'
+    'AuYWRtaW5heGlzLnYxLlVwZGF0ZVVzZXJSZXNwb25zZRJkChFSZXNldFVzZXJQYXNzd29yZBIm'
+    'LmFkbWluYXhpcy52MS5SZXNldFVzZXJQYXNzd29yZFJlcXVlc3QaJy5hZG1pbmF4aXMudjEuUm'
+    'VzZXRVc2VyUGFzc3dvcmRSZXNwb25zZRJSCgtEaXNhYmxlVXNlchIgLmFkbWluYXhpcy52MS5E'
+    'aXNhYmxlVXNlclJlcXVlc3QaIS5hZG1pbmF4aXMudjEuRGlzYWJsZVVzZXJSZXNwb25zZRJPCg'
+    'pFbmFibGVVc2VyEh8uYWRtaW5heGlzLnYxLkVuYWJsZVVzZXJSZXF1ZXN0GiAuYWRtaW5heGlz'
+    'LnYxLkVuYWJsZVVzZXJSZXNwb25zZRJPCgpEZWxldGVVc2VyEh8uYWRtaW5heGlzLnYxLkRlbG'
+    'V0ZVVzZXJSZXF1ZXN0GiAuYWRtaW5heGlzLnYxLkRlbGV0ZVVzZXJSZXNwb25zZRJsChJMaXN0'
+    'VXNlckNvbnRhaW5lcnMSJy5hZG1pbmF4aXMudjEuTGlzdFVzZXJDb250YWluZXJzUmVxdWVzdB'
+    'ooLmFkbWluYXhpcy52MS5MaXN0VXNlckNvbnRhaW5lcnNSZXNwb25zZSIDkAIBEl4KD1VwZGF0'
+    'ZU15UHJvZmlsZRIkLmFkbWluYXhpcy52MS5VcGRhdGVNeVByb2ZpbGVSZXF1ZXN0GiUuYWRtaW'
+    '5heGlzLnYxLlVwZGF0ZU15UHJvZmlsZVJlc3BvbnNl');

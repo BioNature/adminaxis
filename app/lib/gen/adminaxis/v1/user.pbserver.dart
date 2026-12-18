@@ -27,6 +27,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.GetUserRequest request);
   $async.Future<$3.CreateUserResponse> createUser(
       $pb.ServerContext ctx, $3.CreateUserRequest request);
+  $async.Future<$3.ProposeUsernameResponse> proposeUsername(
+      $pb.ServerContext ctx, $3.ProposeUsernameRequest request);
   $async.Future<$3.UpdateUserRolesResponse> updateUserRoles(
       $pb.ServerContext ctx, $3.UpdateUserRolesRequest request);
   $async.Future<$3.UpdateUserResponse> updateUser(
@@ -52,6 +54,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
         return $3.GetUserRequest();
       case 'CreateUser':
         return $3.CreateUserRequest();
+      case 'ProposeUsername':
+        return $3.ProposeUsernameRequest();
       case 'UpdateUserRoles':
         return $3.UpdateUserRolesRequest();
       case 'UpdateUser':
@@ -82,6 +86,8 @@ abstract class UserServiceBase extends $pb.GeneratedService {
         return getUser(ctx, request as $3.GetUserRequest);
       case 'CreateUser':
         return createUser(ctx, request as $3.CreateUserRequest);
+      case 'ProposeUsername':
+        return proposeUsername(ctx, request as $3.ProposeUsernameRequest);
       case 'UpdateUserRoles':
         return updateUserRoles(ctx, request as $3.UpdateUserRolesRequest);
       case 'UpdateUser':

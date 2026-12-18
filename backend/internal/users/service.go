@@ -21,6 +21,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
+	"github.com/BioNature/adminaxis/backend/internal/loginpattern"
 	"github.com/BioNature/adminaxis/backend/internal/principal"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 )
@@ -200,10 +201,11 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			"username must start with a lowercase letter and contain only a-z, 0-9, '.', '_' or '-' (max 32 characters)")
 	}
-	if req.GetEmail() != "" {
-		if _, err := mail.ParseAddress(req.GetEmail()); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "email is not a valid address")
-		}
+	if strings.TrimSpace(req.GetGivenName()) == "" || strings.TrimSpace(req.GetSurname()) == "" || strings.TrimSpace(req.GetEmail()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "given_name, surname and email are required")
+	}
+	if _, err := mail.ParseAddress(strings.TrimSpace(req.GetEmail())); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "email is not a valid address")
 	}
 	if err := checkFields(map[string]string{
 		directory.FieldDisplayName: req.GetDisplayName(), directory.FieldGivenName: req.GetGivenName(), directory.FieldSurname: req.GetSurname(),
@@ -219,7 +221,7 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 	if req.GetContainer() != "" && !ad {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "container is only for Active Directory")
 	}
-	if ad && len(req.GetUsername()) > 20 {
+	if ad && len(req.GetUsername()) > dirsettings.ActiveDirectory.MaxUsername() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "username in Active Directory has at most 20 characters")
 	}
 	display := strings.TrimSpace(req.GetDisplayName())
@@ -229,7 +231,7 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 	u := directory.User{
 		Username:    req.GetUsername(),
 		DisplayName: display,
-		Email:       req.GetEmail(),
+		Email:       strings.TrimSpace(req.GetEmail()),
 		GivenName:   strings.TrimSpace(req.GetGivenName()),
 		Surname:     strings.TrimSpace(req.GetSurname()),
 		Mobile:      strings.TrimSpace(req.GetMobile()),
@@ -252,6 +254,24 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 		created = u // created, but could not be read back: answer with what we sent
 	}
 	return &adminaxisv1.CreateUserResponse{User: ToProto(created, rbac.Resolve(false, created.Groups, defs))}, nil
+}
+
+func (s *Service) ProposeUsername(ctx context.Context, req *adminaxisv1.ProposeUsernameRequest) (*adminaxisv1.ProposeUsernameResponse, error) {
+	if err := s.requireManagedHere(); err != nil {
+		return nil, err
+	}
+	st := s.settings.Get()
+	taken := func(ctx context.Context, name string) (bool, error) { return directory.UsernameTaken(ctx, s.dir, name) }
+	name, repeated, err := st.Pattern().Propose(ctx, req.GetGivenName(), req.GetSurname(), st.Mode.MaxUsername(), taken)
+	switch {
+	case errors.Is(err, loginpattern.ErrNoName):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the name has no letters to make a login of")
+	case errors.Is(err, loginpattern.ErrNoFreeLogin):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "no free login found for this name: type one")
+	case err != nil:
+		return nil, s.dirError(ctx, "propose username", req.GetSurname(), err)
+	}
+	return &adminaxisv1.ProposeUsernameResponse{Username: name, Repeated: repeated}, nil
 }
 
 func (s *Service) UpdateUserRoles(ctx context.Context, req *adminaxisv1.UpdateUserRolesRequest) (*adminaxisv1.UpdateUserRolesResponse, error) {

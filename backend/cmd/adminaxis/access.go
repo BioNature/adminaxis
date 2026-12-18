@@ -46,6 +46,7 @@ var commandAccess = map[string]string{
 	"users enable":         "perm:users.disable",
 	"users remove":         "perm:users.delete",
 	"users ous":            "perm:users.create",
+	"users suggest-login":  "perm:users.create",
 
 	"roles list":        "perm:roles.view",
 	"roles show":        "perm:roles.view",
@@ -56,6 +57,7 @@ var commandAccess = map[string]string{
 
 	"directory-services setup internal": "super",
 	"directory-services setup ad":       "super",
+	"directory-services login-pattern":  "super",
 
 	"ldap status":               "perm:system.view|root",
 	"ldap logs":                 "perm:system.view|root",
@@ -158,6 +160,26 @@ func exactArg(what, example string) cobra.PositionalArgs {
 			return fmt.Errorf("podaj %s, np.: %s", what, example)
 		case len(args) > 1:
 			return fmt.Errorf("za dużo argumentów – podaj tylko %s, np.: %s (tekst ze spacjami w cudzysłowie)", what, example)
+		}
+		return nil
+	}
+}
+
+// exactArgs wants exactly n arguments.
+func exactArgs(n int, what, example string) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) != n {
+			return fmt.Errorf("podaj %s, np.: %s (tekst ze spacjami w cudzysłowie)", what, example)
+		}
+		return nil
+	}
+}
+
+// maxOneArg allows one optional argument.
+func maxOneArg(what, example string) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) > 1 {
+			return fmt.Errorf("za dużo argumentów – podaj najwyżej %s, np.: %s (tekst ze spacjami w cudzysłowie)", what, example)
 		}
 		return nil
 	}

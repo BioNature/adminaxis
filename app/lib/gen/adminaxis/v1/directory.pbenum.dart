@@ -48,5 +48,32 @@ class DirectoryMode extends $pb.ProtobufEnum {
   const DirectoryMode._(super.value, super.name);
 }
 
+/// LoginOrder is which part of the name comes first in a login.
+class LoginOrder extends $pb.ProtobufEnum {
+  static const LoginOrder LOGIN_ORDER_UNSPECIFIED =
+      LoginOrder._(0, _omitEnumNames ? '' : 'LOGIN_ORDER_UNSPECIFIED');
+
+  /// jan.kowalski
+  static const LoginOrder LOGIN_ORDER_GIVEN_NAME_FIRST =
+      LoginOrder._(1, _omitEnumNames ? '' : 'LOGIN_ORDER_GIVEN_NAME_FIRST');
+
+  /// kowalski.jan
+  static const LoginOrder LOGIN_ORDER_SURNAME_FIRST =
+      LoginOrder._(2, _omitEnumNames ? '' : 'LOGIN_ORDER_SURNAME_FIRST');
+
+  static const $core.List<LoginOrder> values = <LoginOrder>[
+    LOGIN_ORDER_UNSPECIFIED,
+    LOGIN_ORDER_GIVEN_NAME_FIRST,
+    LOGIN_ORDER_SURNAME_FIRST,
+  ];
+
+  static final $core.List<LoginOrder?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static LoginOrder? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LoginOrder._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

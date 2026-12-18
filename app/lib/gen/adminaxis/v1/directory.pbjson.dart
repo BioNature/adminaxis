@@ -35,6 +35,21 @@ final $typed_data.Uint8List directoryModeDescriptor = $convert.base64Decode(
     'NUT1JZX01PREVfSU5URVJOQUwQARIjCh9ESVJFQ1RPUllfTU9ERV9BQ1RJVkVfRElSRUNUT1JZ'
     'EAISIAocRElSRUNUT1JZX01PREVfRVhURVJOQUxfTERBUBAD');
 
+@$core.Deprecated('Use loginOrderDescriptor instead')
+const LoginOrder$json = {
+  '1': 'LoginOrder',
+  '2': [
+    {'1': 'LOGIN_ORDER_UNSPECIFIED', '2': 0},
+    {'1': 'LOGIN_ORDER_GIVEN_NAME_FIRST', '2': 1},
+    {'1': 'LOGIN_ORDER_SURNAME_FIRST', '2': 2},
+  ],
+};
+
+/// Descriptor for `LoginOrder`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List loginOrderDescriptor = $convert.base64Decode(
+    'CgpMb2dpbk9yZGVyEhsKF0xPR0lOX09SREVSX1VOU1BFQ0lGSUVEEAASIAocTE9HSU5fT1JERV'
+    'JfR0lWRU5fTkFNRV9GSVJTVBABEh0KGUxPR0lOX09SREVSX1NVUk5BTUVfRklSU1QQAg==');
+
 @$core.Deprecated('Use directorySettingsDescriptor instead')
 const DirectorySettings$json = {
   '1': 'DirectorySettings',
@@ -64,6 +79,14 @@ const DirectorySettings$json = {
       '6': '.adminaxis.v1.ActiveDirectory',
       '10': 'activeDirectory'
     },
+    {
+      '1': 'login_pattern',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.LoginPattern',
+      '10': 'loginPattern'
+    },
   ],
 };
 
@@ -73,7 +96,8 @@ final $typed_data.Uint8List directorySettingsDescriptor = $convert.base64Decode(
     '9yeU1vZGVSBG1vZGUSQQoOY29uZmlndXJlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYu'
     'VGltZXN0YW1wUg1jb25maWd1cmVUaW1lEicKD2F2YWlsYWJsZV9yb2xlcxgDIAMoCVIOYXZhaW'
     'xhYmxlUm9sZXMSSAoQYWN0aXZlX2RpcmVjdG9yeRgEIAEoCzIdLmFkbWluYXhpcy52MS5BY3Rp'
-    'dmVEaXJlY3RvcnlSD2FjdGl2ZURpcmVjdG9yeQ==');
+    'dmVEaXJlY3RvcnlSD2FjdGl2ZURpcmVjdG9yeRI/Cg1sb2dpbl9wYXR0ZXJuGAUgASgLMhouYW'
+    'RtaW5heGlzLnYxLkxvZ2luUGF0dGVyblIMbG9naW5QYXR0ZXJu');
 
 @$core.Deprecated('Use getDirectorySettingsRequestDescriptor instead')
 const GetDirectorySettingsRequest$json = {
@@ -240,6 +264,109 @@ final $typed_data.Uint8List configureDirectoryResponseDescriptor =
         'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3MSMgoFY2hlY2sYAiABKAsyHC5hZG1p'
         'bmF4aXMudjEuRGlyZWN0b3J5Q2hlY2tSBWNoZWNr');
 
+@$core.Deprecated('Use loginPatternDescriptor instead')
+const LoginPattern$json = {
+  '1': 'LoginPattern',
+  '2': [
+    {
+      '1': 'order',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.adminaxis.v1.LoginOrder',
+      '10': 'order'
+    },
+    {
+      '1': 'given_name_letters',
+      '3': 2,
+      '4': 1,
+      '5': 5,
+      '10': 'givenNameLetters'
+    },
+    {'1': 'surname_letters', '3': 3, '4': 1, '5': 5, '10': 'surnameLetters'},
+    {'1': 'separator', '3': 4, '4': 1, '5': 9, '10': 'separator'},
+    {'1': 'number_digits', '3': 5, '4': 1, '5': 5, '10': 'numberDigits'},
+    {'1': 'first_number', '3': 6, '4': 1, '5': 5, '10': 'firstNumber'},
+    {'1': 'extend_given_name', '3': 7, '4': 1, '5': 8, '10': 'extendGivenName'},
+  ],
+};
+
+/// Descriptor for `LoginPattern`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List loginPatternDescriptor = $convert.base64Decode(
+    'CgxMb2dpblBhdHRlcm4SLgoFb3JkZXIYASABKA4yGC5hZG1pbmF4aXMudjEuTG9naW5PcmRlcl'
+    'IFb3JkZXISLAoSZ2l2ZW5fbmFtZV9sZXR0ZXJzGAIgASgFUhBnaXZlbk5hbWVMZXR0ZXJzEicK'
+    'D3N1cm5hbWVfbGV0dGVycxgDIAEoBVIOc3VybmFtZUxldHRlcnMSHAoJc2VwYXJhdG9yGAQgAS'
+    'gJUglzZXBhcmF0b3ISIwoNbnVtYmVyX2RpZ2l0cxgFIAEoBVIMbnVtYmVyRGlnaXRzEiEKDGZp'
+    'cnN0X251bWJlchgGIAEoBVILZmlyc3ROdW1iZXISKgoRZXh0ZW5kX2dpdmVuX25hbWUYByABKA'
+    'hSD2V4dGVuZEdpdmVuTmFtZQ==');
+
+@$core.Deprecated('Use loginExampleDescriptor instead')
+const LoginExample$json = {
+  '1': 'LoginExample',
+  '2': [
+    {'1': 'given_name', '3': 1, '4': 1, '5': 9, '10': 'givenName'},
+    {'1': 'surname', '3': 2, '4': 1, '5': 9, '10': 'surname'},
+    {'1': 'usernames', '3': 3, '4': 3, '5': 9, '10': 'usernames'},
+  ],
+};
+
+/// Descriptor for `LoginExample`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List loginExampleDescriptor = $convert.base64Decode(
+    'CgxMb2dpbkV4YW1wbGUSHQoKZ2l2ZW5fbmFtZRgBIAEoCVIJZ2l2ZW5OYW1lEhgKB3N1cm5hbW'
+    'UYAiABKAlSB3N1cm5hbWUSHAoJdXNlcm5hbWVzGAMgAygJUgl1c2VybmFtZXM=');
+
+@$core.Deprecated('Use updateLoginPatternRequestDescriptor instead')
+const UpdateLoginPatternRequest$json = {
+  '1': 'UpdateLoginPatternRequest',
+  '2': [
+    {
+      '1': 'login_pattern',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.LoginPattern',
+      '10': 'loginPattern'
+    },
+    {'1': 'validate_only', '3': 2, '4': 1, '5': 8, '10': 'validateOnly'},
+  ],
+};
+
+/// Descriptor for `UpdateLoginPatternRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateLoginPatternRequestDescriptor = $convert.base64Decode(
+    'ChlVcGRhdGVMb2dpblBhdHRlcm5SZXF1ZXN0Ej8KDWxvZ2luX3BhdHRlcm4YASABKAsyGi5hZG'
+    '1pbmF4aXMudjEuTG9naW5QYXR0ZXJuUgxsb2dpblBhdHRlcm4SIwoNdmFsaWRhdGVfb25seRgC'
+    'IAEoCFIMdmFsaWRhdGVPbmx5');
+
+@$core.Deprecated('Use updateLoginPatternResponseDescriptor instead')
+const UpdateLoginPatternResponse$json = {
+  '1': 'UpdateLoginPatternResponse',
+  '2': [
+    {
+      '1': 'settings',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.DirectorySettings',
+      '10': 'settings'
+    },
+    {
+      '1': 'examples',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.adminaxis.v1.LoginExample',
+      '10': 'examples'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateLoginPatternResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateLoginPatternResponseDescriptor =
+    $convert.base64Decode(
+        'ChpVcGRhdGVMb2dpblBhdHRlcm5SZXNwb25zZRI7CghzZXR0aW5ncxgBIAEoCzIfLmFkbWluYX'
+        'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3MSNgoIZXhhbXBsZXMYAiADKAsyGi5h'
+        'ZG1pbmF4aXMudjEuTG9naW5FeGFtcGxlUghleGFtcGxlcw==');
+
 const $core.Map<$core.String, $core.dynamic> DirectoryServiceBase$json = {
   '1': 'DirectoryService',
   '2': [
@@ -254,6 +381,11 @@ const $core.Map<$core.String, $core.dynamic> DirectoryServiceBase$json = {
       '2': '.adminaxis.v1.ConfigureDirectoryRequest',
       '3': '.adminaxis.v1.ConfigureDirectoryResponse'
     },
+    {
+      '1': 'UpdateLoginPattern',
+      '2': '.adminaxis.v1.UpdateLoginPatternRequest',
+      '3': '.adminaxis.v1.UpdateLoginPatternResponse'
+    },
   ],
 };
 
@@ -266,10 +398,14 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.DirectorySettings': DirectorySettings$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.adminaxis.v1.ActiveDirectory': ActiveDirectory$json,
+  '.adminaxis.v1.LoginPattern': LoginPattern$json,
   '.adminaxis.v1.DirectoryCheck': DirectoryCheck$json,
   '.adminaxis.v1.ConfigureDirectoryRequest': ConfigureDirectoryRequest$json,
   '.adminaxis.v1.InternalDirectory': InternalDirectory$json,
   '.adminaxis.v1.ConfigureDirectoryResponse': ConfigureDirectoryResponse$json,
+  '.adminaxis.v1.UpdateLoginPatternRequest': UpdateLoginPatternRequest$json,
+  '.adminaxis.v1.UpdateLoginPatternResponse': UpdateLoginPatternResponse$json,
+  '.adminaxis.v1.LoginExample': LoginExample$json,
 };
 
 /// Descriptor for `DirectoryService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -278,4 +414,6 @@ final $typed_data.Uint8List directoryServiceDescriptor = $convert.base64Decode(
     'YxLkdldERpcmVjdG9yeVNldHRpbmdzUmVxdWVzdBoqLmFkbWluYXhpcy52MS5HZXREaXJlY3Rv'
     'cnlTZXR0aW5nc1Jlc3BvbnNlIgOQAgESZwoSQ29uZmlndXJlRGlyZWN0b3J5EicuYWRtaW5heG'
     'lzLnYxLkNvbmZpZ3VyZURpcmVjdG9yeVJlcXVlc3QaKC5hZG1pbmF4aXMudjEuQ29uZmlndXJl'
-    'RGlyZWN0b3J5UmVzcG9uc2U=');
+    'RGlyZWN0b3J5UmVzcG9uc2USZwoSVXBkYXRlTG9naW5QYXR0ZXJuEicuYWRtaW5heGlzLnYxLl'
+    'VwZGF0ZUxvZ2luUGF0dGVyblJlcXVlc3QaKC5hZG1pbmF4aXMudjEuVXBkYXRlTG9naW5QYXR0'
+    'ZXJuUmVzcG9uc2U=');

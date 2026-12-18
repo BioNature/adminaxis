@@ -16,7 +16,7 @@ func newUsersCmd() *cobra.Command {
 		Use:   "users",
 		Short: "Zarządzanie użytkownikami",
 	}
-	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersEditCmd(),
+	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersSuggestLoginCmd(), newUsersEditCmd(),
 		newUsersResetPasswordCmd(), newUsersDisableCmd(true), newUsersDisableCmd(false), newUsersRemoveCmd(),
 		newUsersSetRolesCmd(), newUsersOUsCmd(), newUsersRequestsCmd(), newUsersDecideCmd(true), newUsersDecideCmd(false))
 	return cmd
@@ -190,7 +190,7 @@ func newUsersCreateCmd() *cobra.Command {
 	var roles []string
 	var req adminaxisv1.CreateUserRequest
 	cmd := &cobra.Command{
-		Use:   "create LOGIN",
+		Use:   "create [LOGIN] --given-name IMIĘ --surname NAZWISKO --email ADRES",
 		Short: "Zakłada konto (w trybie AD – w domenie)",
 		Long: `Zakłada nowe konto: w trybie 1 w wewnętrznej bazie, w trybie Active
 Directory w domenie (w gałęzi startowej albo w jej jednostce: --ou, lista:
@@ -203,21 +203,37 @@ i hasło). Konto z --no-role jest tylko widoczne i nie może się logować.
 Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
 role: roles list.
 
-Nazwa (--name) domyślnie to imię i nazwisko.
+Imię, nazwisko i e-mail są obowiązkowe. Bez LOGIN login powstaje z imienia
+i nazwiska według wzorca (directory-services login-pattern); zajęty
+dostaje numer. Nazwa (--name) domyślnie to imię i nazwisko.
 
-Przykład: users create jan --given-name Jan --surname Kowalski --title Księgowy \
-  --department Księgowość --mobile "+48 600 100 200" --email jan@firma.pl --role AAUser`,
-		Args: exactArg("login nowego konta", "users create jan --name \"Jan Kowalski\""),
+Przykład: users create --given-name Jan --surname Kowalski --email jan@firma.pl \
+  --title Księgowy --department Księgowość --mobile "+48 600 100 200" --role AAUser`,
+		Args: maxOneArg("login nowego konta", "users create jan.kowalski --given-name Jan --surname Kowalski --email jan@firma.pl"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, ac, userClient, err := loggedInClients()
 			if err != nil {
 				return err
 			}
-			pw, err := readPolicyPassword(cmd.Context(), ac, args[0])
+			if req.GetGivenName() == "" || req.GetSurname() == "" || email == "" {
+				return fmt.Errorf("podaj imię (--given-name), nazwisko (--surname) i e-mail (--email) – są obowiązkowe")
+			}
+			login := ""
+			if len(args) == 1 {
+				login = args[0]
+			} else {
+				p, err := userClient.ProposeUsername(cmd.Context(), &adminaxisv1.ProposeUsernameRequest{GivenName: req.GetGivenName(), Surname: req.GetSurname()})
+				if err != nil {
+					return explain(err)
+				}
+				login = p.GetUsername()
+				fmt.Printf("Login (według wzorca): %s\n", login)
+			}
+			pw, err := readPolicyPassword(cmd.Context(), ac, login)
 			if err != nil {
 				return err
 			}
-			req.Username, req.DisplayName, req.Email, req.Password, req.Roles = args[0], name, email, pw, roles
+			req.Username, req.DisplayName, req.Email, req.Password, req.Roles = login, name, email, pw, roles
 			res, err := userClient.CreateUser(cmd.Context(), &req)
 			if err != nil {
 				return explain(err)

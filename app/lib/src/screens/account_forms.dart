@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:protobuf/well_known_types/google/protobuf/field_mask.pb.dart';
 
@@ -84,13 +86,18 @@ class _Details {
     }
   }
 
-  List<Widget> widgets({String? displayHelp}) => [
-    _Pair(AaField(label: 'Imię', controller: given), AaField(label: 'Nazwisko', controller: surname)),
+  /// required: the new-account form, where the name and e-mail must be
+  /// filled in (marked with "*").
+  List<Widget> widgets({String? displayHelp, bool required = false}) => [
+    _Pair(
+      AaField(label: required ? 'Imię *' : 'Imię', controller: given),
+      AaField(label: required ? 'Nazwisko *' : 'Nazwisko', controller: surname),
+    ),
     const SizedBox(height: 14),
     AaField(label: 'Nazwa wyświetlana', controller: display, help: displayHelp),
     const SizedBox(height: 14),
     _Pair(
-      AaField(label: 'E-mail', controller: email, keyboardType: TextInputType.emailAddress),
+      AaField(label: required ? 'E-mail *' : 'E-mail', controller: email, keyboardType: TextInputType.emailAddress),
       AaField(label: 'Komórka', controller: mobile, keyboardType: TextInputType.phone),
     ),
     const SizedBox(height: 14),
@@ -134,8 +141,8 @@ class _TempPassword {
       PasswordRules(policy: policy, withMinAge: false),
       const SizedBox(height: 14),
       _Pair(
-        AaField(label: 'Hasło tymczasowe', controller: first, obscure: true, autofillHints: const []),
-        AaField(label: 'Powtórz hasło', controller: second, obscure: true, autofillHints: const []),
+        AaField(label: 'Hasło tymczasowe *', controller: first, obscure: true, autofillHints: const []),
+        AaField(label: 'Powtórz hasło *', controller: second, obscure: true, autofillHints: const []),
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -227,6 +234,8 @@ class _NewUserPanelState extends State<NewUserPanel> {
   final _pw = _TempPassword();
   bool _loginTyped = false; // the person changed the proposed login
   bool _settingLogin = false;
+  String? _loginNote; // e.g. the login from the name was taken
+  Timer? _proposeTimer;
   GetPasswordPolicyResponse? _policy;
   List<String> _containers = const [];
   String _container = '';
@@ -260,18 +269,44 @@ class _NewUserPanelState extends State<NewUserPanel> {
     _d.dispose();
     _login.dispose();
     _pw.dispose();
+    _proposeTimer?.cancel();
     super.dispose();
   }
 
+  /// Asks the server for a free login by the login pattern, a moment after
+  /// the name stops changing; a login typed by hand is kept.
   void _proposeLogin() {
     if (_loginTyped) return;
+    _proposeTimer?.cancel();
+    _proposeTimer = Timer(const Duration(milliseconds: 400), () async {
+      final given = _d.given.text.trim(), surname = _d.surname.text.trim();
+      if (given.isEmpty && surname.isEmpty) return _setLogin('', null);
+      try {
+        final res = await widget.api.users.proposeUsername(ProposeUsernameRequest(givenName: given, surname: surname));
+        if (!mounted || _loginTyped || given != _d.given.text.trim() || surname != _d.surname.text.trim()) return;
+        _setLogin(res.username, res.repeated ? 'login z imienia i nazwiska jest zajęty – dodano numer' : null);
+      } catch (e) {
+        if (isUnauthenticated(e)) return widget.onSessionExpired();
+        if (mounted) _setLogin('', explain(e));
+      }
+    });
+  }
+
+  void _setLogin(String login, String? note) {
     _settingLogin = true;
-    _login.text = suggestLogin(_d.given.text, _d.surname.text, activeDirectory: widget.activeDirectory);
+    _login.text = login;
     _settingLogin = false;
+    setState(() => _loginNote = note);
   }
 
   Future<void> _create() async {
-    final problem = _login.text.trim().isEmpty ? 'Podaj login.' : _pw.problem(_policy);
+    final missing = [
+      if (_d.given.text.trim().isEmpty) 'imię',
+      if (_d.surname.text.trim().isEmpty) 'nazwisko',
+      if (_d.email.text.trim().isEmpty) 'e-mail',
+      if (_login.text.trim().isEmpty) 'login',
+    ];
+    final problem = missing.isNotEmpty ? 'Uzupełnij pola obowiązkowe: ${missing.join(', ')}.' : _pw.problem(_policy);
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -313,11 +348,13 @@ class _NewUserPanelState extends State<NewUserPanel> {
   }
 
   Widget _loginField() => AaField(
-    label: 'Login',
+    label: 'Login *',
     controller: _login,
-    help: widget.activeDirectory
-        ? 'proponowany z imienia i nazwiska; a-z, 0-9, „.”, „_”, „-”, najwyżej 20 znaków'
-        : 'proponowany z imienia i nazwiska; a-z, 0-9, „.”, „_”, „-”',
+    help: [
+      ?_loginNote,
+      'podpowiadany według wzorca loginów (Źródło kont); można zmienić',
+      widget.activeDirectory ? 'a-z, 0-9, „.”, „_”, „-”, najwyżej 20 znaków' : 'a-z, 0-9, „.”, „_”, „-”',
+    ].join(' · '),
   );
 
   @override
@@ -331,7 +368,7 @@ class _NewUserPanelState extends State<NewUserPanel> {
         children: [
           const FormHeading('Osoba'),
           ...(() {
-            final w = _d.widgets(displayHelp: 'puste pole – imię i nazwisko');
+            final w = _d.widgets(displayHelp: 'puste pole – imię i nazwisko', required: true);
             return [w.first, const SizedBox(height: 14), _loginField(), ...w.skip(1)];
           })(),
           if (widget.activeDirectory) ...[
@@ -371,6 +408,8 @@ class _NewUserPanelState extends State<NewUserPanel> {
                 ),
               ),
           ],
+          const SizedBox(height: 14),
+          Text('* pole obowiązkowe', style: AaText.label(p).copyWith(fontSize: 12)),
           if (_error != null) ...[const SizedBox(height: 14), AaError(_error!)],
           const SizedBox(height: 20),
           Wrap(

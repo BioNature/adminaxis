@@ -608,6 +608,7 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDisplayName() => $_clearField(2);
 
+  /// Required, as are given_name and surname.
   @$pb.TagNumber(3)
   $core.String get email => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -633,8 +634,8 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get roles => $_getList(4);
 
-  /// Optional details, as in User. display_name defaults to "given_name
-  /// surname" when only those are set.
+  /// Details, as in User; given_name and surname are required.
+  /// display_name defaults to "given_name surname".
   @$pb.TagNumber(6)
   $core.String get givenName => $_getSZ(5);
   @$pb.TagNumber(6)
@@ -1898,6 +1899,150 @@ class UpdateMyProfileResponse extends $pb.GeneratedMessage {
   User ensureUser() => $_ensure(0);
 }
 
+class ProposeUsernameRequest extends $pb.GeneratedMessage {
+  factory ProposeUsernameRequest({
+    $core.String? givenName,
+    $core.String? surname,
+  }) {
+    final result = ProposeUsernameRequest._();
+    if (givenName != null) result.givenName = givenName;
+    if (surname != null) result.surname = surname;
+    return result;
+  }
+
+  ProposeUsernameRequest._();
+
+  factory ProposeUsernameRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProposeUsernameRequest()..mergeFromBuffer(data, registry);
+  factory ProposeUsernameRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProposeUsernameRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProposeUsernameRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ProposeUsernameRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'givenName')
+    ..aOS(2, _omitFieldNames ? '' : 'surname')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProposeUsernameRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProposeUsernameRequest copyWith(
+          void Function(ProposeUsernameRequest) updates) =>
+      super.copyWith((message) => updates(message as ProposeUsernameRequest))
+          as ProposeUsernameRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ProposeUsernameRequest() / ProposeUsernameRequest.new instead')
+  static ProposeUsernameRequest create() => ProposeUsernameRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ProposeUsernameRequest._();
+  @$core.override
+  ProposeUsernameRequest createEmptyInstance() => ProposeUsernameRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ProposeUsernameRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ProposeUsernameRequest>(
+          ProposeUsernameRequest.$_createMessage);
+  static ProposeUsernameRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get givenName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set givenName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGivenName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGivenName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get surname => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set surname($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSurname() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSurname() => $_clearField(2);
+}
+
+class ProposeUsernameResponse extends $pb.GeneratedMessage {
+  factory ProposeUsernameResponse({
+    $core.String? username,
+    $core.bool? repeated,
+  }) {
+    final result = ProposeUsernameResponse._();
+    if (username != null) result.username = username;
+    if (repeated != null) result.repeated = repeated;
+    return result;
+  }
+
+  ProposeUsernameResponse._();
+
+  factory ProposeUsernameResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProposeUsernameResponse()..mergeFromBuffer(data, registry);
+  factory ProposeUsernameResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProposeUsernameResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProposeUsernameResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ProposeUsernameResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..aOB(2, _omitFieldNames ? '' : 'repeated')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProposeUsernameResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProposeUsernameResponse copyWith(
+          void Function(ProposeUsernameResponse) updates) =>
+      super.copyWith((message) => updates(message as ProposeUsernameResponse))
+          as ProposeUsernameResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ProposeUsernameResponse() / ProposeUsernameResponse.new instead')
+  static ProposeUsernameResponse create() => ProposeUsernameResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ProposeUsernameResponse._();
+  @$core.override
+  ProposeUsernameResponse createEmptyInstance() => ProposeUsernameResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ProposeUsernameResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ProposeUsernameResponse>(
+          ProposeUsernameResponse.$_createMessage);
+  static ProposeUsernameResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+
+  /// The login made from the name was taken: username has a number or more
+  /// letters of the given name.
+  @$pb.TagNumber(2)
+  $core.bool get repeated => $_getBF(1);
+  @$pb.TagNumber(2)
+  set repeated($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRepeated() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRepeated() => $_clearField(2);
+}
+
 /// UserService manages user accounts in the directory. Every method requires
 /// a permission of the "users" module (see RoleService).
 class UserServiceApi {
@@ -1922,6 +2067,14 @@ class UserServiceApi {
           $pb.ClientContext? ctx, CreateUserRequest request) =>
       _client.invoke<CreateUserResponse>(
           ctx, 'UserService', 'CreateUser', request, CreateUserResponse());
+
+  /// ProposeUsername makes a free login from the name by the login pattern
+  /// (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+  /// Active Directory "free" means in the whole domain.
+  $async.Future<ProposeUsernameResponse> proposeUsername(
+          $pb.ClientContext? ctx, ProposeUsernameRequest request) =>
+      _client.invoke<ProposeUsernameResponse>(ctx, 'UserService',
+          'ProposeUsername', request, ProposeUsernameResponse());
 
   /// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
   /// Directory: membership in the role groups of the start branch.

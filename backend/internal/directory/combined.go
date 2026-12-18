@@ -234,3 +234,43 @@ func UnavailableError(err error) string {
 	}
 	return "user directory unavailable"
 }
+
+// UsernameChecker is a directory that can tell whether a login is used,
+// also where GetUser does not look (in Active Directory: the whole domain).
+type UsernameChecker interface {
+	UsernameTaken(ctx context.Context, username string) (bool, error)
+}
+
+// UsernameTaken reports whether username is used in d: by its
+// UsernameChecker, otherwise by GetUser.
+func UsernameTaken(ctx context.Context, d Directory, username string) (bool, error) {
+	if c, ok := d.(UsernameChecker); ok {
+		return c.UsernameTaken(ctx, username)
+	}
+	_, err := d.GetUser(ctx, username)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, ErrNotFound):
+		return false, nil
+	}
+	return false, err
+}
+
+// UsernameTaken: account 0's login is always taken.
+func (c *Combined) UsernameTaken(ctx context.Context, username string) (bool, error) {
+	if c.isZero(username) {
+		return true, nil
+	}
+	return UsernameTaken(ctx, c.people, username)
+}
+
+// UsernameTaken passes through to the wrapped directory.
+func (c *Cached) UsernameTaken(ctx context.Context, username string) (bool, error) {
+	return UsernameTaken(ctx, c.Directory, username)
+}
+
+// UsernameTaken asks the current directory.
+func (s *Switchable) UsernameTaken(ctx context.Context, username string) (bool, error) {
+	return UsernameTaken(ctx, s.get(), username)
+}

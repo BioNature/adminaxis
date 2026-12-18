@@ -6,6 +6,7 @@ package directorysvc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/dirsource"
+	"github.com/BioNature/adminaxis/backend/internal/loginpattern"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 )
 
@@ -196,6 +198,7 @@ func (s *Service) toProto(ctx context.Context, st dirsettings.Settings) (*admina
 	if !st.ConfiguredAt.IsZero() {
 		out.ConfigureTime = timestamppb.New(st.ConfiguredAt)
 	}
+	out.LoginPattern = PatternProto(st.Pattern())
 	if st.AD != nil {
 		out.ActiveDirectory = &adminaxisv1.ActiveDirectory{
 			Address: st.AD.Addr, ServerName: st.AD.ServerName, BaseDn: st.AD.BaseDN,
@@ -203,4 +206,67 @@ func (s *Service) toProto(ctx context.Context, st dirsettings.Settings) (*admina
 		}
 	}
 	return out, nil
+}
+
+// PatternProto is the login pattern in the API.
+func PatternProto(p loginpattern.Pattern) *adminaxisv1.LoginPattern {
+	order := adminaxisv1.LoginOrder_LOGIN_ORDER_GIVEN_NAME_FIRST
+	if p.SurnameFirst {
+		order = adminaxisv1.LoginOrder_LOGIN_ORDER_SURNAME_FIRST
+	}
+	return &adminaxisv1.LoginPattern{
+		Order: order, GivenNameLetters: int32(p.GivenLetters), SurnameLetters: int32(p.SurnameLetters),
+		Separator: p.Separator, NumberDigits: int32(p.Digits), FirstNumber: int32(p.FirstNumber), ExtendGivenName: p.ExtendGiven,
+	}
+}
+
+// patternFromProto is the pattern from the API; unset numbers take the
+// default values (1 digit, first repeat 2).
+func patternFromProto(p *adminaxisv1.LoginPattern) loginpattern.Pattern {
+	out := loginpattern.Pattern{
+		SurnameFirst: p.GetOrder() == adminaxisv1.LoginOrder_LOGIN_ORDER_SURNAME_FIRST,
+		GivenLetters: int(p.GetGivenNameLetters()), SurnameLetters: int(p.GetSurnameLetters()),
+		Separator: p.GetSeparator(), Digits: int(p.GetNumberDigits()), FirstNumber: int(p.GetFirstNumber()),
+		ExtendGiven: p.GetExtendGivenName(),
+	}
+	if out.Digits == 0 {
+		out.Digits = 1
+	}
+	if out.FirstNumber == 0 {
+		out.FirstNumber = 2
+	}
+	return out
+}
+
+// loginExamples are sample names to show what a pattern makes.
+var loginExamples = [][2]string{{"Jan", "Kowalski"}, {"Małgorzata", "Brzęczyszczykiewicz-Nowak"}}
+
+func (s *Service) UpdateLoginPattern(ctx context.Context, req *adminaxisv1.UpdateLoginPatternRequest) (*adminaxisv1.UpdateLoginPatternResponse, error) {
+	p := patternFromProto(req.GetLoginPattern())
+	if err := p.Validate(); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	st := s.store.Get()
+	if !req.GetValidateOnly() {
+		var err error
+		st, err = s.store.SetLoginPattern(p)
+		if err != nil {
+			s.log.ErrorContext(ctx, "save login pattern failed", "err", err)
+			return nil, connect.NewError(connect.CodeInternal, "could not save the login pattern")
+		}
+		s.log.InfoContext(ctx, "login pattern changed", "pattern", fmt.Sprintf("%+v", p))
+	}
+	out, err := s.toProto(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	res := &adminaxisv1.UpdateLoginPatternResponse{Settings: out}
+	for _, n := range loginExamples {
+		c, err := p.Candidates(n[0], n[1], st.Mode.MaxUsername(), 3)
+		if err != nil {
+			continue
+		}
+		res.Examples = append(res.Examples, &adminaxisv1.LoginExample{GivenName: n[0], Surname: n[1], Usernames: c})
+	}
+	return res, nil
 }

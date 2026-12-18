@@ -50,4 +50,24 @@ extension type DirectoryServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// UpdateLoginPattern sets how logins of new accounts are made from the
+  /// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+  /// nothing is saved: the answer only shows examples.
+  Future<adminaxisv1directory.UpdateLoginPatternResponse> updateLoginPattern(
+    adminaxisv1directory.UpdateLoginPatternRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.DirectoryService.updateLoginPattern,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

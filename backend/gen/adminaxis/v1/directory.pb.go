@@ -80,6 +80,58 @@ func (DirectoryMode) EnumDescriptor() ([]byte, []int) {
 	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{0}
 }
 
+// LoginOrder is which part of the name comes first in a login.
+type LoginOrder int32
+
+const (
+	LoginOrder_LOGIN_ORDER_UNSPECIFIED LoginOrder = 0
+	// jan.kowalski
+	LoginOrder_LOGIN_ORDER_GIVEN_NAME_FIRST LoginOrder = 1
+	// kowalski.jan
+	LoginOrder_LOGIN_ORDER_SURNAME_FIRST LoginOrder = 2
+)
+
+// Enum value maps for LoginOrder.
+var (
+	LoginOrder_name = map[int32]string{
+		0: "LOGIN_ORDER_UNSPECIFIED",
+		1: "LOGIN_ORDER_GIVEN_NAME_FIRST",
+		2: "LOGIN_ORDER_SURNAME_FIRST",
+	}
+	LoginOrder_value = map[string]int32{
+		"LOGIN_ORDER_UNSPECIFIED":      0,
+		"LOGIN_ORDER_GIVEN_NAME_FIRST": 1,
+		"LOGIN_ORDER_SURNAME_FIRST":    2,
+	}
+)
+
+func (x LoginOrder) Enum() *LoginOrder {
+	p := new(LoginOrder)
+	*p = x
+	return p
+}
+
+func (x LoginOrder) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LoginOrder) Descriptor() protoreflect.EnumDescriptor {
+	return file_adminaxis_v1_directory_proto_enumTypes[1].Descriptor()
+}
+
+func (LoginOrder) Type() protoreflect.EnumType {
+	return &file_adminaxis_v1_directory_proto_enumTypes[1]
+}
+
+func (x LoginOrder) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LoginOrder.Descriptor instead.
+func (LoginOrder) EnumDescriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{1}
+}
+
 type DirectorySettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Mode  DirectoryMode          `protobuf:"varint,1,opt,name=mode,proto3,enum=adminaxis.v1.DirectoryMode" json:"mode,omitempty"`
@@ -91,8 +143,10 @@ type DirectorySettings struct {
 	AvailableRoles []string `protobuf:"bytes,3,rep,name=available_roles,json=availableRoles,proto3" json:"available_roles,omitempty"`
 	// Mode 2: the connection, without the password.
 	ActiveDirectory *ActiveDirectory `protobuf:"bytes,4,opt,name=active_directory,json=activeDirectory,proto3" json:"active_directory,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// How logins of new accounts are made (the default until it is set).
+	LoginPattern  *LoginPattern `protobuf:"bytes,5,opt,name=login_pattern,json=loginPattern,proto3" json:"login_pattern,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DirectorySettings) Reset() {
@@ -149,6 +203,13 @@ func (x *DirectorySettings) GetAvailableRoles() []string {
 func (x *DirectorySettings) GetActiveDirectory() *ActiveDirectory {
 	if x != nil {
 		return x.ActiveDirectory
+	}
+	return nil
+}
+
+func (x *DirectorySettings) GetLoginPattern() *LoginPattern {
+	if x != nil {
+		return x.LoginPattern
 	}
 	return nil
 }
@@ -626,16 +687,287 @@ func (x *ConfigureDirectoryResponse) GetCheck() *DirectoryCheck {
 	return nil
 }
 
+// LoginPattern is how a login is made from the given name and surname:
+// lowercase, Polish and other accented letters without diacritics, cut to
+// the directory's limit (Active Directory: 20 characters). When the login
+// is taken, a number is added: the first repeat gets first_number, the next
+// one more, written with at least number_digits digits.
+type LoginPattern struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Order LoginOrder             `protobuf:"varint,1,opt,name=order,proto3,enum=adminaxis.v1.LoginOrder" json:"order,omitempty"`
+	// How many first letters of the given name; 0 – the whole name.
+	GivenNameLetters int32 `protobuf:"varint,2,opt,name=given_name_letters,json=givenNameLetters,proto3" json:"given_name_letters,omitempty"`
+	// How many first letters of the surname; 0 – the whole surname.
+	SurnameLetters int32 `protobuf:"varint,3,opt,name=surname_letters,json=surnameLetters,proto3" json:"surname_letters,omitempty"`
+	// Between the parts: "", ".", "_" or "-".
+	Separator string `protobuf:"bytes,4,opt,name=separator,proto3" json:"separator,omitempty"`
+	// 1 (2, 3, …) or 2 (02, 03, …).
+	NumberDigits int32 `protobuf:"varint,5,opt,name=number_digits,json=numberDigits,proto3" json:"number_digits,omitempty"`
+	// The number of the first repeat: 1 or 2.
+	FirstNumber int32 `protobuf:"varint,6,opt,name=first_number,json=firstNumber,proto3" json:"first_number,omitempty"`
+	// With a shortened given name: before adding a number, take more letters
+	// of the given name (jkowalski, jakowalski, jankowalski, jankowalski2).
+	ExtendGivenName bool `protobuf:"varint,7,opt,name=extend_given_name,json=extendGivenName,proto3" json:"extend_given_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *LoginPattern) Reset() {
+	*x = LoginPattern{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoginPattern) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoginPattern) ProtoMessage() {}
+
+func (x *LoginPattern) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoginPattern.ProtoReflect.Descriptor instead.
+func (*LoginPattern) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *LoginPattern) GetOrder() LoginOrder {
+	if x != nil {
+		return x.Order
+	}
+	return LoginOrder_LOGIN_ORDER_UNSPECIFIED
+}
+
+func (x *LoginPattern) GetGivenNameLetters() int32 {
+	if x != nil {
+		return x.GivenNameLetters
+	}
+	return 0
+}
+
+func (x *LoginPattern) GetSurnameLetters() int32 {
+	if x != nil {
+		return x.SurnameLetters
+	}
+	return 0
+}
+
+func (x *LoginPattern) GetSeparator() string {
+	if x != nil {
+		return x.Separator
+	}
+	return ""
+}
+
+func (x *LoginPattern) GetNumberDigits() int32 {
+	if x != nil {
+		return x.NumberDigits
+	}
+	return 0
+}
+
+func (x *LoginPattern) GetFirstNumber() int32 {
+	if x != nil {
+		return x.FirstNumber
+	}
+	return 0
+}
+
+func (x *LoginPattern) GetExtendGivenName() bool {
+	if x != nil {
+		return x.ExtendGivenName
+	}
+	return false
+}
+
+// LoginExample is what the pattern makes of a sample name.
+type LoginExample struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	GivenName string                 `protobuf:"bytes,1,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
+	Surname   string                 `protobuf:"bytes,2,opt,name=surname,proto3" json:"surname,omitempty"`
+	// Logins in order: free, then for the following repeats.
+	Usernames     []string `protobuf:"bytes,3,rep,name=usernames,proto3" json:"usernames,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LoginExample) Reset() {
+	*x = LoginExample{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoginExample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoginExample) ProtoMessage() {}
+
+func (x *LoginExample) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoginExample.ProtoReflect.Descriptor instead.
+func (*LoginExample) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *LoginExample) GetGivenName() string {
+	if x != nil {
+		return x.GivenName
+	}
+	return ""
+}
+
+func (x *LoginExample) GetSurname() string {
+	if x != nil {
+		return x.Surname
+	}
+	return ""
+}
+
+func (x *LoginExample) GetUsernames() []string {
+	if x != nil {
+		return x.Usernames
+	}
+	return nil
+}
+
+type UpdateLoginPatternRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LoginPattern  *LoginPattern          `protobuf:"bytes,1,opt,name=login_pattern,json=loginPattern,proto3" json:"login_pattern,omitempty"`
+	ValidateOnly  bool                   `protobuf:"varint,2,opt,name=validate_only,json=validateOnly,proto3" json:"validate_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateLoginPatternRequest) Reset() {
+	*x = UpdateLoginPatternRequest{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateLoginPatternRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateLoginPatternRequest) ProtoMessage() {}
+
+func (x *UpdateLoginPatternRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateLoginPatternRequest.ProtoReflect.Descriptor instead.
+func (*UpdateLoginPatternRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateLoginPatternRequest) GetLoginPattern() *LoginPattern {
+	if x != nil {
+		return x.LoginPattern
+	}
+	return nil
+}
+
+func (x *UpdateLoginPatternRequest) GetValidateOnly() bool {
+	if x != nil {
+		return x.ValidateOnly
+	}
+	return false
+}
+
+type UpdateLoginPatternResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	Examples      []*LoginExample        `protobuf:"bytes,2,rep,name=examples,proto3" json:"examples,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateLoginPatternResponse) Reset() {
+	*x = UpdateLoginPatternResponse{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateLoginPatternResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateLoginPatternResponse) ProtoMessage() {}
+
+func (x *UpdateLoginPatternResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateLoginPatternResponse.ProtoReflect.Descriptor instead.
+func (*UpdateLoginPatternResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpdateLoginPatternResponse) GetSettings() *DirectorySettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *UpdateLoginPatternResponse) GetExamples() []*LoginExample {
+	if x != nil {
+		return x.Examples
+	}
+	return nil
+}
+
 var File_adminaxis_v1_directory_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\x01\n" +
+	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
 	"\x11DirectorySettings\x12/\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1b.adminaxis.v1.DirectoryModeR\x04mode\x12A\n" +
 	"\x0econfigure_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\rconfigureTime\x12'\n" +
 	"\x0favailable_roles\x18\x03 \x03(\tR\x0eavailableRoles\x12H\n" +
-	"\x10active_directory\x18\x04 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryR\x0factiveDirectory\"H\n" +
+	"\x10active_directory\x18\x04 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryR\x0factiveDirectory\x12?\n" +
+	"\rlogin_pattern\x18\x05 \x01(\v2\x1a.adminaxis.v1.LoginPatternR\floginPattern\"H\n" +
 	"\x1bGetDirectorySettingsRequest\x12)\n" +
 	"\x10check_connection\x18\x01 \x01(\bR\x0fcheckConnection\"\x8f\x01\n" +
 	"\x1cGetDirectorySettingsResponse\x12;\n" +
@@ -665,15 +997,40 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\vca_cert_pem\x18\x06 \x01(\tR\tcaCertPem\"\x8d\x01\n" +
 	"\x1aConfigureDirectoryResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
-	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check*\x93\x01\n" +
+	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"\xa7\x02\n" +
+	"\fLoginPattern\x12.\n" +
+	"\x05order\x18\x01 \x01(\x0e2\x18.adminaxis.v1.LoginOrderR\x05order\x12,\n" +
+	"\x12given_name_letters\x18\x02 \x01(\x05R\x10givenNameLetters\x12'\n" +
+	"\x0fsurname_letters\x18\x03 \x01(\x05R\x0esurnameLetters\x12\x1c\n" +
+	"\tseparator\x18\x04 \x01(\tR\tseparator\x12#\n" +
+	"\rnumber_digits\x18\x05 \x01(\x05R\fnumberDigits\x12!\n" +
+	"\ffirst_number\x18\x06 \x01(\x05R\vfirstNumber\x12*\n" +
+	"\x11extend_given_name\x18\a \x01(\bR\x0fextendGivenName\"e\n" +
+	"\fLoginExample\x12\x1d\n" +
+	"\n" +
+	"given_name\x18\x01 \x01(\tR\tgivenName\x12\x18\n" +
+	"\asurname\x18\x02 \x01(\tR\asurname\x12\x1c\n" +
+	"\tusernames\x18\x03 \x03(\tR\tusernames\"\x81\x01\n" +
+	"\x19UpdateLoginPatternRequest\x12?\n" +
+	"\rlogin_pattern\x18\x01 \x01(\v2\x1a.adminaxis.v1.LoginPatternR\floginPattern\x12#\n" +
+	"\rvalidate_only\x18\x02 \x01(\bR\fvalidateOnly\"\x91\x01\n" +
+	"\x1aUpdateLoginPatternResponse\x12;\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x126\n" +
+	"\bexamples\x18\x02 \x03(\v2\x1a.adminaxis.v1.LoginExampleR\bexamples*\x93\x01\n" +
 	"\rDirectoryMode\x12\x1e\n" +
 	"\x1aDIRECTORY_MODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DIRECTORY_MODE_INTERNAL\x10\x01\x12#\n" +
 	"\x1fDIRECTORY_MODE_ACTIVE_DIRECTORY\x10\x02\x12 \n" +
-	"\x1cDIRECTORY_MODE_EXTERNAL_LDAP\x10\x032\xef\x01\n" +
+	"\x1cDIRECTORY_MODE_EXTERNAL_LDAP\x10\x03*j\n" +
+	"\n" +
+	"LoginOrder\x12\x1b\n" +
+	"\x17LOGIN_ORDER_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cLOGIN_ORDER_GIVEN_NAME_FIRST\x10\x01\x12\x1d\n" +
+	"\x19LOGIN_ORDER_SURNAME_FIRST\x10\x022\xd8\x02\n" +
 	"\x10DirectoryService\x12r\n" +
 	"\x14GetDirectorySettings\x12).adminaxis.v1.GetDirectorySettingsRequest\x1a*.adminaxis.v1.GetDirectorySettingsResponse\"\x03\x90\x02\x01\x12g\n" +
-	"\x12ConfigureDirectory\x12'.adminaxis.v1.ConfigureDirectoryRequest\x1a(.adminaxis.v1.ConfigureDirectoryResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
+	"\x12ConfigureDirectory\x12'.adminaxis.v1.ConfigureDirectoryRequest\x1a(.adminaxis.v1.ConfigureDirectoryResponse\x12g\n" +
+	"\x12UpdateLoginPattern\x12'.adminaxis.v1.UpdateLoginPatternRequest\x1a(.adminaxis.v1.UpdateLoginPatternResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
 
 var (
 	file_adminaxis_v1_directory_proto_rawDescOnce sync.Once
@@ -687,40 +1044,52 @@ func file_adminaxis_v1_directory_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_directory_proto_rawDescData
 }
 
-var file_adminaxis_v1_directory_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_adminaxis_v1_directory_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_adminaxis_v1_directory_proto_goTypes = []any{
 	(DirectoryMode)(0),                   // 0: adminaxis.v1.DirectoryMode
-	(*DirectorySettings)(nil),            // 1: adminaxis.v1.DirectorySettings
-	(*GetDirectorySettingsRequest)(nil),  // 2: adminaxis.v1.GetDirectorySettingsRequest
-	(*GetDirectorySettingsResponse)(nil), // 3: adminaxis.v1.GetDirectorySettingsResponse
-	(*DirectoryCheck)(nil),               // 4: adminaxis.v1.DirectoryCheck
-	(*ConfigureDirectoryRequest)(nil),    // 5: adminaxis.v1.ConfigureDirectoryRequest
-	(*InternalDirectory)(nil),            // 6: adminaxis.v1.InternalDirectory
-	(*ActiveDirectory)(nil),              // 7: adminaxis.v1.ActiveDirectory
-	(*ConfigureDirectoryResponse)(nil),   // 8: adminaxis.v1.ConfigureDirectoryResponse
-	(*timestamppb.Timestamp)(nil),        // 9: google.protobuf.Timestamp
+	(LoginOrder)(0),                      // 1: adminaxis.v1.LoginOrder
+	(*DirectorySettings)(nil),            // 2: adminaxis.v1.DirectorySettings
+	(*GetDirectorySettingsRequest)(nil),  // 3: adminaxis.v1.GetDirectorySettingsRequest
+	(*GetDirectorySettingsResponse)(nil), // 4: adminaxis.v1.GetDirectorySettingsResponse
+	(*DirectoryCheck)(nil),               // 5: adminaxis.v1.DirectoryCheck
+	(*ConfigureDirectoryRequest)(nil),    // 6: adminaxis.v1.ConfigureDirectoryRequest
+	(*InternalDirectory)(nil),            // 7: adminaxis.v1.InternalDirectory
+	(*ActiveDirectory)(nil),              // 8: adminaxis.v1.ActiveDirectory
+	(*ConfigureDirectoryResponse)(nil),   // 9: adminaxis.v1.ConfigureDirectoryResponse
+	(*LoginPattern)(nil),                 // 10: adminaxis.v1.LoginPattern
+	(*LoginExample)(nil),                 // 11: adminaxis.v1.LoginExample
+	(*UpdateLoginPatternRequest)(nil),    // 12: adminaxis.v1.UpdateLoginPatternRequest
+	(*UpdateLoginPatternResponse)(nil),   // 13: adminaxis.v1.UpdateLoginPatternResponse
+	(*timestamppb.Timestamp)(nil),        // 14: google.protobuf.Timestamp
 }
 var file_adminaxis_v1_directory_proto_depIdxs = []int32{
 	0,  // 0: adminaxis.v1.DirectorySettings.mode:type_name -> adminaxis.v1.DirectoryMode
-	9,  // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
-	7,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
-	1,  // 3: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	4,  // 4: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	9,  // 5: adminaxis.v1.DirectoryCheck.last_contact_time:type_name -> google.protobuf.Timestamp
-	6,  // 6: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
-	7,  // 7: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
-	1,  // 8: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	4,  // 9: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	2,  // 10: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
-	5,  // 11: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
-	3,  // 12: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
-	8,  // 13: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
-	12, // [12:14] is the sub-list for method output_type
-	10, // [10:12] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	14, // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
+	8,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	10, // 3: adminaxis.v1.DirectorySettings.login_pattern:type_name -> adminaxis.v1.LoginPattern
+	2,  // 4: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	5,  // 5: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	14, // 6: adminaxis.v1.DirectoryCheck.last_contact_time:type_name -> google.protobuf.Timestamp
+	7,  // 7: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
+	8,  // 8: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	2,  // 9: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	5,  // 10: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	1,  // 11: adminaxis.v1.LoginPattern.order:type_name -> adminaxis.v1.LoginOrder
+	10, // 12: adminaxis.v1.UpdateLoginPatternRequest.login_pattern:type_name -> adminaxis.v1.LoginPattern
+	2,  // 13: adminaxis.v1.UpdateLoginPatternResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	11, // 14: adminaxis.v1.UpdateLoginPatternResponse.examples:type_name -> adminaxis.v1.LoginExample
+	3,  // 15: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
+	6,  // 16: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
+	12, // 17: adminaxis.v1.DirectoryService.UpdateLoginPattern:input_type -> adminaxis.v1.UpdateLoginPatternRequest
+	4,  // 18: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
+	9,  // 19: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
+	13, // 20: adminaxis.v1.DirectoryService.UpdateLoginPattern:output_type -> adminaxis.v1.UpdateLoginPatternResponse
+	18, // [18:21] is the sub-list for method output_type
+	15, // [15:18] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_directory_proto_init() }
@@ -737,8 +1106,8 @@ func file_adminaxis_v1_directory_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_directory_proto_rawDesc), len(file_adminaxis_v1_directory_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   8,
+			NumEnums:      2,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

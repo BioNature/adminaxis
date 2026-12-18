@@ -30,6 +30,9 @@ const (
 	// DirectoryServiceConfigureDirectoryProcedure is the procedure name of the DirectoryService's
 	// ConfigureDirectory RPC.
 	DirectoryServiceConfigureDirectoryProcedure = "/adminaxis.v1.DirectoryService/ConfigureDirectory"
+	// DirectoryServiceUpdateLoginPatternProcedure is the procedure name of the DirectoryService's
+	// UpdateLoginPattern RPC.
+	DirectoryServiceUpdateLoginPatternProcedure = "/adminaxis.v1.DirectoryService/UpdateLoginPattern"
 )
 
 var (
@@ -48,6 +51,13 @@ var (
 			Procedure:  DirectoryServiceConfigureDirectoryProcedure,
 		}
 	})
+	directoryServiceUpdateLoginPatternSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_directory_proto.Services().ByName("DirectoryService").Methods().ByName("UpdateLoginPattern"),
+			Procedure:  DirectoryServiceUpdateLoginPatternProcedure,
+		}
+	})
 )
 
 // DirectoryServiceClient is a client for the adminaxis.v1.DirectoryService service.
@@ -60,6 +70,10 @@ type DirectoryServiceClient interface {
 	// changed (e.g. a new service account password). Leaving mode 1 is a
 	// separate migration.
 	ConfigureDirectory(context.Context, *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error)
+	// UpdateLoginPattern sets how logins of new accounts are made from the
+	// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+	// nothing is saved: the answer only shows examples.
+	UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error)
 }
 
 // NewDirectoryServiceClient constructs a client for the adminaxis.v1.DirectoryService service.
@@ -78,6 +92,10 @@ type DirectoryServiceHandler interface {
 	// changed (e.g. a new service account password). Leaving mode 1 is a
 	// separate migration.
 	ConfigureDirectory(context.Context, *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error)
+	// UpdateLoginPattern sets how logins of new accounts are made from the
+	// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+	// nothing is saved: the answer only shows examples.
+	UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error)
 }
 
 // RegisterDirectoryServiceHandler registers svc as the adminaxis.v1.DirectoryService implementation
@@ -87,6 +105,7 @@ func RegisterDirectoryServiceHandler(server *connect.Server, svc DirectoryServic
 	server.Register(
 		connect.Method{Spec: directoryServiceGetDirectorySettingsSpec(), Handler: adapter.getDirectorySettings},
 		connect.Method{Spec: directoryServiceConfigureDirectorySpec(), Handler: adapter.configureDirectory},
+		connect.Method{Spec: directoryServiceUpdateLoginPatternSpec(), Handler: adapter.updateLoginPattern},
 	)
 }
 
@@ -99,6 +118,10 @@ func (UnimplementedDirectoryServiceHandler) GetDirectorySettings(context.Context
 
 func (UnimplementedDirectoryServiceHandler) ConfigureDirectory(context.Context, *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.DirectoryService.ConfigureDirectory is not implemented")
+}
+
+func (UnimplementedDirectoryServiceHandler) UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.DirectoryService.UpdateLoginPattern is not implemented")
 }
 
 type directoryServiceClient struct {
@@ -116,6 +139,14 @@ func (c *directoryServiceClient) GetDirectorySettings(ctx context.Context, req *
 func (c *directoryServiceClient) ConfigureDirectory(ctx context.Context, req *v1.ConfigureDirectoryRequest) (*v1.ConfigureDirectoryResponse, error) {
 	var res v1.ConfigureDirectoryResponse
 	if err := c.client.CallUnary(ctx, directoryServiceConfigureDirectorySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *directoryServiceClient) UpdateLoginPattern(ctx context.Context, req *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error) {
+	var res v1.UpdateLoginPatternResponse
+	if err := c.client.CallUnary(ctx, directoryServiceUpdateLoginPatternSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -141,6 +172,18 @@ func (h directoryServiceHandler) configureDirectory(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.ConfigureDirectory(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h directoryServiceHandler) updateLoginPattern(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateLoginPatternRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateLoginPattern(ctx, &req)
 	if err != nil {
 		return err
 	}

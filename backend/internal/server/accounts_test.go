@@ -109,7 +109,7 @@ func TestSelfService(t *testing.T) {
 	ts := newTestServer(t)
 	adminToken := login(t, ts, adminUser, adminPass)
 	_, admin := clients(ts, adminToken)
-	created, err := admin.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "kasia", Password: "kasia-temporary-1"})
+	created, err := admin.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "kasia", Password: "kasia-temporary-1", GivenName: "Test", Surname: "Osoba", Email: "test@firma.lan"})
 	if err != nil || len(created.GetUser().GetRoles()) != 1 || created.GetUser().GetRoles()[0] != rbac.UserRole {
 		t.Fatalf("CreateUser(kasia) = %v, %v", created, err)
 	}

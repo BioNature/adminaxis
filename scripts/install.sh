@@ -495,8 +495,11 @@ was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
 # Program uruchamiają tylko root i konta z grupy adminaxis (patrz add_wrapper).
 groupadd -r -f "$OPERATOR_GROUP"
+PREV_VERSION=""
+[[ -x "$INSTALL_BIN" ]] && PREV_VERSION="$("$INSTALL_BIN" version 2>/dev/null || true)"
 install -m 0750 -o root -g "$OPERATOR_GROUP" "$tmp/adminaxis" "$INSTALL_BIN"
-ok "zainstalowano $INSTALL_BIN ($("$INSTALL_BIN" version))"
+NEW_VERSION="$("$INSTALL_BIN" version 2>/dev/null || echo "?")"
+ok "zainstalowano $INSTALL_BIN ($NEW_VERSION)"
 # adminaxis, k3s i kubectl są w /usr/local/bin, którego na Rocky/RHEL nie widzi
 # sudo (secure_path) ani PATH roota. Dowiązania w /usr/bin rozwiązują oba
 # problemy: "sudo k3s kubectl …" i "adminaxis …" działają od razu.
@@ -682,6 +685,12 @@ FPR="$(openssl x509 -in "$CERT_FILE" -noout -fingerprint -sha256 2>/dev/null | c
 printf '\n%s==========================================================%s\n' "$C_G$C_B" "$C_0"
 printf '%s AdminAxis zainstalowany%s\n' "$C_G$C_B" "$C_0"
 printf '%s==========================================================%s\n\n' "$C_G$C_B" "$C_0"
+if [[ -n "$PREV_VERSION" && "$PREV_VERSION" != "$NEW_VERSION" ]]; then
+	printf '  Wersja:        %s%s%s (poprzednio %s)\n' "$C_B" "$NEW_VERSION" "$C_0" "$PREV_VERSION"
+else
+	printf '  Wersja:        %s%s%s\n' "$C_B" "$NEW_VERSION" "$C_0"
+fi
+printf '  Panel webowy:  https://%s:%s/\n' "$IP" "$PORT"
 printf '  Adres API:     https://%s:%s\n' "$IP" "$PORT"
 printf '  Login:         admin\n'
 if [[ $PW_NEW -eq 1 ]]; then
@@ -697,8 +706,8 @@ cat <<EOF
   Pierwsze kroki na tym serwerze (konto z grupy $OPERATOR_GROUP, bez sudo;
   świeżo dopisane konto – po ponownym zalogowaniu na serwer):
     adminaxis                otwiera konsolę: login admin, hasło jak wyżej
-    directory-services setup internal (w konsoli) wybór bazy użytkowników – tryb 1,
-                             wewnętrzny OpenLDAP; potem np. users create jan
+    wybór źródła kont: w panelu (Użytkownicy → Źródło kont) albo w konsoli
+                             directory-services setup internal | ad
 
   Przydatne polecenia:
     sudo systemctl status adminaxis       stan usługi
@@ -712,6 +721,7 @@ cat <<EOF
     adminaxis db repair                   naprawa bazy danych (dane zostają)
     sudo k3s kubectl get pods -A          stan klastra k3s
 
-  Panelu webowego jeszcze nie ma – na razie API i CLI.
+  Panel webowy (adres wyżej): login admin; przeglądarka ostrzeże o certyfikacie –
+  porównaj odcisk SHA-256 z powyższym.
   Log instalacji: $LOG_FILE
 EOF

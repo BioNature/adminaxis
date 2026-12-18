@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BioNature/adminaxis/backend/internal/fsutil"
+	"github.com/BioNature/adminaxis/backend/internal/loginpattern"
 )
 
 // Mode is the source of user accounts.
@@ -35,6 +36,17 @@ type Settings struct {
 	ConfiguredAt time.Time `json:"configured_at,omitzero"`
 	// AD is the Active Directory connection (mode 2).
 	AD *ADConfig `json:"active_directory,omitempty"`
+	// LoginPattern is how logins of new accounts are made; nil – the
+	// default (loginpattern.Default).
+	LoginPattern *loginpattern.Pattern `json:"login_pattern,omitempty"`
+}
+
+// Pattern returns the login pattern in force.
+func (s Settings) Pattern() loginpattern.Pattern {
+	if s.LoginPattern == nil {
+		return loginpattern.Default()
+	}
+	return *s.LoginPattern
 }
 
 // ADConfig is how AdminAxis reaches Active Directory. The file holding it
@@ -96,6 +108,14 @@ func (s *Store) Configured() bool { return s.Get().Mode != Unconfigured }
 // (modes 2 and 3).
 func (m Mode) External() bool { return m == ActiveDirectory || m == ExternalLDAP }
 
+// MaxUsername is the longest login the directory of mode accepts.
+func (m Mode) MaxUsername() int {
+	if m == ActiveDirectory {
+		return 20 // sAMAccountName
+	}
+	return 32
+}
+
 // Allows reports whether Configure would accept the mode: ErrAlreadyConfigured
 // when another mode was chosen before.
 func (s *Store) Allows(next Mode) error { return allows(s.Get().Mode, next) }
@@ -120,6 +140,26 @@ func (s *Store) Configure(next Settings, now time.Time) (Settings, error) {
 	if s.cur.Mode != Unconfigured {
 		next.ConfiguredAt = s.cur.ConfiguredAt
 	}
+	if next.LoginPattern == nil {
+		next.LoginPattern = s.cur.LoginPattern // set separately (SetLoginPattern)
+	}
+	return s.save(next)
+}
+
+// SetLoginPattern saves the login pattern; the rest stays.
+func (s *Store) SetLoginPattern(p loginpattern.Pattern) (Settings, error) {
+	if err := p.Validate(); err != nil {
+		return s.Get(), err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.cur
+	next.LoginPattern = &p
+	return s.save(next)
+}
+
+// save writes next durably and makes it current; s.mu is held.
+func (s *Store) save(next Settings) (Settings, error) {
 	b, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return s.cur, err

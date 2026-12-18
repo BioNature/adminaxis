@@ -21,6 +21,12 @@ service UserService {
   }
   // CreateUser adds a new user account.
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // ProposeUsername makes a free login from the name by the login pattern
+  // (DirectoryService.UpdateLoginPattern); taken logins get a number. In
+  // Active Directory "free" means in the whole domain.
+  rpc ProposeUsername(ProposeUsernameRequest) returns (ProposeUsernameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // UpdateUserRoles replaces the AdminAxis roles of a user. In Active
   // Directory: membership in the role groups of the start branch.
   rpc UpdateUserRoles(UpdateUserRolesRequest) returns (UpdateUserRolesResponse);
@@ -113,6 +119,7 @@ message GetUserResponse {
 message CreateUserRequest {
   string username = 1;
   string display_name = 2;
+  // Required, as are given_name and surname.
   string email = 3;
   // Initial password, at least 12 characters.
   string password = 4;
@@ -120,8 +127,8 @@ message CreateUserRequest {
   // created but cannot log in to AdminAxis. AAAdmin can be granted only by
   // SuperAdmin; other roles only by someone who has all their permissions.
   repeated string roles = 5;
-  // Optional details, as in User. display_name defaults to "given_name
-  // surname" when only those are set.
+  // Details, as in User; given_name and surname are required.
+  // display_name defaults to "given_name surname".
   string given_name = 6;
   string surname = 7;
   string mobile = 8;
@@ -228,4 +235,16 @@ message UpdateMyProfileRequest {
 
 message UpdateMyProfileResponse {
   User user = 1;
+}
+
+message ProposeUsernameRequest {
+  string given_name = 1;
+  string surname = 2;
+}
+
+message ProposeUsernameResponse {
+  string username = 1;
+  // The login made from the name was taken: username has a number or more
+  // letters of the given name.
+  bool repeated = 2;
 }

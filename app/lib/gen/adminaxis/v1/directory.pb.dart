@@ -29,12 +29,14 @@ class DirectorySettings extends $pb.GeneratedMessage {
     $0.Timestamp? configureTime,
     $core.Iterable<$core.String>? availableRoles,
     ActiveDirectory? activeDirectory,
+    LoginPattern? loginPattern,
   }) {
     final result = DirectorySettings._();
     if (mode != null) result.mode = mode;
     if (configureTime != null) result.configureTime = configureTime;
     if (availableRoles != null) result.availableRoles.addAll(availableRoles);
     if (activeDirectory != null) result.activeDirectory = activeDirectory;
+    if (loginPattern != null) result.loginPattern = loginPattern;
     return result;
   }
 
@@ -58,6 +60,8 @@ class DirectorySettings extends $pb.GeneratedMessage {
     ..pPS(3, _omitFieldNames ? '' : 'availableRoles')
     ..aOM<ActiveDirectory>(4, _omitFieldNames ? '' : 'activeDirectory',
         subBuilder: ActiveDirectory.$_createMessage)
+    ..aOM<LoginPattern>(5, _omitFieldNames ? '' : 'loginPattern',
+        subBuilder: LoginPattern.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -120,6 +124,18 @@ class DirectorySettings extends $pb.GeneratedMessage {
   void clearActiveDirectory() => $_clearField(4);
   @$pb.TagNumber(4)
   ActiveDirectory ensureActiveDirectory() => $_ensure(3);
+
+  /// How logins of new accounts are made (the default until it is set).
+  @$pb.TagNumber(5)
+  LoginPattern get loginPattern => $_getN(4);
+  @$pb.TagNumber(5)
+  set loginPattern(LoginPattern value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLoginPattern() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLoginPattern() => $_clearField(5);
+  @$pb.TagNumber(5)
+  LoginPattern ensureLoginPattern() => $_ensure(4);
 }
 
 class GetDirectorySettingsRequest extends $pb.GeneratedMessage {
@@ -753,6 +769,373 @@ class ConfigureDirectoryResponse extends $pb.GeneratedMessage {
   DirectoryCheck ensureCheck_2() => $_ensure(1);
 }
 
+/// LoginPattern is how a login is made from the given name and surname:
+/// lowercase, Polish and other accented letters without diacritics, cut to
+/// the directory's limit (Active Directory: 20 characters). When the login
+/// is taken, a number is added: the first repeat gets first_number, the next
+/// one more, written with at least number_digits digits.
+class LoginPattern extends $pb.GeneratedMessage {
+  factory LoginPattern({
+    LoginOrder? order,
+    $core.int? givenNameLetters,
+    $core.int? surnameLetters,
+    $core.String? separator,
+    $core.int? numberDigits,
+    $core.int? firstNumber,
+    $core.bool? extendGivenName,
+  }) {
+    final result = LoginPattern._();
+    if (order != null) result.order = order;
+    if (givenNameLetters != null) result.givenNameLetters = givenNameLetters;
+    if (surnameLetters != null) result.surnameLetters = surnameLetters;
+    if (separator != null) result.separator = separator;
+    if (numberDigits != null) result.numberDigits = numberDigits;
+    if (firstNumber != null) result.firstNumber = firstNumber;
+    if (extendGivenName != null) result.extendGivenName = extendGivenName;
+    return result;
+  }
+
+  LoginPattern._();
+
+  factory LoginPattern.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LoginPattern()..mergeFromBuffer(data, registry);
+  factory LoginPattern.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LoginPattern()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LoginPattern',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: LoginPattern.$_createMessage)
+    ..aE<LoginOrder>(1, _omitFieldNames ? '' : 'order',
+        enumValues: LoginOrder.values)
+    ..aI(2, _omitFieldNames ? '' : 'givenNameLetters')
+    ..aI(3, _omitFieldNames ? '' : 'surnameLetters')
+    ..aOS(4, _omitFieldNames ? '' : 'separator')
+    ..aI(5, _omitFieldNames ? '' : 'numberDigits')
+    ..aI(6, _omitFieldNames ? '' : 'firstNumber')
+    ..aOB(7, _omitFieldNames ? '' : 'extendGivenName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LoginPattern clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LoginPattern copyWith(void Function(LoginPattern) updates) =>
+      super.copyWith((message) => updates(message as LoginPattern))
+          as LoginPattern;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LoginPattern() / LoginPattern.new instead')
+  static LoginPattern create() => LoginPattern._();
+  static $pb.GeneratedMessage $_createMessage() => LoginPattern._();
+  @$core.override
+  LoginPattern createEmptyInstance() => LoginPattern._();
+  @$core.pragma('dart2js:noInline')
+  static LoginPattern getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LoginPattern>(
+          LoginPattern.$_createMessage);
+  static LoginPattern? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LoginOrder get order => $_getN(0);
+  @$pb.TagNumber(1)
+  set order(LoginOrder value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOrder() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOrder() => $_clearField(1);
+
+  /// How many first letters of the given name; 0 – the whole name.
+  @$pb.TagNumber(2)
+  $core.int get givenNameLetters => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set givenNameLetters($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGivenNameLetters() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGivenNameLetters() => $_clearField(2);
+
+  /// How many first letters of the surname; 0 – the whole surname.
+  @$pb.TagNumber(3)
+  $core.int get surnameLetters => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set surnameLetters($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSurnameLetters() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSurnameLetters() => $_clearField(3);
+
+  /// Between the parts: "", ".", "_" or "-".
+  @$pb.TagNumber(4)
+  $core.String get separator => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set separator($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSeparator() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSeparator() => $_clearField(4);
+
+  /// 1 (2, 3, …) or 2 (02, 03, …).
+  @$pb.TagNumber(5)
+  $core.int get numberDigits => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set numberDigits($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNumberDigits() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNumberDigits() => $_clearField(5);
+
+  /// The number of the first repeat: 1 or 2.
+  @$pb.TagNumber(6)
+  $core.int get firstNumber => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set firstNumber($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFirstNumber() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFirstNumber() => $_clearField(6);
+
+  /// With a shortened given name: before adding a number, take more letters
+  /// of the given name (jkowalski, jakowalski, jankowalski, jankowalski2).
+  @$pb.TagNumber(7)
+  $core.bool get extendGivenName => $_getBF(6);
+  @$pb.TagNumber(7)
+  set extendGivenName($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasExtendGivenName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearExtendGivenName() => $_clearField(7);
+}
+
+/// LoginExample is what the pattern makes of a sample name.
+class LoginExample extends $pb.GeneratedMessage {
+  factory LoginExample({
+    $core.String? givenName,
+    $core.String? surname,
+    $core.Iterable<$core.String>? usernames,
+  }) {
+    final result = LoginExample._();
+    if (givenName != null) result.givenName = givenName;
+    if (surname != null) result.surname = surname;
+    if (usernames != null) result.usernames.addAll(usernames);
+    return result;
+  }
+
+  LoginExample._();
+
+  factory LoginExample.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LoginExample()..mergeFromBuffer(data, registry);
+  factory LoginExample.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LoginExample()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LoginExample',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: LoginExample.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'givenName')
+    ..aOS(2, _omitFieldNames ? '' : 'surname')
+    ..pPS(3, _omitFieldNames ? '' : 'usernames')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LoginExample clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LoginExample copyWith(void Function(LoginExample) updates) =>
+      super.copyWith((message) => updates(message as LoginExample))
+          as LoginExample;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LoginExample() / LoginExample.new instead')
+  static LoginExample create() => LoginExample._();
+  static $pb.GeneratedMessage $_createMessage() => LoginExample._();
+  @$core.override
+  LoginExample createEmptyInstance() => LoginExample._();
+  @$core.pragma('dart2js:noInline')
+  static LoginExample getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LoginExample>(
+          LoginExample.$_createMessage);
+  static LoginExample? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get givenName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set givenName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGivenName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGivenName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get surname => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set surname($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSurname() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSurname() => $_clearField(2);
+
+  /// Logins in order: free, then for the following repeats.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get usernames => $_getList(2);
+}
+
+class UpdateLoginPatternRequest extends $pb.GeneratedMessage {
+  factory UpdateLoginPatternRequest({
+    LoginPattern? loginPattern,
+    $core.bool? validateOnly,
+  }) {
+    final result = UpdateLoginPatternRequest._();
+    if (loginPattern != null) result.loginPattern = loginPattern;
+    if (validateOnly != null) result.validateOnly = validateOnly;
+    return result;
+  }
+
+  UpdateLoginPatternRequest._();
+
+  factory UpdateLoginPatternRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateLoginPatternRequest()..mergeFromBuffer(data, registry);
+  factory UpdateLoginPatternRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateLoginPatternRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateLoginPatternRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateLoginPatternRequest.$_createMessage)
+    ..aOM<LoginPattern>(1, _omitFieldNames ? '' : 'loginPattern',
+        subBuilder: LoginPattern.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'validateOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateLoginPatternRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateLoginPatternRequest copyWith(
+          void Function(UpdateLoginPatternRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateLoginPatternRequest))
+          as UpdateLoginPatternRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateLoginPatternRequest() / UpdateLoginPatternRequest.new instead')
+  static UpdateLoginPatternRequest create() => UpdateLoginPatternRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateLoginPatternRequest._();
+  @$core.override
+  UpdateLoginPatternRequest createEmptyInstance() =>
+      UpdateLoginPatternRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateLoginPatternRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateLoginPatternRequest>(
+          UpdateLoginPatternRequest.$_createMessage);
+  static UpdateLoginPatternRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LoginPattern get loginPattern => $_getN(0);
+  @$pb.TagNumber(1)
+  set loginPattern(LoginPattern value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLoginPattern() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLoginPattern() => $_clearField(1);
+  @$pb.TagNumber(1)
+  LoginPattern ensureLoginPattern() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get validateOnly => $_getBF(1);
+  @$pb.TagNumber(2)
+  set validateOnly($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasValidateOnly() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearValidateOnly() => $_clearField(2);
+}
+
+class UpdateLoginPatternResponse extends $pb.GeneratedMessage {
+  factory UpdateLoginPatternResponse({
+    DirectorySettings? settings,
+    $core.Iterable<LoginExample>? examples,
+  }) {
+    final result = UpdateLoginPatternResponse._();
+    if (settings != null) result.settings = settings;
+    if (examples != null) result.examples.addAll(examples);
+    return result;
+  }
+
+  UpdateLoginPatternResponse._();
+
+  factory UpdateLoginPatternResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateLoginPatternResponse()..mergeFromBuffer(data, registry);
+  factory UpdateLoginPatternResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateLoginPatternResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateLoginPatternResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateLoginPatternResponse.$_createMessage)
+    ..aOM<DirectorySettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: DirectorySettings.$_createMessage)
+    ..pPM<LoginExample>(2, _omitFieldNames ? '' : 'examples',
+        subBuilder: LoginExample.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateLoginPatternResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateLoginPatternResponse copyWith(
+          void Function(UpdateLoginPatternResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as UpdateLoginPatternResponse))
+          as UpdateLoginPatternResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateLoginPatternResponse() / UpdateLoginPatternResponse.new instead')
+  static UpdateLoginPatternResponse create() => UpdateLoginPatternResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateLoginPatternResponse._();
+  @$core.override
+  UpdateLoginPatternResponse createEmptyInstance() =>
+      UpdateLoginPatternResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateLoginPatternResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateLoginPatternResponse>(
+          UpdateLoginPatternResponse.$_createMessage);
+  static UpdateLoginPatternResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DirectorySettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(DirectorySettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  DirectorySettings ensureSettings() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<LoginExample> get examples => $_getList(1);
+}
+
 /// DirectoryService configures where AdminAxis users come from. Choosing the
 /// user directory is the first configuration step: until then only account 0
 /// can log in and every other service answers FAILED_PRECONDITION.
@@ -776,6 +1159,14 @@ class DirectoryServiceApi {
           $pb.ClientContext? ctx, ConfigureDirectoryRequest request) =>
       _client.invoke<ConfigureDirectoryResponse>(ctx, 'DirectoryService',
           'ConfigureDirectory', request, ConfigureDirectoryResponse());
+
+  /// UpdateLoginPattern sets how logins of new accounts are made from the
+  /// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
+  /// nothing is saved: the answer only shows examples.
+  $async.Future<UpdateLoginPatternResponse> updateLoginPattern(
+          $pb.ClientContext? ctx, UpdateLoginPatternRequest request) =>
+      _client.invoke<UpdateLoginPatternResponse>(ctx, 'DirectoryService',
+          'UpdateLoginPattern', request, UpdateLoginPatternResponse());
 }
 
 const $core.bool _omitFieldNames =
