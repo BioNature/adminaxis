@@ -23,6 +23,8 @@ const (
 	RolesView     = "roles.view"
 	RolesManage   = "roles.manage"
 	SystemView    = "system.view"
+	// SelfMobile: changing one's own mobile number (self-service, AAUser).
+	SelfMobile = "self.edit_mobile"
 )
 
 // Permission is one operation of a module.
@@ -50,6 +52,9 @@ var Modules = []Module{
 		{UsersSetRoles, "Nadawanie i odbieranie ról"},
 		{RolesView, "Przeglądanie ról"},
 		{RolesManage, "Tworzenie, zmiana i usuwanie ról"},
+	}},
+	{ID: "self", Title: "Moje konto", Permissions: []Permission{
+		{SelfMobile, "Zmiana własnego telefonu komórkowego"},
 	}},
 	{ID: "system", Title: "System", Permissions: []Permission{
 		{SystemView, "Stan i logi usług (katalog, baza danych)"},
@@ -93,6 +98,9 @@ const (
 	// AdminRole is the built-in role for people from the directory. It starts
 	// with every permission and only SuperAdmin may edit or grant it.
 	AdminRole = "AAAdmin"
+	// UserRole is the built-in self-service role, given to new accounts
+	// by default. Its own password a person may always change.
+	UserRole = "AAUser"
 	// RolePrefix starts every role name, so directory groups that are roles
 	// are recognizable.
 	RolePrefix = "AA"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/BioNature/adminaxis/backend/internal/password"
 )
@@ -80,6 +81,8 @@ type PasswordPolicy struct {
 	MinLength  int
 	Complexity bool // AD: three of four character kinds, not the login or name
 	History    int  // previous passwords that cannot be reused
+	// MinAge: a person cannot change their password again sooner (AD).
+	MinAge time.Duration
 }
 
 var (

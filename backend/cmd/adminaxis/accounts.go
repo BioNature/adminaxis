@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	connect "connectrpc.com/connect/v2"
 	"github.com/spf13/cobra"
@@ -33,7 +34,22 @@ func passwordRules(ctx context.Context, ac adminaxisv1connect.AuthServiceClient)
 	if p.GetHistory() > 0 {
 		parts = append(parts, fmt.Sprintf("inne niż %d ostatnich haseł", p.GetHistory()))
 	}
+	if age := p.GetMinAge().AsDuration(); age > 0 {
+		parts = append(parts, "własne hasło można zmienić ponownie dopiero po "+ageText(age))
+	}
 	return "Wymagania hasła: " + strings.Join(parts, "; ") + ".", int(p.GetMinLength())
+}
+
+// ageText writes a duration the way the domain policy is usually set.
+func ageText(d time.Duration) string {
+	switch days := int(d.Hours()) / 24; {
+	case d%(24*time.Hour) == 0 && days == 1:
+		return "1 dniu"
+	case d%(24*time.Hour) == 0:
+		return fmt.Sprintf("%d dniach", days)
+	default:
+		return fmt.Sprintf("%.0f godz.", d.Hours())
+	}
 }
 
 // readPolicyPassword shows the rules and asks for a new password.

@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.10.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.11.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -63,7 +63,8 @@ directory-services status            # tryb 1, data wyboru, dostępne role
 ```
 users create jan --given-name Jan --surname Kowalski --title Kadrowy --department Kadry \
   --company "Firma Sp. z o.o." --mobile "+48 600 100 200" --email jan@firma.pl --role AAAdmin
-users create ewa --name "Ewa Nowak"          # bez roli: widoczna, ale nie zaloguje się
+users create ewa --name "Ewa Nowak"          # rola AAUser (samoobsługa)
+users create gosc --no-role                   # bez roli: widoczny, ale nie zaloguje się
 users list                                    # kolumny ROLE i STAN
 users show jan                                # dane (imię, nazwisko, stanowisko, dział, firma, komórka, e-mail), role i uprawnienia
 users set-roles ewa AAAdmin                   # nadanie roli
@@ -77,6 +78,14 @@ users ous                                     # jednostki AD do --ou przy zakła
 ```
 
 Przed hasłem konsola pokazuje wymagania (w AD – zasady domeny). Hasło nowego konta i po resecie jest **tymczasowe**: przy pierwszym `login` osoba od razu ustawia własne.
+
+## 4b. Moje konto (samoobsługa)
+
+```
+profile show                                  # moje dane i role
+profile set-mobile "+48 600 100 200"          # mój telefon komórkowy
+profile password                              # moje hasło (obecne + nowe)
+```
 
 ## 4a. Role i uprawnienia
 
@@ -105,6 +114,7 @@ whoami                                        # Twoje role i uprawnienia
 | Odebranie roli działa od razu | w **drugim oknie** zaloguj się jako `ewa`; w pierwszym (admin) `users set-roles ewa`; w drugim `users list` | „sesja wygasła albo jest nieważna” |
 | Konta 0 nie da się „zdegradować” | `users set-roles admin` | błąd: konto 0 ma zawsze wszystkie uprawnienia |
 | Tryb wybiera się raz | `directory-services setup internal` drugi raz | błąd: baza już skonfigurowana |
+| Samoobsługa | `users create kasia`, `login -u kasia` (zmiana hasła tymczasowego), `profile show`, `profile set-mobile "+48 600 100 200"`, `users list` | dane i nowa komórka; `users` niedostępne |
 | Hasło tymczasowe | `users create test --role AAAdmin`, potem `login -u test` | prośba o nowe hasło, potem logowanie |
 | Usuwanie tylko wyłączonych | `users remove test`, potem `users disable test`, `users remove test` | najpierw błąd „jest włączone”, potem usunięte |
 | Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |

@@ -15,6 +15,8 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import 'package:protobuf/well_known_types/google/protobuf/duration.pbjson.dart'
+    as $2;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
 
@@ -187,6 +189,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.ChangePasswordResponse': ChangePasswordResponse$json,
   '.adminaxis.v1.GetPasswordPolicyRequest': $1.GetPasswordPolicyRequest$json,
   '.adminaxis.v1.GetPasswordPolicyResponse': $1.GetPasswordPolicyResponse$json,
+  '.google.protobuf.Duration': $2.Duration$json,
 };
 
 /// Descriptor for `AuthService`. Decode as a `google.protobuf.ServiceDescriptorProto`.

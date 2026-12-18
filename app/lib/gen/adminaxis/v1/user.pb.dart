@@ -14,6 +14,8 @@ import 'dart:async' as $async;
 import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
+import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
+    as $2;
 import 'package:protobuf/well_known_types/google/protobuf/field_mask.pb.dart'
     as $1;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
@@ -519,6 +521,7 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     $core.String? department,
     $core.String? company,
     $core.String? container,
+    $core.bool? noRole,
   }) {
     final result = CreateUserRequest._();
     if (username != null) result.username = username;
@@ -533,6 +536,7 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     if (department != null) result.department = department;
     if (company != null) result.company = company;
     if (container != null) result.container = container;
+    if (noRole != null) result.noRole = noRole;
     return result;
   }
 
@@ -561,6 +565,7 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'department')
     ..aOS(11, _omitFieldNames ? '' : 'company')
     ..aOS(12, _omitFieldNames ? '' : 'container')
+    ..aOB(13, _omitFieldNames ? '' : 'noRole')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -695,6 +700,17 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   $core.bool hasContainer() => $_has(11);
   @$pb.TagNumber(12)
   void clearContainer() => $_clearField(12);
+
+  /// Without roles the account gets the built-in self-service role AAUser;
+  /// no_role creates it without any role (visible, cannot log in).
+  @$pb.TagNumber(13)
+  $core.bool get noRole => $_getBF(12);
+  @$pb.TagNumber(13)
+  set noRole($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasNoRole() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearNoRole() => $_clearField(13);
 }
 
 class CreateUserResponse extends $pb.GeneratedMessage {
@@ -1537,11 +1553,13 @@ class GetPasswordPolicyResponse extends $pb.GeneratedMessage {
     $core.int? minLength,
     $core.bool? complexity,
     $core.int? history,
+    $2.Duration? minAge,
   }) {
     final result = GetPasswordPolicyResponse._();
     if (minLength != null) result.minLength = minLength;
     if (complexity != null) result.complexity = complexity;
     if (history != null) result.history = history;
+    if (minAge != null) result.minAge = minAge;
     return result;
   }
 
@@ -1561,6 +1579,8 @@ class GetPasswordPolicyResponse extends $pb.GeneratedMessage {
     ..aI(1, _omitFieldNames ? '' : 'minLength')
     ..aOB(2, _omitFieldNames ? '' : 'complexity')
     ..aI(3, _omitFieldNames ? '' : 'history')
+    ..aOM<$2.Duration>(4, _omitFieldNames ? '' : 'minAge',
+        subBuilder: $2.Duration.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1620,6 +1640,20 @@ class GetPasswordPolicyResponse extends $pb.GeneratedMessage {
   $core.bool hasHistory() => $_has(2);
   @$pb.TagNumber(3)
   void clearHistory() => $_clearField(3);
+
+  /// How long after a change the person cannot change it again (domain
+  /// policy "minimum password age"; 0 if none). Does not apply to a reset
+  /// by an administrator nor to a temporary password.
+  @$pb.TagNumber(4)
+  $2.Duration get minAge => $_getN(3);
+  @$pb.TagNumber(4)
+  set minAge($2.Duration value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMinAge() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMinAge() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $2.Duration ensureMinAge() => $_ensure(3);
 }
 
 class ListUserContainersRequest extends $pb.GeneratedMessage {
@@ -1724,6 +1758,146 @@ class ListUserContainersResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get containers => $_getList(0);
 }
 
+class UpdateMyProfileRequest extends $pb.GeneratedMessage {
+  factory UpdateMyProfileRequest({
+    User? user,
+    $1.FieldMask? updateMask,
+  }) {
+    final result = UpdateMyProfileRequest._();
+    if (user != null) result.user = user;
+    if (updateMask != null) result.updateMask = updateMask;
+    return result;
+  }
+
+  UpdateMyProfileRequest._();
+
+  factory UpdateMyProfileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateMyProfileRequest()..mergeFromBuffer(data, registry);
+  factory UpdateMyProfileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateMyProfileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateMyProfileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateMyProfileRequest.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..aOM<$1.FieldMask>(2, _omitFieldNames ? '' : 'updateMask',
+        subBuilder: $1.FieldMask.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateMyProfileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateMyProfileRequest copyWith(
+          void Function(UpdateMyProfileRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateMyProfileRequest))
+          as UpdateMyProfileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateMyProfileRequest() / UpdateMyProfileRequest.new instead')
+  static UpdateMyProfileRequest create() => UpdateMyProfileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateMyProfileRequest._();
+  @$core.override
+  UpdateMyProfileRequest createEmptyInstance() => UpdateMyProfileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateMyProfileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateMyProfileRequest>(
+          UpdateMyProfileRequest.$_createMessage);
+  static UpdateMyProfileRequest? _defaultInstance;
+
+  /// Only the fields named in update_mask are read.
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $1.FieldMask get updateMask => $_getN(1);
+  @$pb.TagNumber(2)
+  set updateMask($1.FieldMask value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUpdateMask() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUpdateMask() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.FieldMask ensureUpdateMask() => $_ensure(1);
+}
+
+class UpdateMyProfileResponse extends $pb.GeneratedMessage {
+  factory UpdateMyProfileResponse({
+    User? user,
+  }) {
+    final result = UpdateMyProfileResponse._();
+    if (user != null) result.user = user;
+    return result;
+  }
+
+  UpdateMyProfileResponse._();
+
+  factory UpdateMyProfileResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateMyProfileResponse()..mergeFromBuffer(data, registry);
+  factory UpdateMyProfileResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateMyProfileResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateMyProfileResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateMyProfileResponse.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateMyProfileResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateMyProfileResponse copyWith(
+          void Function(UpdateMyProfileResponse) updates) =>
+      super.copyWith((message) => updates(message as UpdateMyProfileResponse))
+          as UpdateMyProfileResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateMyProfileResponse() / UpdateMyProfileResponse.new instead')
+  static UpdateMyProfileResponse create() => UpdateMyProfileResponse._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateMyProfileResponse._();
+  @$core.override
+  UpdateMyProfileResponse createEmptyInstance() => UpdateMyProfileResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateMyProfileResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateMyProfileResponse>(
+          UpdateMyProfileResponse.$_createMessage);
+  static UpdateMyProfileResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+}
+
 /// UserService manages user accounts in the directory. Every method requires
 /// a permission of the "users" module (see RoleService).
 class UserServiceApi {
@@ -1794,6 +1968,15 @@ class UserServiceApi {
           $pb.ClientContext? ctx, ListUserContainersRequest request) =>
       _client.invoke<ListUserContainersResponse>(ctx, 'UserService',
           'ListUserContainers', request, ListUserContainersResponse());
+
+  /// UpdateMyProfile changes the caller's own data (self-service). Each
+  /// field needs its own permission: "mobile" – self.edit_mobile. Name and
+  /// job title go through change requests (later); the password through
+  /// AuthService.ChangePassword.
+  $async.Future<UpdateMyProfileResponse> updateMyProfile(
+          $pb.ClientContext? ctx, UpdateMyProfileRequest request) =>
+      _client.invoke<UpdateMyProfileResponse>(ctx, 'UserService',
+          'UpdateMyProfile', request, UpdateMyProfileResponse());
 }
 
 const $core.bool _omitFieldNames =

@@ -18,10 +18,10 @@ func TestMemoryAndCache(t *testing.T) {
 		t.Fatalf("duplicate name (other case): %v", err)
 	}
 	rs, _ := c.List(ctx)
-	if len(rs) != 2 || rs[0].Name != AdminRole || rs[1].Name != "AAViewer" {
+	if len(rs) != 3 || rs[0].Name != AdminRole || rs[1].Name != UserRole || rs[2].Name != "AAViewer" {
 		t.Fatalf("List = %+v", rs)
 	}
-	rs[1].Permissions[0] = "changed" // callers get copies
+	rs[2].Permissions[0] = "changed" // callers get copies
 	if err := c.Update(ctx, "AAVIEWER", Role{Name: "AAReader", Permissions: []string{UsersView}}); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestMemoryAndCache(t *testing.T) {
 	if err := c.Delete(ctx, "AAReader"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second delete: %v", err)
 	}
-	if rs, _ = c.List(ctx); len(rs) != 1 {
+	if rs, _ = c.List(ctx); len(rs) != 2 {
 		t.Fatalf("List after delete = %+v", rs)
 	}
 }

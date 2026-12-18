@@ -186,6 +186,16 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 			return nil, err
 		}
 	}
+	if len(grant) > 0 && req.GetNoRole() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "no_role cannot be combined with roles")
+	}
+	// New accounts get the self-service role by default. It is the rule,
+	// not the caller's choice, so it is not checked against their rights.
+	if len(grant) == 0 && !req.GetNoRole() {
+		if r, ok := rbac.Find(defs, rbac.UserRole); ok {
+			grant = []rbac.Role{r}
+		}
+	}
 	if !usernameRE.MatchString(req.GetUsername()) {
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			"username must start with a lowercase letter and contain only a-z, 0-9, '.', '_' or '-' (max 32 characters)")

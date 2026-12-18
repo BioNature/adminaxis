@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package adminaxis.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -40,6 +41,11 @@ service UserService {
   rpc ListUserContainers(ListUserContainersRequest) returns (ListUserContainersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // UpdateMyProfile changes the caller's own data (self-service). Each
+  // field needs its own permission: "mobile" – self.edit_mobile. Name and
+  // job title go through change requests (later); the password through
+  // AuthService.ChangePassword.
+  rpc UpdateMyProfile(UpdateMyProfileRequest) returns (UpdateMyProfileResponse);
 }
 
 // User is a user account. It never carries a password or its hash.
@@ -126,6 +132,9 @@ message CreateUserRequest {
   // path from it, e.g. "Księgowość" or "Kadry/Płace" (see
   // ListUserContainers). Empty: directly in the start branch.
   string container = 12;
+  // Without roles the account gets the built-in self-service role AAUser;
+  // no_role creates it without any role (visible, cannot log in).
+  bool no_role = 13;
 }
 
 message CreateUserResponse {
@@ -198,6 +207,10 @@ message GetPasswordPolicyResponse {
   bool complexity = 2;
   // How many previous passwords cannot be reused (domain policy; 0 if none).
   int32 history = 3;
+  // How long after a change the person cannot change it again (domain
+  // policy "minimum password age"; 0 if none). Does not apply to a reset
+  // by an administrator nor to a temporary password.
+  google.protobuf.Duration min_age = 4;
 }
 
 message ListUserContainersRequest {}
@@ -205,4 +218,14 @@ message ListUserContainersRequest {}
 message ListUserContainersResponse {
   // Paths from the start branch, e.g. "Księgowość", "Kadry/Płace".
   repeated string containers = 1;
+}
+
+message UpdateMyProfileRequest {
+  // Only the fields named in update_mask are read.
+  User user = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateMyProfileResponse {
+  User user = 1;
 }

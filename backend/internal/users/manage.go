@@ -268,3 +268,48 @@ func (s *Service) ListUserContainers(ctx context.Context, _ *adminaxisv1.ListUse
 	}
 	return &adminaxisv1.ListUserContainersResponse{Containers: cs}, nil
 }
+
+// selfFields are the fields a person may change on their own account, and
+// the permission each needs.
+var selfFields = map[string]string{directory.FieldMobile: rbac.SelfMobile}
+
+func (s *Service) UpdateMyProfile(ctx context.Context, req *adminaxisv1.UpdateMyProfileRequest) (*adminaxisv1.UpdateMyProfileResponse, error) {
+	p, ok := principal.From(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "missing or expired session")
+	}
+	if p.User.AccountZero {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "account 0 has no profile to change")
+	}
+	paths := req.GetUpdateMask().GetPaths()
+	if len(paths) == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "update_mask is required")
+	}
+	ch := directory.Changes{}
+	for _, path := range paths {
+		perm, ok := selfFields[path]
+		if !ok {
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "field %q cannot be changed by yourself", path)
+		}
+		if !p.Access.Has(perm) {
+			return nil, connect.Errorf(connect.CodePermissionDenied, "permission %q required", perm)
+		}
+	}
+	ch[directory.FieldMobile] = strings.TrimSpace(req.GetUser().GetMobile())
+	if err := checkFields(ch); err != nil {
+		return nil, err
+	}
+	if err := s.requireManagedHere(); err != nil {
+		return nil, err
+	}
+	name := p.User.Username
+	if err := s.manager().UpdateUser(ctx, name, ch); err != nil {
+		return nil, s.dirError(ctx, "update own profile", name, err)
+	}
+	s.record(ctx, "self.update", name, fmt.Sprintf("mobile=%q", ch[directory.FieldMobile]))
+	out, err := s.answerFresh(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return &adminaxisv1.UpdateMyProfileResponse{User: out}, nil
+}

@@ -162,6 +162,7 @@ const CreateUserRequest$json = {
     {'1': 'department', '3': 10, '4': 1, '5': 9, '10': 'department'},
     {'1': 'company', '3': 11, '4': 1, '5': 9, '10': 'company'},
     {'1': 'container', '3': 12, '4': 1, '5': 9, '10': 'container'},
+    {'1': 'no_role', '3': 13, '4': 1, '5': 8, '10': 'noRole'},
   ],
 };
 
@@ -173,7 +174,7 @@ final $typed_data.Uint8List createUserRequestDescriptor = $convert.base64Decode(
     '1lGAYgASgJUglnaXZlbk5hbWUSGAoHc3VybmFtZRgHIAEoCVIHc3VybmFtZRIWCgZtb2JpbGUY'
     'CCABKAlSBm1vYmlsZRIUCgV0aXRsZRgJIAEoCVIFdGl0bGUSHgoKZGVwYXJ0bWVudBgKIAEoCV'
     'IKZGVwYXJ0bWVudBIYCgdjb21wYW55GAsgASgJUgdjb21wYW55EhwKCWNvbnRhaW5lchgMIAEo'
-    'CVIJY29udGFpbmVy');
+    'CVIJY29udGFpbmVyEhcKB25vX3JvbGUYDSABKAhSBm5vUm9sZQ==');
 
 @$core.Deprecated('Use createUserResponseDescriptor instead')
 const CreateUserResponse$json = {
@@ -407,6 +408,14 @@ const GetPasswordPolicyResponse$json = {
     {'1': 'min_length', '3': 1, '4': 1, '5': 5, '10': 'minLength'},
     {'1': 'complexity', '3': 2, '4': 1, '5': 8, '10': 'complexity'},
     {'1': 'history', '3': 3, '4': 1, '5': 5, '10': 'history'},
+    {
+      '1': 'min_age',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Duration',
+      '10': 'minAge'
+    },
   ],
 };
 
@@ -414,7 +423,8 @@ const GetPasswordPolicyResponse$json = {
 final $typed_data.Uint8List getPasswordPolicyResponseDescriptor = $convert.base64Decode(
     'ChlHZXRQYXNzd29yZFBvbGljeVJlc3BvbnNlEh0KCm1pbl9sZW5ndGgYASABKAVSCW1pbkxlbm'
     'd0aBIeCgpjb21wbGV4aXR5GAIgASgIUgpjb21wbGV4aXR5EhgKB2hpc3RvcnkYAyABKAVSB2hp'
-    'c3Rvcnk=');
+    'c3RvcnkSMgoHbWluX2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvblIGbWluQW'
+    'dl');
 
 @$core.Deprecated('Use listUserContainersRequestDescriptor instead')
 const ListUserContainersRequest$json = {
@@ -438,6 +448,56 @@ final $typed_data.Uint8List listUserContainersResponseDescriptor =
     $convert.base64Decode(
         'ChpMaXN0VXNlckNvbnRhaW5lcnNSZXNwb25zZRIeCgpjb250YWluZXJzGAEgAygJUgpjb250YW'
         'luZXJz');
+
+@$core.Deprecated('Use updateMyProfileRequestDescriptor instead')
+const UpdateMyProfileRequest$json = {
+  '1': 'UpdateMyProfileRequest',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+    {
+      '1': 'update_mask',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.FieldMask',
+      '10': 'updateMask'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateMyProfileRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateMyProfileRequestDescriptor = $convert.base64Decode(
+    'ChZVcGRhdGVNeVByb2ZpbGVSZXF1ZXN0EiYKBHVzZXIYASABKAsyEi5hZG1pbmF4aXMudjEuVX'
+    'NlclIEdXNlchI7Cgt1cGRhdGVfbWFzaxgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1h'
+    'c2tSCnVwZGF0ZU1hc2s=');
+
+@$core.Deprecated('Use updateMyProfileResponseDescriptor instead')
+const UpdateMyProfileResponse$json = {
+  '1': 'UpdateMyProfileResponse',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateMyProfileResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateMyProfileResponseDescriptor =
+    $convert.base64Decode(
+        'ChdVcGRhdGVNeVByb2ZpbGVSZXNwb25zZRImCgR1c2VyGAEgASgLMhIuYWRtaW5heGlzLnYxLl'
+        'VzZXJSBHVzZXI=');
 
 const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
   '1': 'UserService',
@@ -495,6 +555,11 @@ const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
       '3': '.adminaxis.v1.ListUserContainersResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'UpdateMyProfile',
+      '2': '.adminaxis.v1.UpdateMyProfileRequest',
+      '3': '.adminaxis.v1.UpdateMyProfileResponse'
+    },
   ],
 };
 
@@ -524,6 +589,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.DeleteUserResponse': DeleteUserResponse$json,
   '.adminaxis.v1.ListUserContainersRequest': ListUserContainersRequest$json,
   '.adminaxis.v1.ListUserContainersResponse': ListUserContainersResponse$json,
+  '.adminaxis.v1.UpdateMyProfileRequest': UpdateMyProfileRequest$json,
+  '.adminaxis.v1.UpdateMyProfileResponse': UpdateMyProfileResponse$json,
 };
 
 /// Descriptor for `UserService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -544,4 +611,5 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'hpcy52MS5EZWxldGVVc2VyUmVxdWVzdBogLmFkbWluYXhpcy52MS5EZWxldGVVc2VyUmVzcG9u'
     'c2USbAoSTGlzdFVzZXJDb250YWluZXJzEicuYWRtaW5heGlzLnYxLkxpc3RVc2VyQ29udGFpbm'
     'Vyc1JlcXVlc3QaKC5hZG1pbmF4aXMudjEuTGlzdFVzZXJDb250YWluZXJzUmVzcG9uc2UiA5AC'
-    'AQ==');
+    'ARJeCg9VcGRhdGVNeVByb2ZpbGUSJC5hZG1pbmF4aXMudjEuVXBkYXRlTXlQcm9maWxlUmVxdW'
+    'VzdBolLmFkbWluYXhpcy52MS5VcGRhdGVNeVByb2ZpbGVSZXNwb25zZQ==');

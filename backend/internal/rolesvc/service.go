@@ -305,7 +305,7 @@ func (s *Service) UpdateRole(ctx context.Context, req *adminaxisv1.UpdateRoleReq
 	if err != nil {
 		return nil, err
 	}
-	if old.Builtin && !p.Access.SuperAdmin {
+	if strings.EqualFold(old.Name, rbac.AdminRole) && !p.Access.SuperAdmin {
 		return nil, connect.Errorf(connect.CodePermissionDenied, "role %s can be changed only by SuperAdmin (account 0)", old.Name)
 	}
 	in := req.GetRole()
@@ -330,7 +330,7 @@ func (s *Service) UpdateRole(ctx context.Context, req *adminaxisv1.UpdateRoleReq
 				return nil, err
 			}
 		case "all_permissions":
-			if in.GetAllPermissions() && !old.Builtin {
+			if in.GetAllPermissions() && !strings.EqualFold(old.Name, rbac.AdminRole) {
 				return nil, connect.NewError(connect.CodeInvalidArgument, "only the built-in roles have all permissions; choose permissions instead")
 			}
 			upd.AllPermissions = in.GetAllPermissions()

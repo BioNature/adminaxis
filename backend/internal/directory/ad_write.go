@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/go-ldap/ldap/v3"
@@ -151,6 +152,19 @@ func (d *AD) CreateUser(ctx context.Context, u User) error {
 	if _, err := d.lookup(conn, u.Username); err == nil {
 		return ErrAlreadyExists
 	}
+	// The role groups must exist before the account is made, so that a
+	// missing group does not leave an account without its roles.
+	if len(u.Groups) > 0 {
+		names, err := d.GroupNames(ctx)
+		if err != nil {
+			return err
+		}
+		for _, g := range normalizeGroups(u.Groups) {
+			if !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, g) }) {
+				return fmt.Errorf("%w: %s", ErrGroupMissing, g)
+			}
+		}
+	}
 	cn := u.DisplayName
 	if cn == "" {
 		cn = u.Username
@@ -173,7 +187,14 @@ func (d *AD) CreateUser(ctx context.Context, u User) error {
 	if u.MustChangePassword {
 		req.Attribute("pwdLastSet", []string{"0"})
 	}
-	if err := adWriteError("create account", conn.Add(req)); err != nil {
+	err = conn.Add(req)
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultEntryAlreadyExists) {
+		// Another person with the same name in this unit: the login makes
+		// the entry name unique.
+		req.DN = "CN=" + ldap.EscapeDN(cn+" ("+u.Username+")") + "," + parent
+		err = conn.Add(req)
+	}
+	if err := adWriteError("create account", err); err != nil {
 		return err
 	}
 	if len(u.Groups) > 0 {
@@ -231,7 +252,13 @@ func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool)
 // ChangePassword is AD's change of one's own password: the old value is
 // removed and the new one added in one request, so AD checks the old
 // password and applies the whole domain policy (history, minimum age).
-func (d *AD) ChangePassword(_ context.Context, username, oldPw, newPw string) error {
+func (d *AD) ChangePassword(ctx context.Context, username, oldPw, newPw string) error {
+	// The controller checks its policy (e.g. minimum password age) before
+	// the old password, so a wrong one would be reported as a policy
+	// error: check it first. A temporary password is a correct one.
+	if _, err := d.Authenticate(ctx, username, oldPw); err != nil && !errors.Is(err, ErrPasswordMustChange) {
+		return err
+	}
 	conn, err := d.service()
 	if err != nil {
 		return err
@@ -301,7 +328,7 @@ func (d *AD) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 	defer conn.Close()
 	res, err := conn.Search(ldap.NewSearchRequest(d.domainDN(), ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1,
 		int(d.cfg.Timeout.Seconds()), false, "(objectClass=*)",
-		[]string{"minPwdLength", "pwdProperties", "pwdHistoryLength"}, nil))
+		[]string{"minPwdLength", "pwdProperties", "pwdHistoryLength", "minPwdAge"}, nil))
 	if err != nil || len(res.Entries) != 1 {
 		return p, nil // the AdminAxis minimum still holds
 	}
@@ -313,6 +340,10 @@ func (d *AD) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 		p.Complexity = n&1 != 0
 	}
 	p.History, _ = strconv.Atoi(e.GetAttributeValue("pwdHistoryLength"))
+	// Stored as a negative number of 100 ns intervals.
+	if n, err := strconv.ParseInt(e.GetAttributeValue("minPwdAge"), 10, 64); err == nil && n < 0 {
+		p.MinAge = time.Duration(-n) * 100
+	}
 	return p, nil
 }
 

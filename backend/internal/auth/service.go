@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	connect "connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
@@ -215,5 +216,9 @@ func passwordPolicy(ctx context.Context, m directory.Manager) directory.Password
 
 func (s *Service) GetPasswordPolicy(ctx context.Context, _ *adminaxisv1.GetPasswordPolicyRequest) (*adminaxisv1.GetPasswordPolicyResponse, error) {
 	p := passwordPolicy(ctx, directory.AsManager(s.dir))
-	return &adminaxisv1.GetPasswordPolicyResponse{MinLength: int32(p.MinLength), Complexity: p.Complexity, History: int32(p.History)}, nil
+	res := &adminaxisv1.GetPasswordPolicyResponse{MinLength: int32(p.MinLength), Complexity: p.Complexity, History: int32(p.History)}
+	if p.MinAge > 0 {
+		res.MinAge = durationpb.New(p.MinAge)
+	}
+	return res, nil
 }

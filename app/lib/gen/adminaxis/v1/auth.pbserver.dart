@@ -15,34 +15,34 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'auth.pb.dart' as $2;
+import 'auth.pb.dart' as $3;
 import 'auth.pbjson.dart';
 import 'user.pb.dart' as $1;
 
 export 'auth.pb.dart';
 
 abstract class AuthServiceBase extends $pb.GeneratedService {
-  $async.Future<$2.LoginResponse> login(
-      $pb.ServerContext ctx, $2.LoginRequest request);
-  $async.Future<$2.LogoutResponse> logout(
-      $pb.ServerContext ctx, $2.LogoutRequest request);
-  $async.Future<$2.WhoAmIResponse> whoAmI(
-      $pb.ServerContext ctx, $2.WhoAmIRequest request);
-  $async.Future<$2.ChangePasswordResponse> changePassword(
-      $pb.ServerContext ctx, $2.ChangePasswordRequest request);
+  $async.Future<$3.LoginResponse> login(
+      $pb.ServerContext ctx, $3.LoginRequest request);
+  $async.Future<$3.LogoutResponse> logout(
+      $pb.ServerContext ctx, $3.LogoutRequest request);
+  $async.Future<$3.WhoAmIResponse> whoAmI(
+      $pb.ServerContext ctx, $3.WhoAmIRequest request);
+  $async.Future<$3.ChangePasswordResponse> changePassword(
+      $pb.ServerContext ctx, $3.ChangePasswordRequest request);
   $async.Future<$1.GetPasswordPolicyResponse> getPasswordPolicy(
       $pb.ServerContext ctx, $1.GetPasswordPolicyRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'Login':
-        return $2.LoginRequest();
+        return $3.LoginRequest();
       case 'Logout':
-        return $2.LogoutRequest();
+        return $3.LogoutRequest();
       case 'WhoAmI':
-        return $2.WhoAmIRequest();
+        return $3.WhoAmIRequest();
       case 'ChangePassword':
-        return $2.ChangePasswordRequest();
+        return $3.ChangePasswordRequest();
       case 'GetPasswordPolicy':
         return $1.GetPasswordPolicyRequest();
       default:
@@ -54,13 +54,13 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'Login':
-        return login(ctx, request as $2.LoginRequest);
+        return login(ctx, request as $3.LoginRequest);
       case 'Logout':
-        return logout(ctx, request as $2.LogoutRequest);
+        return logout(ctx, request as $3.LogoutRequest);
       case 'WhoAmI':
-        return whoAmI(ctx, request as $2.WhoAmIRequest);
+        return whoAmI(ctx, request as $3.WhoAmIRequest);
       case 'ChangePassword':
-        return changePassword(ctx, request as $2.ChangePasswordRequest);
+        return changePassword(ctx, request as $3.ChangePasswordRequest);
       case 'GetPasswordPolicy':
         return getPasswordPolicy(ctx, request as $1.GetPasswordPolicyRequest);
       default:

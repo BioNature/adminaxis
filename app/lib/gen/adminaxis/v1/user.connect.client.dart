@@ -193,4 +193,25 @@ extension type UserServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// UpdateMyProfile changes the caller's own data (self-service). Each
+  /// field needs its own permission: "mobile" – self.edit_mobile. Name and
+  /// job title go through change requests (later); the password through
+  /// AuthService.ChangePassword.
+  Future<adminaxisv1user.UpdateMyProfileResponse> updateMyProfile(
+    adminaxisv1user.UpdateMyProfileRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.updateMyProfile,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

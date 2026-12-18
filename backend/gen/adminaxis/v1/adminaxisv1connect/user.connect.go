@@ -47,6 +47,9 @@ const (
 	// UserServiceListUserContainersProcedure is the procedure name of the UserService's
 	// ListUserContainers RPC.
 	UserServiceListUserContainersProcedure = "/adminaxis.v1.UserService/ListUserContainers"
+	// UserServiceUpdateMyProfileProcedure is the procedure name of the UserService's UpdateMyProfile
+	// RPC.
+	UserServiceUpdateMyProfileProcedure = "/adminaxis.v1.UserService/UpdateMyProfile"
 )
 
 var (
@@ -123,6 +126,13 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	userServiceUpdateMyProfileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("UpdateMyProfile"),
+			Procedure:  UserServiceUpdateMyProfileProcedure,
+		}
+	})
 )
 
 // UserServiceClient is a client for the adminaxis.v1.UserService service.
@@ -151,6 +161,11 @@ type UserServiceClient interface {
 	// ListUserContainers returns the organizational units inside the start
 	// branch where accounts can be created (Active Directory only).
 	ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error)
+	// UpdateMyProfile changes the caller's own data (self-service). Each
+	// field needs its own permission: "mobile" – self.edit_mobile. Name and
+	// job title go through change requests (later); the password through
+	// AuthService.ChangePassword.
+	UpdateMyProfile(context.Context, *v1.UpdateMyProfileRequest) (*v1.UpdateMyProfileResponse, error)
 }
 
 // NewUserServiceClient constructs a client for the adminaxis.v1.UserService service. Multiple
@@ -185,6 +200,11 @@ type UserServiceHandler interface {
 	// ListUserContainers returns the organizational units inside the start
 	// branch where accounts can be created (Active Directory only).
 	ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error)
+	// UpdateMyProfile changes the caller's own data (self-service). Each
+	// field needs its own permission: "mobile" – self.edit_mobile. Name and
+	// job title go through change requests (later); the password through
+	// AuthService.ChangePassword.
+	UpdateMyProfile(context.Context, *v1.UpdateMyProfileRequest) (*v1.UpdateMyProfileResponse, error)
 }
 
 // RegisterUserServiceHandler registers svc as the adminaxis.v1.UserService implementation on
@@ -202,6 +222,7 @@ func RegisterUserServiceHandler(server *connect.Server, svc UserServiceHandler) 
 		connect.Method{Spec: userServiceEnableUserSpec(), Handler: adapter.enableUser},
 		connect.Method{Spec: userServiceDeleteUserSpec(), Handler: adapter.deleteUser},
 		connect.Method{Spec: userServiceListUserContainersSpec(), Handler: adapter.listUserContainers},
+		connect.Method{Spec: userServiceUpdateMyProfileSpec(), Handler: adapter.updateMyProfile},
 	)
 }
 
@@ -246,6 +267,10 @@ func (UnimplementedUserServiceHandler) DeleteUser(context.Context, *v1.DeleteUse
 
 func (UnimplementedUserServiceHandler) ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.ListUserContainers is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) UpdateMyProfile(context.Context, *v1.UpdateMyProfileRequest) (*v1.UpdateMyProfileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.UpdateMyProfile is not implemented")
 }
 
 type userServiceClient struct {
@@ -327,6 +352,14 @@ func (c *userServiceClient) DeleteUser(ctx context.Context, req *v1.DeleteUserRe
 func (c *userServiceClient) ListUserContainers(ctx context.Context, req *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error) {
 	var res v1.ListUserContainersResponse
 	if err := c.client.CallUnary(ctx, userServiceListUserContainersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) UpdateMyProfile(ctx context.Context, req *v1.UpdateMyProfileRequest) (*v1.UpdateMyProfileResponse, error) {
+	var res v1.UpdateMyProfileResponse
+	if err := c.client.CallUnary(ctx, userServiceUpdateMyProfileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -448,6 +481,18 @@ func (h userServiceHandler) listUserContainers(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.ListUserContainers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) updateMyProfile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateMyProfileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateMyProfile(ctx, &req)
 	if err != nil {
 		return err
 	}

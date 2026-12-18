@@ -16,7 +16,7 @@
   a AdminAxis dodatkowo ich nie zmienia.
 
   Skrypt zakłada też w gałęzi grupy ról, których jeszcze nie ma (domyślnie
-  AAAdmin).
+  AAAdmin i AAUser – rola samoobsługi, którą dostają nowe konta).
 
   Uruchom na kontrolerze domeny jako administrator domeny. Ponowne
   uruchomienie niczego nie psuje. -Remove odbiera nadane prawa.
@@ -39,7 +39,7 @@ param(
     # Gdzie założyć brakujące grupy ról (domyślnie: gałąź startowa).
     [string] $GroupsOU = $BaseDN,
     # Grupy ról do założenia, jeśli ich nie ma.
-    [string[]] $Groups = @('AAAdmin'),
+    [string[]] $Groups = @('AAAdmin', 'AAUser'),
     # Odbiera prawa nadane wcześniej temu kontu w gałęzi (grup nie usuwa).
     [switch] $Remove
 )

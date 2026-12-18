@@ -43,7 +43,7 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
+		{"", "", []string{"db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "profile ", "roles ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"create ", "disable ", "edit ", "enable ", "list ", "ous ", "remove ", "reset-password ", "set-roles ", "show "}},
@@ -89,8 +89,11 @@ func TestConsoleVisibility(t *testing.T) {
 		{"group adminaxis + account 0: repairs, no deploy", accessState{loggedIn: true, accountZero: true, operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
 		{"account 0 outside the server: status and logs only", accessState{loggedIn: true, accountZero: true}, nil, "db ", []string{"logs ", "status "}},
 		{"group adminaxis + AAAdmin: no repairs", accessState{loggedIn: true, operator: true, perms: []string{"system.view"}}, nil, "ldap ", []string{"logs ", "status "}},
-		{"AAUser (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "users ", "version ", "whoami "}},
-		{"AAUser in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
+		{"viewer (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "profile ", "users ", "version ", "whoami "}},
+		{"AAUser: own profile only", accessState{loggedIn: true, perms: []string{"self.edit_mobile"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "profile ", "version ", "whoami "}},
+		{"AAUser in profile", accessState{loggedIn: true, perms: []string{"self.edit_mobile"}}, []string{"profile"}, "", []string{"end ", "exit ", "help ", "password ", "set-mobile ", "show "}},
+		{"no self.edit_mobile: no set-mobile", accessState{loggedIn: true}, []string{"profile"}, "", []string{"end ", "exit ", "help ", "password ", "show "}},
+		{"viewer in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},
 		{"AAAdmin: service status, no repairs", accessState{loggedIn: true, perms: []string{"users.view", "roles.view", "system.view"}}, nil, "db ", []string{"logs ", "status "}},
 		{"AAAdmin: no directory setup (old name still works)", accessState{loggedIn: true, perms: []string{"system.view"}}, nil, "directory ", []string{"status "}},
 		{"level users: first word from the level only", accessState{loggedIn: true, accountZero: true}, []string{"users"}, "who", nil},

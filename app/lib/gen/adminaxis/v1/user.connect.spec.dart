@@ -98,4 +98,15 @@ abstract final class UserService {
     adminaxisv1user.ListUserContainersResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// UpdateMyProfile changes the caller's own data (self-service). Each
+  /// field needs its own permission: "mobile" – self.edit_mobile. Name and
+  /// job title go through change requests (later); the password through
+  /// AuthService.ChangePassword.
+  static const updateMyProfile = connect.Spec(
+    '/$name/UpdateMyProfile',
+    connect.StreamType.unary,
+    adminaxisv1user.UpdateMyProfileRequest.new,
+    adminaxisv1user.UpdateMyProfileResponse.new,
+  );
 }

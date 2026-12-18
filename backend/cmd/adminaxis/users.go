@@ -198,7 +198,8 @@ users ous). Hasło jest pobierane z terminala (dwa razy, bez wyświetlania)
 albo z pierwszej linii standardowego wejścia. Jest tymczasowe: osoba zmieni
 je przy pierwszym logowaniu.
 
-Konto bez roli jest tylko widoczne i nie może logować się do AdminAxis.
+Bez --role konto dostaje rolę AAUser (samoobsługa: własne dane, komórka
+i hasło). Konto z --no-role jest tylko widoczne i nie może się logować.
 Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
 role: roles list.
 
@@ -236,7 +237,8 @@ Przykład: users create jan --given-name Jan --surname Kowalski --title Księgow
 	f.StringVar(&req.Mobile, "mobile", "", "telefon komórkowy")
 	f.StringVar(&email, "email", "", "adres e-mail")
 	f.StringVar(&req.Container, "ou", "", "jednostka (OU) w gałęzi startowej, np. Biuro/Księgowość (tryb AD; lista: users ous)")
-	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AAAdmin (można podać kilka)")
+	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AAAdmin (można podać kilka; domyślnie AAUser – samoobsługa)")
+	f.BoolVar(&req.NoRole, "no-role", false, "bez żadnej roli (konto widoczne, bez logowania)")
 	return cmd
 }
 

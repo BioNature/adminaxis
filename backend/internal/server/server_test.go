@@ -254,7 +254,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, adminUsers := clients(ts, login(t, ts, adminUser, adminPass))
 
 	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
-		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-temporary-1",
+		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-temporary-1", NoRole: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -342,7 +342,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{rbac.AdminRole}})
 	wantCode(t, err, connect.CodePermissionDenied)
 	ola, err := janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123"})
-	if err != nil || len(ola.GetUser().GetRoles()) != 0 {
+	if err != nil || !slices.Equal(ola.GetUser().GetRoles(), []string{rbac.UserRole}) {
 		t.Fatalf("CreateUser(ola) by jan = %v, %v", ola, err)
 	}
 
@@ -371,7 +371,7 @@ func TestUnconfiguredDirectory(t *testing.T) {
 	dirClient := directoryClient(ts, token)
 	st, err := dirClient.GetDirectorySettings(t.Context(), &adminaxisv1.GetDirectorySettingsRequest{})
 	if err != nil || st.GetSettings().GetMode() != adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED ||
-		!slices.Equal(st.GetSettings().GetAvailableRoles(), []string{rbac.AdminRole}) {
+		!slices.Equal(st.GetSettings().GetAvailableRoles(), []string{rbac.AdminRole, rbac.UserRole}) {
 		t.Fatalf("GetDirectorySettings = %v, %v", st, err)
 	}
 	_, err = dirClient.ConfigureDirectory(t.Context(), &adminaxisv1.ConfigureDirectoryRequest{})

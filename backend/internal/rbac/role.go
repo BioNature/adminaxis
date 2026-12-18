@@ -69,6 +69,18 @@ func DefaultAdminRole(now time.Time) Role {
 	}
 }
 
+// DefaultUserRole is AAUser as created with the role store.
+func DefaultUserRole(now time.Time) Role {
+	return Role{
+		Name:        UserRole,
+		Description: "Samoobsługa – własne dane i hasło",
+		Permissions: []string{SelfMobile},
+		Builtin:     true,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+}
+
 // Find returns the role named name (ignoring case).
 func Find(roles []Role, name string) (Role, bool) {
 	for _, r := range roles {
@@ -101,9 +113,10 @@ type Memory struct {
 
 var _ Store = (*Memory)(nil)
 
-// NewMemory returns a store with AAAdmin and the given extra roles.
+// NewMemory returns a store with AAAdmin, AAUser and the given extra roles.
 func NewMemory(extra ...Role) *Memory {
-	return &Memory{roles: append([]Role{DefaultAdminRole(time.Now().UTC())}, extra...)}
+	now := time.Now().UTC()
+	return &Memory{roles: append([]Role{DefaultAdminRole(now), DefaultUserRole(now)}, extra...)}
 }
 
 func clone(r Role) Role {

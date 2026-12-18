@@ -26,7 +26,7 @@ func TestAccountManagement(t *testing.T) {
 
 	// Change data; fields outside the mask stay.
 	upd, err := jan.UpdateUser(t.Context(), &adminaxisv1.UpdateUserRequest{Username: "ewa",
-		User: &adminaxisv1.User{GivenName: "Ewa", Surname: "Wiśniewska", Mobile: "+48 600 000 001", Title: "ignored"},
+		User:       &adminaxisv1.User{GivenName: "Ewa", Surname: "Wiśniewska", Mobile: "+48 600 000 001", Title: "ignored"},
 		UpdateMask: mask("given_name", "surname", "mobile")})
 	if err != nil {
 		t.Fatal(err)
@@ -101,4 +101,47 @@ func TestAccountManagement(t *testing.T) {
 	if err != nil || pol.GetMinLength() < 12 {
 		t.Fatalf("GetPasswordPolicy = %v, %v", pol, err)
 	}
+}
+
+// New accounts get AAUser by default: they log in and change their own
+// mobile and password, nothing else.
+func TestSelfService(t *testing.T) {
+	ts := newTestServer(t)
+	adminToken := login(t, ts, adminUser, adminPass)
+	_, admin := clients(ts, adminToken)
+	created, err := admin.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "kasia", Password: "kasia-temporary-1"})
+	if err != nil || len(created.GetUser().GetRoles()) != 1 || created.GetUser().GetRoles()[0] != rbac.UserRole {
+		t.Fatalf("CreateUser(kasia) = %v, %v", created, err)
+	}
+	_, err = admin.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "x", Password: "x-temporary-123", NoRole: true, Roles: []string{rbac.UserRole}})
+	wantCode(t, err, connect.CodeInvalidArgument)
+
+	activate(t, ts, "kasia", "kasia-temporary-1", "kasia-password-123")
+	authClient, kasia := clients(ts, login(t, ts, "kasia", "kasia-password-123"))
+	res, err := kasia.UpdateMyProfile(t.Context(), &adminaxisv1.UpdateMyProfileRequest{
+		User: &adminaxisv1.User{Mobile: "+48 500 600 700", Title: "Szefowa"}, UpdateMask: mask("mobile")})
+	if err != nil || res.GetUser().GetMobile() != "+48 500 600 700" || res.GetUser().GetTitle() != "" {
+		t.Fatalf("UpdateMyProfile = %v, %v", res, err)
+	}
+	_, err = kasia.UpdateMyProfile(t.Context(), &adminaxisv1.UpdateMyProfileRequest{User: &adminaxisv1.User{Title: "Szefowa"}, UpdateMask: mask("title")})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	_, err = kasia.UpdateMyProfile(t.Context(), &adminaxisv1.UpdateMyProfileRequest{User: &adminaxisv1.User{Mobile: "zły"}, UpdateMask: mask("mobile")})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	// Nothing of the administrators' tools.
+	_, err = kasia.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{})
+	wantCode(t, err, connect.CodePermissionDenied)
+	// Own password: the current one proves it is her.
+	if _, err := authClient.ChangePassword(t.Context(), &adminaxisv1.ChangePasswordRequest{Username: "kasia", CurrentPassword: "kasia-password-123", NewPassword: "kasia-password-456"}); err != nil {
+		t.Fatal(err)
+	}
+	login(t, ts, "kasia", "kasia-password-456")
+
+	// Without self.edit_mobile in AAUser the mobile cannot be changed.
+	rc := roleClient(ts, adminToken)
+	if _, err := rc.UpdateRole(t.Context(), &adminaxisv1.UpdateRoleRequest{Name: rbac.UserRole, Role: &adminaxisv1.Role{}, UpdateMask: mask("permissions")}); err != nil {
+		t.Fatal(err)
+	}
+	_, kasia = clients(ts, login(t, ts, "kasia", "kasia-password-456"))
+	_, err = kasia.UpdateMyProfile(t.Context(), &adminaxisv1.UpdateMyProfileRequest{User: &adminaxisv1.User{Mobile: "+48 1"}, UpdateMask: mask("mobile")})
+	wantCode(t, err, connect.CodePermissionDenied)
 }

@@ -56,7 +56,7 @@ func TestExternalDirectoryDown(t *testing.T) {
 	}
 	rc := roleClient(ts, token)
 	rl, err := rc.ListRoles(t.Context(), &adminaxisv1.ListRolesRequest{})
-	if err != nil || !rl.GetDirectoryUnavailable() || len(rl.GetRoles()) != 2 ||
+	if err != nil || !rl.GetDirectoryUnavailable() || len(rl.GetRoles()) != 3 ||
 		rl.GetRoles()[1].GetGroupState() != adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN {
 		t.Fatalf("ListRoles = %v, %v", rl, err)
 	}

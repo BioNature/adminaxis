@@ -59,11 +59,11 @@ func TestBuiltinRoles(t *testing.T) {
 	var names []string
 	for _, r := range list.GetRoles() {
 		names = append(names, r.GetName())
-		if !r.GetBuiltin() || !r.GetAllPermissions() {
+		if !r.GetBuiltin() || r.GetAllPermissions() != (r.GetName() != rbac.UserRole) {
 			t.Errorf("%s: builtin=%v all=%v", r.GetName(), r.GetBuiltin(), r.GetAllPermissions())
 		}
 	}
-	if !slices.Equal(names, []string{rbac.SuperAdmin, rbac.AdminRole}) || list.GetRoles()[1].GetMemberCount() != 1 {
+	if !slices.Equal(names, []string{rbac.SuperAdmin, rbac.AdminRole, rbac.UserRole}) || list.GetRoles()[1].GetMemberCount() != 1 {
 		t.Fatalf("roles = %v", list.GetRoles())
 	}
 	perms, err := rc.ListPermissions(t.Context(), &adminaxisv1.ListPermissionsRequest{})
@@ -187,7 +187,7 @@ func TestNoPrivilegeEscalation(t *testing.T) {
 }
 
 func TestRenameDeleteAndUndefinedGroups(t *testing.T) {
-	ts := newTestServer(t, person(t, "jan", "AAViewer"), person(t, "tom", "AAUser", "Ksiegowosc"))
+	ts := newTestServer(t, person(t, "jan", "AAViewer"), person(t, "tom", "AAGosc", "Ksiegowosc"))
 	adminToken := login(t, ts, adminUser, adminPass)
 	admin := roleClient(ts, adminToken)
 	_, adminUsers := clients(ts, adminToken)
@@ -197,10 +197,10 @@ func TestRenameDeleteAndUndefinedGroups(t *testing.T) {
 	_, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "tom", Password: pw})
 	wantCode(t, err, connect.CodePermissionDenied)
 	got, err := adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "tom"})
-	if err != nil || !slices.Equal(got.GetUser().GetUndefinedRoleGroups(), []string{"AAUser"}) || len(got.GetUser().GetRoles()) != 0 {
+	if err != nil || !slices.Equal(got.GetUser().GetUndefinedRoleGroups(), []string{"AAGosc"}) || len(got.GetUser().GetRoles()) != 0 {
 		t.Fatalf("tom = %v, %v", got, err)
 	}
-	createRole(t, admin, "AAUser", rbac.UsersView)
+	createRole(t, admin, "AAGosc", rbac.UsersView)
 	login(t, ts, "tom", pw)
 
 	createRole(t, admin, "AAViewer", rbac.UsersView)
@@ -216,7 +216,7 @@ func TestRenameDeleteAndUndefinedGroups(t *testing.T) {
 	if _, err := janUsers.ListUsers(t.Context(), &adminaxisv1.ListUsersRequest{}); err != nil {
 		t.Fatalf("jan after rename: %v", err)
 	}
-	_, err = admin.UpdateRole(t.Context(), &adminaxisv1.UpdateRoleRequest{Name: "AAReader", Role: &adminaxisv1.Role{Name: "AAUser"}, UpdateMask: mask("name")})
+	_, err = admin.UpdateRole(t.Context(), &adminaxisv1.UpdateRoleRequest{Name: "AAReader", Role: &adminaxisv1.Role{Name: "AAGosc"}, UpdateMask: mask("name")})
 	wantCode(t, err, connect.CodeAlreadyExists)
 	_, err = admin.UpdateRole(t.Context(), &adminaxisv1.UpdateRoleRequest{Name: "AAReader", Role: &adminaxisv1.Role{}, UpdateMask: mask("builtin")})
 	wantCode(t, err, connect.CodeInvalidArgument)
@@ -233,7 +233,7 @@ func TestRenameDeleteAndUndefinedGroups(t *testing.T) {
 		t.Fatalf("jan after delete = %v", j.GetUser())
 	}
 	// Setting roles keeps groups AdminAxis does not define.
-	if _, err := admin.DeleteRole(t.Context(), &adminaxisv1.DeleteRoleRequest{Name: "AAUser", Force: true}); err != nil {
+	if _, err := admin.DeleteRole(t.Context(), &adminaxisv1.DeleteRoleRequest{Name: "AAGosc", Force: true}); err != nil {
 		t.Fatal(err)
 	}
 	createRole(t, admin, "AAViewer", rbac.UsersView)
