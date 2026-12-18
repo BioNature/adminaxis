@@ -89,8 +89,10 @@ type DirectorySettings struct {
 	// "AAAdmin" (see RoleService). Each is a directory group with the same
 	// name.
 	AvailableRoles []string `protobuf:"bytes,3,rep,name=available_roles,json=availableRoles,proto3" json:"available_roles,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Mode 2: the connection, without the password.
+	ActiveDirectory *ActiveDirectory `protobuf:"bytes,4,opt,name=active_directory,json=activeDirectory,proto3" json:"active_directory,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DirectorySettings) Reset() {
@@ -144,10 +146,19 @@ func (x *DirectorySettings) GetAvailableRoles() []string {
 	return nil
 }
 
+func (x *DirectorySettings) GetActiveDirectory() *ActiveDirectory {
+	if x != nil {
+		return x.ActiveDirectory
+	}
+	return nil
+}
+
 type GetDirectorySettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Also test the connection to an external directory (slower).
+	CheckConnection bool `protobuf:"varint,1,opt,name=check_connection,json=checkConnection,proto3" json:"check_connection,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetDirectorySettingsRequest) Reset() {
@@ -180,9 +191,18 @@ func (*GetDirectorySettingsRequest) Descriptor() ([]byte, []int) {
 	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{1}
 }
 
+func (x *GetDirectorySettingsRequest) GetCheckConnection() bool {
+	if x != nil {
+		return x.CheckConnection
+	}
+	return false
+}
+
 type GetDirectorySettingsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Set when check_connection was requested and the directory is external.
+	Check         *DirectoryCheck `protobuf:"bytes,2,opt,name=check,proto3" json:"check,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -224,11 +244,83 @@ func (x *GetDirectorySettingsResponse) GetSettings() *DirectorySettings {
 	return nil
 }
 
+func (x *GetDirectorySettingsResponse) GetCheck() *DirectoryCheck {
+	if x != nil {
+		return x.Check
+	}
+	return nil
+}
+
+// DirectoryCheck is the result of testing an external directory.
+type DirectoryCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when everything works; otherwise what is wrong.
+	Error string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	// Accounts in the start branch.
+	UserCount int32 `protobuf:"varint,2,opt,name=user_count,json=userCount,proto3" json:"user_count,omitempty"`
+	// Groups with the "AA" prefix in the start branch.
+	RoleGroups    []string `protobuf:"bytes,3,rep,name=role_groups,json=roleGroups,proto3" json:"role_groups,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DirectoryCheck) Reset() {
+	*x = DirectoryCheck{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DirectoryCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DirectoryCheck) ProtoMessage() {}
+
+func (x *DirectoryCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DirectoryCheck.ProtoReflect.Descriptor instead.
+func (*DirectoryCheck) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DirectoryCheck) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *DirectoryCheck) GetUserCount() int32 {
+	if x != nil {
+		return x.UserCount
+	}
+	return 0
+}
+
+func (x *DirectoryCheck) GetRoleGroups() []string {
+	if x != nil {
+		return x.RoleGroups
+	}
+	return nil
+}
+
 type ConfigureDirectoryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Source:
 	//
 	//	*ConfigureDirectoryRequest_Internal
+	//	*ConfigureDirectoryRequest_ActiveDirectory
 	Source        isConfigureDirectoryRequest_Source `protobuf_oneof:"source"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -236,7 +328,7 @@ type ConfigureDirectoryRequest struct {
 
 func (x *ConfigureDirectoryRequest) Reset() {
 	*x = ConfigureDirectoryRequest{}
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[3]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -248,7 +340,7 @@ func (x *ConfigureDirectoryRequest) String() string {
 func (*ConfigureDirectoryRequest) ProtoMessage() {}
 
 func (x *ConfigureDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[3]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -261,7 +353,7 @@ func (x *ConfigureDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*ConfigureDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{3}
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ConfigureDirectoryRequest) GetSource() isConfigureDirectoryRequest_Source {
@@ -280,16 +372,32 @@ func (x *ConfigureDirectoryRequest) GetInternal() *InternalDirectory {
 	return nil
 }
 
+func (x *ConfigureDirectoryRequest) GetActiveDirectory() *ActiveDirectory {
+	if x != nil {
+		if x, ok := x.Source.(*ConfigureDirectoryRequest_ActiveDirectory); ok {
+			return x.ActiveDirectory
+		}
+	}
+	return nil
+}
+
 type isConfigureDirectoryRequest_Source interface {
 	isConfigureDirectoryRequest_Source()
 }
 
 type ConfigureDirectoryRequest_Internal struct {
-	// Mode 1. Active Directory and external OpenLDAP follow later.
+	// Mode 1.
 	Internal *InternalDirectory `protobuf:"bytes,1,opt,name=internal,proto3,oneof"`
 }
 
+type ConfigureDirectoryRequest_ActiveDirectory struct {
+	// Mode 2. External OpenLDAP follows later.
+	ActiveDirectory *ActiveDirectory `protobuf:"bytes,2,opt,name=active_directory,json=activeDirectory,proto3,oneof"`
+}
+
 func (*ConfigureDirectoryRequest_Internal) isConfigureDirectoryRequest_Source() {}
+
+func (*ConfigureDirectoryRequest_ActiveDirectory) isConfigureDirectoryRequest_Source() {}
 
 // InternalDirectory has no settings: the internal OpenLDAP is created by the
 // installer.
@@ -301,7 +409,7 @@ type InternalDirectory struct {
 
 func (x *InternalDirectory) Reset() {
 	*x = InternalDirectory{}
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[4]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -313,7 +421,7 @@ func (x *InternalDirectory) String() string {
 func (*InternalDirectory) ProtoMessage() {}
 
 func (x *InternalDirectory) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[4]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -326,19 +434,122 @@ func (x *InternalDirectory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InternalDirectory.ProtoReflect.Descriptor instead.
 func (*InternalDirectory) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{4}
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{5}
+}
+
+// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS
+// only, read-only, with a dedicated service account. Login is the bare
+// sAMAccountName; roles are groups named like the role in the start branch
+// (nested membership counts).
+type ActiveDirectory struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Domain controller: host or host:port (default port 636), e.g. an IP
+	// address.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// Name in the controller's certificate, e.g. "DC01.firma.lan". Empty: the
+	// host part of address.
+	ServerName string `protobuf:"bytes,2,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	// Start branch: only accounts and groups in it and below are visible,
+	// e.g. "OU=Biuro,OU=Firma,DC=firma,DC=lan".
+	BaseDn string `protobuf:"bytes,3,opt,name=base_dn,json=baseDn,proto3" json:"base_dn,omitempty"`
+	// Service account, e.g. "svc-adminaxis@firma.lan" (or its DN). A normal
+	// domain user is enough.
+	BindUser string `protobuf:"bytes,4,opt,name=bind_user,json=bindUser,proto3" json:"bind_user,omitempty"`
+	// Input only: never returned. When changing settings, empty keeps the
+	// saved password.
+	BindPassword string `protobuf:"bytes,5,opt,name=bind_password,json=bindPassword,proto3" json:"bind_password,omitempty"`
+	// PEM certificate(s) of the CA that issued the controller's certificate,
+	// trusted for this connection in addition to the system's CAs. When
+	// changing settings, empty keeps the saved one.
+	CaCertPem     string `protobuf:"bytes,6,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActiveDirectory) Reset() {
+	*x = ActiveDirectory{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActiveDirectory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActiveDirectory) ProtoMessage() {}
+
+func (x *ActiveDirectory) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActiveDirectory.ProtoReflect.Descriptor instead.
+func (*ActiveDirectory) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ActiveDirectory) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *ActiveDirectory) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *ActiveDirectory) GetBaseDn() string {
+	if x != nil {
+		return x.BaseDn
+	}
+	return ""
+}
+
+func (x *ActiveDirectory) GetBindUser() string {
+	if x != nil {
+		return x.BindUser
+	}
+	return ""
+}
+
+func (x *ActiveDirectory) GetBindPassword() string {
+	if x != nil {
+		return x.BindPassword
+	}
+	return ""
+}
+
+func (x *ActiveDirectory) GetCaCertPem() string {
+	if x != nil {
+		return x.CaCertPem
+	}
+	return ""
 }
 
 type ConfigureDirectoryResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// What the test of an external directory found.
+	Check         *DirectoryCheck `protobuf:"bytes,2,opt,name=check,proto3" json:"check,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfigureDirectoryResponse) Reset() {
 	*x = ConfigureDirectoryResponse{}
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[5]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +561,7 @@ func (x *ConfigureDirectoryResponse) String() string {
 func (*ConfigureDirectoryResponse) ProtoMessage() {}
 
 func (x *ConfigureDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_directory_proto_msgTypes[5]
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -363,7 +574,7 @@ func (x *ConfigureDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigureDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*ConfigureDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{5}
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ConfigureDirectoryResponse) GetSettings() *DirectorySettings {
@@ -373,24 +584,50 @@ func (x *ConfigureDirectoryResponse) GetSettings() *DirectorySettings {
 	return nil
 }
 
+func (x *ConfigureDirectoryResponse) GetCheck() *DirectoryCheck {
+	if x != nil {
+		return x.Check
+	}
+	return nil
+}
+
 var File_adminaxis_v1_directory_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x01\n" +
+	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\x01\n" +
 	"\x11DirectorySettings\x12/\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1b.adminaxis.v1.DirectoryModeR\x04mode\x12A\n" +
 	"\x0econfigure_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\rconfigureTime\x12'\n" +
-	"\x0favailable_roles\x18\x03 \x03(\tR\x0eavailableRoles\"\x1d\n" +
-	"\x1bGetDirectorySettingsRequest\"[\n" +
+	"\x0favailable_roles\x18\x03 \x03(\tR\x0eavailableRoles\x12H\n" +
+	"\x10active_directory\x18\x04 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryR\x0factiveDirectory\"H\n" +
+	"\x1bGetDirectorySettingsRequest\x12)\n" +
+	"\x10check_connection\x18\x01 \x01(\bR\x0fcheckConnection\"\x8f\x01\n" +
 	"\x1cGetDirectorySettingsResponse\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\"d\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
+	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"f\n" +
+	"\x0eDirectoryCheck\x12\x14\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
+	"\n" +
+	"user_count\x18\x02 \x01(\x05R\tuserCount\x12\x1f\n" +
+	"\vrole_groups\x18\x03 \x03(\tR\n" +
+	"roleGroups\"\xb0\x01\n" +
 	"\x19ConfigureDirectoryRequest\x12=\n" +
-	"\binternal\x18\x01 \x01(\v2\x1f.adminaxis.v1.InternalDirectoryH\x00R\binternalB\b\n" +
+	"\binternal\x18\x01 \x01(\v2\x1f.adminaxis.v1.InternalDirectoryH\x00R\binternal\x12J\n" +
+	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectoryB\b\n" +
 	"\x06source\"\x13\n" +
-	"\x11InternalDirectory\"Y\n" +
+	"\x11InternalDirectory\"\xc7\x01\n" +
+	"\x0fActiveDirectory\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
+	"\vserver_name\x18\x02 \x01(\tR\n" +
+	"serverName\x12\x17\n" +
+	"\abase_dn\x18\x03 \x01(\tR\x06baseDn\x12\x1b\n" +
+	"\tbind_user\x18\x04 \x01(\tR\bbindUser\x12#\n" +
+	"\rbind_password\x18\x05 \x01(\tR\fbindPassword\x12\x1e\n" +
+	"\vca_cert_pem\x18\x06 \x01(\tR\tcaCertPem\"\x8d\x01\n" +
 	"\x1aConfigureDirectoryResponse\x12;\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings*\x93\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
+	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check*\x93\x01\n" +
 	"\rDirectoryMode\x12\x1e\n" +
 	"\x1aDIRECTORY_MODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DIRECTORY_MODE_INTERNAL\x10\x01\x12#\n" +
@@ -413,32 +650,38 @@ func file_adminaxis_v1_directory_proto_rawDescGZIP() []byte {
 }
 
 var file_adminaxis_v1_directory_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_adminaxis_v1_directory_proto_goTypes = []any{
 	(DirectoryMode)(0),                   // 0: adminaxis.v1.DirectoryMode
 	(*DirectorySettings)(nil),            // 1: adminaxis.v1.DirectorySettings
 	(*GetDirectorySettingsRequest)(nil),  // 2: adminaxis.v1.GetDirectorySettingsRequest
 	(*GetDirectorySettingsResponse)(nil), // 3: adminaxis.v1.GetDirectorySettingsResponse
-	(*ConfigureDirectoryRequest)(nil),    // 4: adminaxis.v1.ConfigureDirectoryRequest
-	(*InternalDirectory)(nil),            // 5: adminaxis.v1.InternalDirectory
-	(*ConfigureDirectoryResponse)(nil),   // 6: adminaxis.v1.ConfigureDirectoryResponse
-	(*timestamppb.Timestamp)(nil),        // 7: google.protobuf.Timestamp
+	(*DirectoryCheck)(nil),               // 4: adminaxis.v1.DirectoryCheck
+	(*ConfigureDirectoryRequest)(nil),    // 5: adminaxis.v1.ConfigureDirectoryRequest
+	(*InternalDirectory)(nil),            // 6: adminaxis.v1.InternalDirectory
+	(*ActiveDirectory)(nil),              // 7: adminaxis.v1.ActiveDirectory
+	(*ConfigureDirectoryResponse)(nil),   // 8: adminaxis.v1.ConfigureDirectoryResponse
+	(*timestamppb.Timestamp)(nil),        // 9: google.protobuf.Timestamp
 }
 var file_adminaxis_v1_directory_proto_depIdxs = []int32{
-	0, // 0: adminaxis.v1.DirectorySettings.mode:type_name -> adminaxis.v1.DirectoryMode
-	7, // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
-	1, // 2: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	5, // 3: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
-	1, // 4: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	2, // 5: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
-	4, // 6: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
-	3, // 7: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
-	6, // 8: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	0,  // 0: adminaxis.v1.DirectorySettings.mode:type_name -> adminaxis.v1.DirectoryMode
+	9,  // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
+	7,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	1,  // 3: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	4,  // 4: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	6,  // 5: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
+	7,  // 6: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	1,  // 7: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	4,  // 8: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	2,  // 9: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
+	5,  // 10: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
+	3,  // 11: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
+	8,  // 12: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
+	11, // [11:13] is the sub-list for method output_type
+	9,  // [9:11] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_directory_proto_init() }
@@ -446,8 +689,9 @@ func file_adminaxis_v1_directory_proto_init() {
 	if File_adminaxis_v1_directory_proto != nil {
 		return
 	}
-	file_adminaxis_v1_directory_proto_msgTypes[3].OneofWrappers = []any{
+	file_adminaxis_v1_directory_proto_msgTypes[4].OneofWrappers = []any{
 		(*ConfigureDirectoryRequest_Internal)(nil),
+		(*ConfigureDirectoryRequest_ActiveDirectory)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -455,7 +699,7 @@ func file_adminaxis_v1_directory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_directory_proto_rawDesc), len(file_adminaxis_v1_directory_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

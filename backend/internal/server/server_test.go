@@ -52,7 +52,7 @@ func newServer(t *testing.T, configured bool, extra ...directory.User) *httptest
 		t.Fatal(err)
 	}
 	if configured {
-		if _, err := settings.Configure(dirsettings.Internal, time.Now()); err != nil {
+		if _, err := settings.Configure(dirsettings.Settings{Mode: dirsettings.Internal}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

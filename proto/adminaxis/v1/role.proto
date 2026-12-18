@@ -73,6 +73,11 @@ message Role {
   google.protobuf.Timestamp create_time = 7;
   // Output only.
   google.protobuf.Timestamp update_time = 8;
+  // Output only. With an external directory: whether a group with the
+  // role's name exists in the start branch (it must be created there by the
+  // directory's administrator). Always true in mode 1, where AdminAxis
+  // manages the groups.
+  bool group_exists = 9;
 }
 
 message ListPermissionsRequest {}

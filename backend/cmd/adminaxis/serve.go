@@ -69,7 +69,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			if err != nil {
 				return err
 			}
-			dir, err := openDirectory(ldapConfig, adminUser, log)
+			dir, admin, err := openDirectory(ldapConfig, adminUser, log)
 			if err != nil {
 				return err
 			}
@@ -85,7 +85,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 				return err
 			}
 			defer closeDB()
-			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, Logger: log})
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, AdminUser: admin, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
 	}
@@ -148,24 +148,25 @@ func loadCert(certFile, keyFile, devCertDir string, log *slog.Logger) (tls.Certi
 
 // openDirectory uses the internal OpenLDAP when it has been deployed on this
 // machine, and the in-memory directory otherwise (development).
-func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Directory, error) {
+func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Directory, string, error) {
 	cfg, err := ldapsys.LoadConfig(ldapConfig)
 	if errors.Is(err, os.ErrNotExist) {
 		log.Warn("no OpenLDAP configuration, using the in-memory directory (development only)", "path", ldapConfig)
-		return seedDirectory(adminUser, log)
+		d, err := seedDirectory(adminUser, log)
+		return d, adminUser, err
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis ldap repair", err)
+		return nil, "", fmt.Errorf("%w – napraw poleceniem: sudo adminaxis ldap repair", err)
 	}
 	dir, err := cfg.Directory()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// Do not refuse to start when LDAP is down: the API answers
 	// "unavailable" and the server can be repaired with "adminaxis ldap repair".
 	if err := dir.Ping(context.Background()); err != nil {
 		log.Error("OpenLDAP is not reachable yet", "addr", cfg.Addr, "err", err)
-		return dir, nil
+		return dir, cfg.AdminUser, nil
 	}
 	log.Info("using internal OpenLDAP", "addr", cfg.Addr, "base", cfg.BaseDN)
 	// Installations from v0.4.x have the AASuper group; its members become
@@ -175,7 +176,7 @@ func openDirectory(ldapConfig, adminUser string, log *slog.Logger) (directory.Di
 	} else if len(done) > 0 {
 		log.Info("directory migrated", "changes", done)
 	}
-	return dir, nil
+	return dir, cfg.AdminUser, nil
 }
 
 func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error) {

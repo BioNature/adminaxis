@@ -14,10 +14,10 @@ func TestConfigureOnceAndReload(t *testing.T) {
 	if err != nil || s.Configured() {
 		t.Fatalf("fresh store: configured=%v err=%v", s.Configured(), err)
 	}
-	if _, err := s.Configure(Internal, time.Now()); err != nil {
+	if _, err := s.Configure(Settings{Mode: Internal}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Configure(ActiveDirectory, time.Now()); !errors.Is(err, ErrAlreadyConfigured) {
+	if _, err := s.Configure(Settings{Mode: ActiveDirectory}, time.Now()); !errors.Is(err, ErrAlreadyConfigured) {
 		t.Fatalf("second Configure = %v; want ErrAlreadyConfigured", err)
 	}
 	again, err := Open(path)
@@ -34,5 +34,28 @@ func TestOpenRejectsUnknownMode(t *testing.T) {
 	os.WriteFile(path, []byte(`{"mode":"magic"}`), 0o600)
 	if _, err := Open(path); err == nil {
 		t.Fatal("unknown mode accepted")
+	}
+}
+
+func TestExternalSettingsCanChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "directory.json")
+	s, _ := Open(path)
+	first, err := s.Configure(Settings{Mode: ActiveDirectory, AD: &ADConfig{Addr: "dc:636", BindPassword: "a"}}, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// New password: allowed, the original configuration time is kept.
+	next, err := s.Configure(Settings{Mode: ActiveDirectory, AD: &ADConfig{Addr: "dc:636", BindPassword: "b"}}, time.Now())
+	if err != nil || !next.ConfiguredAt.Equal(first.ConfiguredAt) {
+		t.Fatalf("reconfigure = %+v, %v", next, err)
+	}
+	for _, m := range []Mode{Internal, ExternalLDAP} {
+		if _, err := s.Configure(Settings{Mode: m}, time.Now()); !errors.Is(err, ErrAlreadyConfigured) {
+			t.Fatalf("active-directory -> %s = %v; want ErrAlreadyConfigured", m, err)
+		}
+	}
+	again, _ := Open(path)
+	if again.Get().AD == nil || again.Get().AD.BindPassword != "b" {
+		t.Fatalf("reloaded = %+v", again.Get())
 	}
 }

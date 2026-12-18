@@ -122,11 +122,35 @@ func (s *Service) ListRoles(ctx context.Context, _ *adminaxisv1.ListRolesRequest
 	if err != nil {
 		return nil, err
 	}
+	exists, err := s.groupExists(ctx)
+	if err != nil {
+		return nil, err
+	}
 	res := &adminaxisv1.ListRolesResponse{Roles: []*adminaxisv1.Role{superAdminRole()}}
 	for _, r := range defs {
-		res.Roles = append(res.Roles, toProto(r, count(r.Name)))
+		p := toProto(r, count(r.Name))
+		p.GroupExists = exists(r.Name)
+		res.Roles = append(res.Roles, p)
 	}
 	return res, nil
+}
+
+// groupExists tells whether a role has its group. AdminAxis manages the
+// groups in mode 1 (created with the first member), so there it is always
+// true; an external directory is asked.
+func (s *Service) groupExists(ctx context.Context) (func(string) bool, error) {
+	gl, ok := s.dir.(directory.GroupLister)
+	if !ok || !s.settings.Get().Mode.External() {
+		return func(string) bool { return true }, nil
+	}
+	names, err := gl.GroupNames(ctx)
+	if err != nil {
+		s.log.ErrorContext(ctx, "list role groups failed", "err", err)
+		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")
+	}
+	return func(role string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, role) })
+	}, nil
 }
 
 // find returns the stored role called name.
@@ -152,7 +176,13 @@ func (s *Service) answer(ctx context.Context, name string) (*adminaxisv1.Role, e
 	if err != nil {
 		return nil, err
 	}
-	return toProto(r, count(r.Name)), nil
+	exists, err := s.groupExists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := toProto(r, count(r.Name))
+	out.GroupExists = exists(r.Name)
+	return out, nil
 }
 
 func (s *Service) GetRole(ctx context.Context, req *adminaxisv1.GetRoleRequest) (*adminaxisv1.GetRoleResponse, error) {

@@ -56,6 +56,14 @@ const DirectorySettings$json = {
       '10': 'configureTime'
     },
     {'1': 'available_roles', '3': 3, '4': 3, '5': 9, '10': 'availableRoles'},
+    {
+      '1': 'active_directory',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.ActiveDirectory',
+      '10': 'activeDirectory'
+    },
   ],
 };
 
@@ -64,16 +72,22 @@ final $typed_data.Uint8List directorySettingsDescriptor = $convert.base64Decode(
     'ChFEaXJlY3RvcnlTZXR0aW5ncxIvCgRtb2RlGAEgASgOMhsuYWRtaW5heGlzLnYxLkRpcmVjdG'
     '9yeU1vZGVSBG1vZGUSQQoOY29uZmlndXJlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYu'
     'VGltZXN0YW1wUg1jb25maWd1cmVUaW1lEicKD2F2YWlsYWJsZV9yb2xlcxgDIAMoCVIOYXZhaW'
-    'xhYmxlUm9sZXM=');
+    'xhYmxlUm9sZXMSSAoQYWN0aXZlX2RpcmVjdG9yeRgEIAEoCzIdLmFkbWluYXhpcy52MS5BY3Rp'
+    'dmVEaXJlY3RvcnlSD2FjdGl2ZURpcmVjdG9yeQ==');
 
 @$core.Deprecated('Use getDirectorySettingsRequestDescriptor instead')
 const GetDirectorySettingsRequest$json = {
   '1': 'GetDirectorySettingsRequest',
+  '2': [
+    {'1': 'check_connection', '3': 1, '4': 1, '5': 8, '10': 'checkConnection'},
+  ],
 };
 
 /// Descriptor for `GetDirectorySettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getDirectorySettingsRequestDescriptor =
-    $convert.base64Decode('ChtHZXREaXJlY3RvcnlTZXR0aW5nc1JlcXVlc3Q=');
+    $convert.base64Decode(
+        'ChtHZXREaXJlY3RvcnlTZXR0aW5nc1JlcXVlc3QSKQoQY2hlY2tfY29ubmVjdGlvbhgBIAEoCF'
+        'IPY2hlY2tDb25uZWN0aW9u');
 
 @$core.Deprecated('Use getDirectorySettingsResponseDescriptor instead')
 const GetDirectorySettingsResponse$json = {
@@ -87,6 +101,14 @@ const GetDirectorySettingsResponse$json = {
       '6': '.adminaxis.v1.DirectorySettings',
       '10': 'settings'
     },
+    {
+      '1': 'check',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.DirectoryCheck',
+      '10': 'check'
+    },
   ],
 };
 
@@ -94,7 +116,23 @@ const GetDirectorySettingsResponse$json = {
 final $typed_data.Uint8List getDirectorySettingsResponseDescriptor =
     $convert.base64Decode(
         'ChxHZXREaXJlY3RvcnlTZXR0aW5nc1Jlc3BvbnNlEjsKCHNldHRpbmdzGAEgASgLMh8uYWRtaW'
-        '5heGlzLnYxLkRpcmVjdG9yeVNldHRpbmdzUghzZXR0aW5ncw==');
+        '5heGlzLnYxLkRpcmVjdG9yeVNldHRpbmdzUghzZXR0aW5ncxIyCgVjaGVjaxgCIAEoCzIcLmFk'
+        'bWluYXhpcy52MS5EaXJlY3RvcnlDaGVja1IFY2hlY2s=');
+
+@$core.Deprecated('Use directoryCheckDescriptor instead')
+const DirectoryCheck$json = {
+  '1': 'DirectoryCheck',
+  '2': [
+    {'1': 'error', '3': 1, '4': 1, '5': 9, '10': 'error'},
+    {'1': 'user_count', '3': 2, '4': 1, '5': 5, '10': 'userCount'},
+    {'1': 'role_groups', '3': 3, '4': 3, '5': 9, '10': 'roleGroups'},
+  ],
+};
+
+/// Descriptor for `DirectoryCheck`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List directoryCheckDescriptor = $convert.base64Decode(
+    'Cg5EaXJlY3RvcnlDaGVjaxIUCgVlcnJvchgBIAEoCVIFZXJyb3ISHQoKdXNlcl9jb3VudBgCIA'
+    'EoBVIJdXNlckNvdW50Eh8KC3JvbGVfZ3JvdXBzGAMgAygJUgpyb2xlR3JvdXBz');
 
 @$core.Deprecated('Use configureDirectoryRequestDescriptor instead')
 const ConfigureDirectoryRequest$json = {
@@ -109,6 +147,15 @@ const ConfigureDirectoryRequest$json = {
       '9': 0,
       '10': 'internal'
     },
+    {
+      '1': 'active_directory',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.ActiveDirectory',
+      '9': 0,
+      '10': 'activeDirectory'
+    },
   ],
   '8': [
     {'1': 'source'},
@@ -116,10 +163,11 @@ const ConfigureDirectoryRequest$json = {
 };
 
 /// Descriptor for `ConfigureDirectoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List configureDirectoryRequestDescriptor =
-    $convert.base64Decode(
-        'ChlDb25maWd1cmVEaXJlY3RvcnlSZXF1ZXN0Ej0KCGludGVybmFsGAEgASgLMh8uYWRtaW5heG'
-        'lzLnYxLkludGVybmFsRGlyZWN0b3J5SABSCGludGVybmFsQggKBnNvdXJjZQ==');
+final $typed_data.Uint8List configureDirectoryRequestDescriptor = $convert.base64Decode(
+    'ChlDb25maWd1cmVEaXJlY3RvcnlSZXF1ZXN0Ej0KCGludGVybmFsGAEgASgLMh8uYWRtaW5heG'
+    'lzLnYxLkludGVybmFsRGlyZWN0b3J5SABSCGludGVybmFsEkoKEGFjdGl2ZV9kaXJlY3RvcnkY'
+    'AiABKAsyHS5hZG1pbmF4aXMudjEuQWN0aXZlRGlyZWN0b3J5SABSD2FjdGl2ZURpcmVjdG9yeU'
+    'IICgZzb3VyY2U=');
 
 @$core.Deprecated('Use internalDirectoryDescriptor instead')
 const InternalDirectory$json = {
@@ -129,6 +177,26 @@ const InternalDirectory$json = {
 /// Descriptor for `InternalDirectory`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List internalDirectoryDescriptor =
     $convert.base64Decode('ChFJbnRlcm5hbERpcmVjdG9yeQ==');
+
+@$core.Deprecated('Use activeDirectoryDescriptor instead')
+const ActiveDirectory$json = {
+  '1': 'ActiveDirectory',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'server_name', '3': 2, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'base_dn', '3': 3, '4': 1, '5': 9, '10': 'baseDn'},
+    {'1': 'bind_user', '3': 4, '4': 1, '5': 9, '10': 'bindUser'},
+    {'1': 'bind_password', '3': 5, '4': 1, '5': 9, '10': 'bindPassword'},
+    {'1': 'ca_cert_pem', '3': 6, '4': 1, '5': 9, '10': 'caCertPem'},
+  ],
+};
+
+/// Descriptor for `ActiveDirectory`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeDirectoryDescriptor = $convert.base64Decode(
+    'Cg9BY3RpdmVEaXJlY3RvcnkSGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcxIfCgtzZXJ2ZXJfbm'
+    'FtZRgCIAEoCVIKc2VydmVyTmFtZRIXCgdiYXNlX2RuGAMgASgJUgZiYXNlRG4SGwoJYmluZF91'
+    'c2VyGAQgASgJUghiaW5kVXNlchIjCg1iaW5kX3Bhc3N3b3JkGAUgASgJUgxiaW5kUGFzc3dvcm'
+    'QSHgoLY2FfY2VydF9wZW0YBiABKAlSCWNhQ2VydFBlbQ==');
 
 @$core.Deprecated('Use configureDirectoryResponseDescriptor instead')
 const ConfigureDirectoryResponse$json = {
@@ -142,6 +210,14 @@ const ConfigureDirectoryResponse$json = {
       '6': '.adminaxis.v1.DirectorySettings',
       '10': 'settings'
     },
+    {
+      '1': 'check',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.DirectoryCheck',
+      '10': 'check'
+    },
   ],
 };
 
@@ -149,7 +225,8 @@ const ConfigureDirectoryResponse$json = {
 final $typed_data.Uint8List configureDirectoryResponseDescriptor =
     $convert.base64Decode(
         'ChpDb25maWd1cmVEaXJlY3RvcnlSZXNwb25zZRI7CghzZXR0aW5ncxgBIAEoCzIfLmFkbWluYX'
-        'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3M=');
+        'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3MSMgoFY2hlY2sYAiABKAsyHC5hZG1p'
+        'bmF4aXMudjEuRGlyZWN0b3J5Q2hlY2tSBWNoZWNr');
 
 const $core.Map<$core.String, $core.dynamic> DirectoryServiceBase$json = {
   '1': 'DirectoryService',
@@ -176,6 +253,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       GetDirectorySettingsResponse$json,
   '.adminaxis.v1.DirectorySettings': DirectorySettings$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.adminaxis.v1.ActiveDirectory': ActiveDirectory$json,
+  '.adminaxis.v1.DirectoryCheck': DirectoryCheck$json,
   '.adminaxis.v1.ConfigureDirectoryRequest': ConfigureDirectoryRequest$json,
   '.adminaxis.v1.InternalDirectory': InternalDirectory$json,
   '.adminaxis.v1.ConfigureDirectoryResponse': ConfigureDirectoryResponse$json,

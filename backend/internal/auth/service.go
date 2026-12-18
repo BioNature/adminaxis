@@ -43,6 +43,9 @@ func loginRefusal(u directory.User, access rbac.Access, state DirectoryState) er
 	if !state.Configured() && !u.AccountZero {
 		return connect.NewError(connect.CodePermissionDenied, "user directory not configured yet: only account 0 can log in")
 	}
+	if u.Disabled {
+		return connect.NewError(connect.CodePermissionDenied, "account disabled")
+	}
 	if !access.CanLogIn() {
 		return connect.NewError(connect.CodePermissionDenied, "account has no AdminAxis role")
 	}
@@ -64,6 +67,17 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 	case errors.Is(err, directory.ErrInvalidCredentials):
 		s.log.WarnContext(ctx, "login failed", "user", req.GetUsername())
 		return nil, errBadCredentials()
+	// The external directory checked the password before saying why it
+	// still refuses (a locked account is reported regardless, as AD does).
+	case errors.Is(err, directory.ErrAccountDisabled):
+		s.log.WarnContext(ctx, "login refused", "user", req.GetUsername(), "reason", "disabled")
+		return nil, connect.NewError(connect.CodePermissionDenied, "account disabled")
+	case errors.Is(err, directory.ErrAccountLocked):
+		s.log.WarnContext(ctx, "login refused", "user", req.GetUsername(), "reason", "locked")
+		return nil, connect.NewError(connect.CodePermissionDenied, "account locked")
+	case errors.Is(err, directory.ErrPasswordMustChange):
+		s.log.WarnContext(ctx, "login refused", "user", req.GetUsername(), "reason", "password must change")
+		return nil, connect.NewError(connect.CodePermissionDenied, "password must be changed in the user directory first")
 	case err != nil:
 		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, "user directory unavailable")

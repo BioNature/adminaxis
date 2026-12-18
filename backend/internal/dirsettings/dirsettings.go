@@ -33,6 +33,25 @@ var ErrAlreadyConfigured = errors.New("dirsettings: user directory already confi
 type Settings struct {
 	Mode         Mode      `json:"mode"`
 	ConfiguredAt time.Time `json:"configured_at,omitzero"`
+	// AD is the Active Directory connection (mode 2).
+	AD *ADConfig `json:"active_directory,omitempty"`
+}
+
+// ADConfig is how AdminAxis reaches Active Directory. The file holding it
+// is readable by root only: it contains the service account's password.
+type ADConfig struct {
+	// Addr is host:port of the LDAPS endpoint.
+	Addr string `json:"addr"`
+	// ServerName is the name in the controller's certificate.
+	ServerName string `json:"server_name"`
+	// BaseDN is the start branch: nothing above it is visible.
+	BaseDN string `json:"base_dn"`
+	// BindUser is the service account (UPN or DN).
+	BindUser     string `json:"bind_user"`
+	BindPassword string `json:"bind_password"`
+	// CACert is the PEM of the CA(s) trusted for this connection, in
+	// addition to the system's trusted CAs.
+	CACert string `json:"ca_cert,omitempty"`
 }
 
 // Store keeps the settings in a JSON file (root-only on a server).
@@ -73,14 +92,23 @@ func (s *Store) Get() Settings {
 // Configured reports whether a mode was chosen.
 func (s *Store) Configured() bool { return s.Get().Mode != Unconfigured }
 
-// Configure chooses the mode once and saves it durably.
-func (s *Store) Configure(m Mode, now time.Time) (Settings, error) {
+// External reports whether people come from an external directory
+// (modes 2 and 3).
+func (m Mode) External() bool { return m == ActiveDirectory || m == ExternalLDAP }
+
+// Configure chooses the mode and saves it durably. The mode is chosen once
+// (changing it is a migration); afterwards only the connection settings of
+// an external directory may change, e.g. a new service account password.
+func (s *Store) Configure(next Settings, now time.Time) (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur.Mode != Unconfigured {
+	if s.cur.Mode != Unconfigured && !(s.cur.Mode.External() && next.Mode == s.cur.Mode) {
 		return s.cur, ErrAlreadyConfigured
 	}
-	next := Settings{Mode: m, ConfiguredAt: now.UTC()}
+	next.ConfiguredAt = now.UTC()
+	if s.cur.Mode != Unconfigured {
+		next.ConfiguredAt = s.cur.ConfiguredAt
+	}
 	b, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return s.cur, err

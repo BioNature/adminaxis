@@ -44,6 +44,8 @@ message User {
   // Directory groups with the "AA" prefix that have no role definition in
   // AdminAxis yet. They grant nothing; shown as a warning.
   repeated string undefined_role_groups = 7;
+  // Disabled in the user directory: visible, but cannot log in.
+  bool disabled = 8;
 }
 
 message ListUsersRequest {}

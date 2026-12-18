@@ -275,6 +275,7 @@ func ToProto(u directory.User, access rbac.Access) *adminaxisv1.User {
 		Roles:               access.Roles,
 		AccountZero:         u.AccountZero,
 		UndefinedRoleGroups: access.UndefinedGroups,
+		Disabled:            u.Disabled,
 	}
 	if !u.CreatedAt.IsZero() {
 		out.CreateTime = timestamppb.New(u.CreatedAt)

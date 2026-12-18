@@ -14,8 +14,11 @@ service DirectoryService {
   rpc GetDirectorySettings(GetDirectorySettingsRequest) returns (GetDirectorySettingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // ConfigureDirectory chooses the user directory (SuperAdmin only). It can
-  // be called once; changing the mode later is a separate migration.
+  // ConfigureDirectory chooses the user directory (SuperAdmin only). An
+  // external directory is tested before anything is saved. The mode is
+  // chosen once; afterwards only an external directory's settings can be
+  // changed (e.g. a new service account password). Leaving mode 1 is a
+  // separate migration.
   rpc ConfigureDirectory(ConfigureDirectoryRequest) returns (ConfigureDirectoryResponse);
 }
 
@@ -40,18 +43,37 @@ message DirectorySettings {
   // "AAAdmin" (see RoleService). Each is a directory group with the same
   // name.
   repeated string available_roles = 3;
+  // Mode 2: the connection, without the password.
+  ActiveDirectory active_directory = 4;
 }
 
-message GetDirectorySettingsRequest {}
+message GetDirectorySettingsRequest {
+  // Also test the connection to an external directory (slower).
+  bool check_connection = 1;
+}
 
 message GetDirectorySettingsResponse {
   DirectorySettings settings = 1;
+  // Set when check_connection was requested and the directory is external.
+  DirectoryCheck check = 2;
+}
+
+// DirectoryCheck is the result of testing an external directory.
+message DirectoryCheck {
+  // Empty when everything works; otherwise what is wrong.
+  string error = 1;
+  // Accounts in the start branch.
+  int32 user_count = 2;
+  // Groups with the "AA" prefix in the start branch.
+  repeated string role_groups = 3;
 }
 
 message ConfigureDirectoryRequest {
   oneof source {
-    // Mode 1. Active Directory and external OpenLDAP follow later.
+    // Mode 1.
     InternalDirectory internal = 1;
+    // Mode 2. External OpenLDAP follows later.
+    ActiveDirectory active_directory = 2;
   }
 }
 
@@ -59,6 +81,34 @@ message ConfigureDirectoryRequest {
 // installer.
 message InternalDirectory {}
 
+// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS
+// only, read-only, with a dedicated service account. Login is the bare
+// sAMAccountName; roles are groups named like the role in the start branch
+// (nested membership counts).
+message ActiveDirectory {
+  // Domain controller: host or host:port (default port 636), e.g. an IP
+  // address.
+  string address = 1;
+  // Name in the controller's certificate, e.g. "DC01.firma.lan". Empty: the
+  // host part of address.
+  string server_name = 2;
+  // Start branch: only accounts and groups in it and below are visible,
+  // e.g. "OU=Biuro,OU=Firma,DC=firma,DC=lan".
+  string base_dn = 3;
+  // Service account, e.g. "svc-adminaxis@firma.lan" (or its DN). A normal
+  // domain user is enough.
+  string bind_user = 4;
+  // Input only: never returned. When changing settings, empty keeps the
+  // saved password.
+  string bind_password = 5;
+  // PEM certificate(s) of the CA that issued the controller's certificate,
+  // trusted for this connection in addition to the system's CAs. When
+  // changing settings, empty keeps the saved one.
+  string ca_cert_pem = 6;
+}
+
 message ConfigureDirectoryResponse {
   DirectorySettings settings = 1;
+  // What the test of an external directory found.
+  DirectoryCheck check = 2;
 }

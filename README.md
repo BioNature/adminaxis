@@ -127,6 +127,9 @@ adminaxis login --server https://panel.lan:8443 --ca-cert ca.pem -u admin
 adminaxis whoami
 adminaxis directory status          # wybrany tryb bazy użytkowników
 adminaxis directory setup internal  # pierwszy krok konfiguracji: tryb 1 (wewnętrzny OpenLDAP)
+adminaxis directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan \
+  --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
+                                    # albo tryb 2: Active Directory (opis: docs/INSTALACJA.md)
 adminaxis users list
 adminaxis users create jan --name "Jan Kowalski" --role AAAdmin
 adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania

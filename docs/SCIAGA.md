@@ -49,6 +49,8 @@ Po instalacji (i po aktualizacji z wersji < 0.4.0) AdminAxis jest **nieskonfigur
 directory status            # pokaże: nieskonfigurowana
 users list                  # błąd: baza nie jest skonfigurowana – tak ma być
 directory setup internal    # tryb 1 – wewnętrzny OpenLDAP (wybór jest jednorazowy!)
+# albo tryb 2 – Active Directory (opis w INSTALACJA.md, „Tryb 2”):
+directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
 directory status            # tryb 1, data wyboru, dostępne role
 ```
 

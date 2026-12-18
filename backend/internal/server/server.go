@@ -20,6 +20,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
+	"github.com/BioNature/adminaxis/backend/internal/dirsource"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
@@ -48,7 +49,10 @@ var Policy = auth.Policy{
 
 // Config configures the API handler.
 type Config struct {
+	// Directory is the internal directory: account 0, and everyone in mode 1.
 	Directory directory.Directory
+	// AdminUser is account 0's login (default "admin").
+	AdminUser string
 	// Settings holds the chosen user directory mode.
 	Settings   *dirsettings.Store
 	SessionTTL time.Duration
@@ -74,6 +78,17 @@ func NewHandler(cfg Config) http.Handler {
 		sessions = auth.NewMemorySessions(ttl)
 	}
 
+	admin := cfg.AdminUser
+	if admin == "" {
+		admin = "admin"
+	}
+	// The directory of the chosen mode; DirectoryService switches it.
+	initial, err := dirsource.Open(cfg.Directory, admin, cfg.Settings.Get())
+	if err != nil {
+		log.Error("external user directory cannot be used; account 0 still works", "err", err)
+	}
+	dir := directory.NewSwitchable(initial)
+
 	roleStore := cfg.Roles
 	if roleStore == nil {
 		roleStore = rbac.NewMemory()
@@ -84,12 +99,12 @@ func NewHandler(cfg Config) http.Handler {
 	srv := connect.NewServer(
 		recoverInterceptor(log),
 		logInterceptor(log),
-		auth.NewInterceptor(sessions, cfg.Directory, roles, cfg.Settings, Policy, log),
+		auth.NewInterceptor(sessions, dir, roles, cfg.Settings, Policy, log),
 	)
-	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, cfg.Directory, roles, cfg.Settings, log))
-	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(cfg.Directory, roles, cfg.Settings, log))
-	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, cfg.Directory, cfg.Settings, log))
-	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, log))
+	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, dir, roles, cfg.Settings, log))
+	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(dir, roles, cfg.Settings, log))
+	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, dir, cfg.Settings, log))
+	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, cfg.Directory, admin, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))

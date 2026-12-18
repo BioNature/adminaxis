@@ -25,6 +25,8 @@ func roleLabel(u *adminaxisv1.User) string {
 	switch {
 	case u.GetAccountZero():
 		return "SuperAdmin (konto 0)"
+	case u.GetDisabled():
+		return "– (konto wyłączone)"
 	case len(u.GetRoles()) > 0:
 		return strings.Join(u.GetRoles(), ", ") + undefinedNote(u)
 	default:

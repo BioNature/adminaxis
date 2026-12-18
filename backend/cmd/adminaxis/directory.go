@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -20,7 +22,8 @@ var modeNames = map[adminaxisv1.DirectoryMode]string{
 
 const setupHint = `Pierwszy krok konfiguracji: wybierz bazę użytkowników.
   directory setup internal   tryb 1 – wszystkie konta w wewnętrznym OpenLDAP (start od zera)
-Tryby 2 (Active Directory) i 3 (zewnętrzny OpenLDAP) będą dostępne wkrótce.`
+  directory setup ad         tryb 2 – ludzie z Active Directory (szczegóły: help directory setup ad)
+Tryb 3 (zewnętrzny OpenLDAP) będzie dostępny wkrótce. Wyboru trybu nie można potem zmienić.`
 
 func directoryClient() (adminaxisv1connect.DirectoryServiceClient, error) {
 	cfg, err := loadConfig()
@@ -65,7 +68,7 @@ func newDirectoryCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			res, err := dc.GetDirectorySettings(cmd.Context(), &adminaxisv1.GetDirectorySettingsRequest{})
+			res, err := dc.GetDirectorySettings(cmd.Context(), &adminaxisv1.GetDirectorySettingsRequest{CheckConnection: true})
 			if err != nil {
 				return explain(err)
 			}
@@ -75,6 +78,14 @@ func newDirectoryCmd() *cobra.Command {
 				fmt.Printf("Wybrana:           %s\n", st.GetConfigureTime().AsTime().Local().Format("2006-01-02 15:04"))
 			}
 			fmt.Printf("Role AdminAxis:    %s\n", strings.Join(st.GetAvailableRoles(), ", "))
+			if ad := st.GetActiveDirectory(); ad != nil {
+				fmt.Printf("Kontroler domeny:  %s (certyfikat: %s)\n", ad.GetAddress(), ad.GetServerName())
+				fmt.Printf("Gałąź startowa:    %s\n", ad.GetBaseDn())
+				fmt.Printf("Konto serwisowe:   %s\n", ad.GetBindUser())
+			}
+			if c := res.GetCheck(); c != nil {
+				printCheck(c, st.GetAvailableRoles())
+			}
 			if st.GetMode() == adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED {
 				fmt.Println()
 				fmt.Println(setupHint)
@@ -107,6 +118,104 @@ func newDirectoryCmd() *cobra.Command {
 			return nil
 		},
 	})
+	setup.AddCommand(newSetupADCmd())
 	cmd.AddCommand(setup)
+	return cmd
+}
+
+// printCheck shows what the test of an external directory found.
+func printCheck(c *adminaxisv1.DirectoryCheck, defined []string) {
+	if c.GetError() != "" {
+		fmt.Printf("Połączenie:        BŁĄD – %s\n", translate("active directory test failed: "+c.GetError()))
+		return
+	}
+	fmt.Printf("Połączenie:        OK, kont w gałęzi startowej: %d\n", c.GetUserCount())
+	var withRole, without []string
+	for _, g := range c.GetRoleGroups() {
+		if slices.ContainsFunc(defined, func(d string) bool { return strings.EqualFold(d, g) }) {
+			withRole = append(withRole, g)
+		} else {
+			without = append(without, g)
+		}
+	}
+	fmt.Printf("Grupy ról w AD:    %s\n", orDash(withRole))
+	if len(without) > 0 {
+		fmt.Printf("Grupy AA… bez definicji roli (nic nie dają): %s – rola: roles create NAZWA\n", strings.Join(without, ", "))
+	}
+	for _, d := range defined {
+		if !slices.ContainsFunc(c.GetRoleGroups(), func(g string) bool { return strings.EqualFold(d, g) }) {
+			fmt.Printf("Uwaga: rola %s nie ma grupy w gałęzi startowej – utwórz w AD grupę %s\n", d, d)
+		}
+	}
+}
+
+func orDash(xs []string) string {
+	if len(xs) == 0 {
+		return "–"
+	}
+	return strings.Join(xs, ", ")
+}
+
+func newSetupADCmd() *cobra.Command {
+	var addr, serverName, base, bindUser, caFile string
+	cmd := &cobra.Command{
+		Use:   "ad",
+		Short: "Tryb 2: konto 0 + ludzie z Active Directory (LDAPS)",
+		Long: `Podłącza Active Directory. Przed zapisaniem AdminAxis sprawdza połączenie:
+certyfikat kontrolera, konto serwisowe i gałąź startową. Hasło konta
+serwisowego jest pobierane z terminala (bez wyświetlania) albo z pierwszej
+linii standardowego wejścia.
+
+Ponowne uruchomienie zmienia ustawienia (np. nowe hasło konta serwisowego);
+pominięte --ca-cert i puste hasło zostawiają zapisane.
+
+Plik certyfikatu CA na kontrolerze z AD CS (PowerShell jako administrator):
+  certutil -ca.cert C:\firma-ca.cer        (potem: certutil -encode C:\firma-ca.cer C:\firma-ca.crt)
+
+Przykład:
+  directory setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
+    --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan \
+    --ca-cert firma-ca.crt`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var caPEM string
+			if caFile != "" {
+				b, err := os.ReadFile(caFile)
+				if err != nil {
+					return fmt.Errorf("certyfikat CA: %w", err)
+				}
+				caPEM = string(b)
+			}
+			dc, err := directoryClient()
+			if err != nil {
+				return err
+			}
+			pw, err := secrets.Read(fmt.Sprintf("Hasło konta %s (Enter = bez zmian): ", bindUser))
+			if err != nil {
+				return err
+			}
+			res, err := dc.ConfigureDirectory(cmd.Context(), &adminaxisv1.ConfigureDirectoryRequest{
+				Source: &adminaxisv1.ConfigureDirectoryRequest_ActiveDirectory{ActiveDirectory: &adminaxisv1.ActiveDirectory{
+					Address: addr, ServerName: serverName, BaseDn: base, BindUser: bindUser, BindPassword: pw, CaCertPem: caPEM,
+				}},
+			})
+			if err != nil {
+				return explain(err)
+			}
+			fmt.Println("Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.")
+			printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles())
+			fmt.Println("Logowanie: login z AD bez domeny, np. adminaxis login -u jan.kowalski")
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&addr, "address", "", "adres kontrolera domeny (IP albo nazwa, opcjonalnie :port; domyślnie 636)")
+	f.StringVar(&serverName, "server-name", "", "nazwa w certyfikacie kontrolera, np. DC01.firma.lan (domyślnie: adres)")
+	f.StringVar(&base, "base", "", "gałąź startowa, np. OU=Biuro,OU=Firma,DC=firma,DC=lan")
+	f.StringVar(&bindUser, "bind-user", "", "konto serwisowe, np. svc-adminaxis@firma.lan")
+	f.StringVar(&caFile, "ca-cert", "", "plik certyfikatu CA, które wystawiło certyfikat kontrolera (PEM)")
+	for _, n := range []string{"address", "base", "bind-user"} {
+		_ = cmd.MarkFlagRequired(n)
+	}
 	return cmd
 }

@@ -94,10 +94,22 @@ func newRolesListCmd() *cobra.Command {
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 			fmt.Fprintln(w, "ROLA\tOSOBY\tUPRAWNIENIA\tOPIS")
+			var missing []string
 			for _, r := range res.GetRoles() {
-				fmt.Fprintf(w, "%s\t%d\t%s\t%s\n", roleTitle(r), r.GetMemberCount(), permissionSummary(r), r.GetDescription())
+				title := roleTitle(r)
+				if lacksGroup(r) {
+					title += " (brak grupy w katalogu!)"
+					missing = append(missing, r.GetName())
+				}
+				fmt.Fprintf(w, "%s\t%d\t%s\t%s\n", title, r.GetMemberCount(), permissionSummary(r), r.GetDescription())
 			}
-			return w.Flush()
+			if err := w.Flush(); err != nil {
+				return err
+			}
+			if len(missing) > 0 {
+				fmt.Printf("\nRole bez grupy nikomu nic nie dają. Administrator domeny tworzy w gałęzi startowej\ngrupy o tych nazwach (sAMAccountName) i dodaje do nich osoby: %s\n", strings.Join(missing, ", "))
+			}
+			return nil
 		},
 	}
 }
@@ -132,6 +144,9 @@ func printRole(r *adminaxisv1.Role, modules []*adminaxisv1.Module) {
 		fmt.Printf("Opis:   %s\n", r.GetDescription())
 	}
 	fmt.Printf("Osoby:  %d\n", r.GetMemberCount())
+	if lacksGroup(r) {
+		fmt.Printf("Grupa:  brak w katalogu – utwórz w gałęzi startowej grupę %s i dodaj do niej osoby\n", r.GetName())
+	}
 	if r.GetAllPermissions() {
 		fmt.Println("Uprawnienia: wszystkie (także modułów dodanych później)")
 		return
@@ -202,7 +217,11 @@ Przykład:
 				return explain(err)
 			}
 			fmt.Printf("Utworzono rolę %s, uprawnienia: %s\n", res.GetRole().GetName(), permissionSummary(res.GetRole()))
-			fmt.Printf("Nadaj ją osobie: users set-roles LOGIN %s\n", res.GetRole().GetName())
+			if lacksGroup(res.GetRole()) {
+				fmt.Printf("Osoby są w katalogu zewnętrznym: administrator domeny tworzy w gałęzi startowej\ngrupę %s i dodaje do niej osoby (grupy zagnieżdżone też się liczą).\n", res.GetRole().GetName())
+			} else {
+				fmt.Printf("Nadaj ją osobie: users set-roles LOGIN %s\n", res.GetRole().GetName())
+			}
 			return nil
 		},
 	}
@@ -281,4 +300,10 @@ trzeba dodać --force – te osoby od razu ją tracą.`,
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "usuń, nawet gdy ktoś ma tę rolę")
 	return cmd
+}
+
+// lacksGroup: with an external directory a role works only when the
+// directory has a group with its name (SuperAdmin is not a group).
+func lacksGroup(r *adminaxisv1.Role) bool {
+	return !r.GetGroupExists() && r.GetName() != "SuperAdmin"
 }

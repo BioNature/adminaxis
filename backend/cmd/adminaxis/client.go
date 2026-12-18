@@ -145,6 +145,12 @@ func explain(err error) error {
 			switch {
 			case strings.Contains(ce.Message(), "only account 0 can log in"):
 				return errors.New("baza użytkowników nie jest jeszcze skonfigurowana – na razie może się logować tylko konto 0 (admin)")
+			case ce.Message() == "account disabled":
+				return errors.New("konto jest wyłączone w katalogu użytkowników")
+			case ce.Message() == "account locked":
+				return errors.New("konto jest zablokowane po zbyt wielu błędnych hasłach – spróbuj później albo poproś administratora domeny o odblokowanie")
+			case strings.HasPrefix(ce.Message(), "password must be changed"):
+				return errors.New("hasło trzeba najpierw zmienić w domenie (np. logując się do Windows), potem zaloguj się ponownie")
 			case ce.Message() == "account has no AdminAxis role":
 				return errors.New("to konto nie ma żadnej roli AdminAxis – nie może się logować (rolę nadaje administrator)")
 			case strings.Contains(ce.Message(), "reserved for SuperAdmin"):
@@ -183,7 +189,7 @@ func explain(err error) error {
 		if errors.As(err, &ce) {
 			switch ce.Message() {
 			case "user directory unavailable":
-				return errors.New("katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+				return errors.New("katalog użytkowników nie odpowiada – sprawdź: directory status (Active Directory) albo na serwerze: sudo adminaxis ldap status")
 			case "session store unavailable", "role store unavailable":
 				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			}
@@ -218,6 +224,15 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^SuperAdmin is the role of account 0.*`), `SuperAdmin to rola konta 0 – nie można jej zmienić`},
 	{regexp.MustCompile(`^role "(.*)" has (\d+) members; .*`), `rolę "$1" ma $2 os. – żeby ją usunąć i im odebrać, dodaj --force`},
 	{regexp.MustCompile(`^a directory group named "(.*)" already exists$`), `w katalogu jest już grupa "$1" – wybierz inną nazwę`},
+	{regexp.MustCompile(`^active directory test failed: certificate of (.*) was issued by "(.*)", which is not trusted.*`), `certyfikat kontrolera $1 wystawiło CA „$2”, któremu AdminAxis nie ufa – podaj plik certyfikatu tego CA (--ca-cert)`},
+	{regexp.MustCompile(`^active directory test failed: certificate of (.*) is for (.*), not "(.*)".*`), `certyfikat kontrolera $1 jest wystawiony na $2, a nie na „$3” – podaj tę nazwę w --server-name`},
+	{regexp.MustCompile(`^active directory test failed: service account login refused.*`), `kontroler odrzucił logowanie konta serwisowego – sprawdź --bind-user i hasło`},
+	{regexp.MustCompile(`^active directory test failed: start branch "(.*)" not found$`), `nie ma gałęzi startowej „$1” – sprawdź --base`},
+	{regexp.MustCompile(`^active directory test failed: cannot connect to (.*) \(LDAPS\): (.*)`), `nie mogę połączyć się z kontrolerem $1 przez LDAPS (port 636): $2`},
+	{regexp.MustCompile(`^active directory test failed: (.*)`), `test połączenia z Active Directory nie powiódł się: $1`},
+	{regexp.MustCompile(`^active directory: start branch must be a DN.*`), `gałąź startowa musi być w postaci DN, np. "OU=Biuro,DC=firma,DC=lan"`},
+	{regexp.MustCompile(`^active directory: service account and its password are required$`), `podaj konto serwisowe (--bind-user) i jego hasło`},
+	{regexp.MustCompile(`^active directory: (.*)`), `Active Directory: $1`},
 	{regexp.MustCompile(`^username and password are required$`), `podaj login i hasło`},
 }
 

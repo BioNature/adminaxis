@@ -23,7 +23,7 @@ Serwer Proxmox (host) – bez zmian
 - **k3s** to lekki Kubernetes. AdminAxis od początku działa na nim, żeby później nie przenosić usług pod działającą firmą.
 - **Control Plane** to jeden plik `adminaxis` uruchamiany przez systemd **obok** k3s, nie w nim – bo to on będzie instalował i naprawiał k3s.
 - **Baza danych PostgreSQL** powstaje przy każdej instalacji. Na razie trzyma sesje logowania (restart AdminAxis albo całej VM nikogo nie wylogowuje); później role, uprawnienia i dane modułów.
-- **Wewnętrzny OpenLDAP** powstaje przy każdej instalacji. Są w nim konta użytkowników i **konto 0** (`admin`) – pierwszy administrator. Później będzie można dołączyć Active Directory albo zewnętrzny LDAP, ale konto 0 zawsze zostaje w wewnętrznym katalogu, więc awaria AD nie odetnie dostępu do AdminAxis.
+- **Wewnętrzny OpenLDAP** powstaje przy każdej instalacji. Są w nim konta użytkowników i **konto 0** (`admin`) – pierwszy administrator. Można zamiast tego dołączyć Active Directory (tryb 2; zewnętrzny LDAP wkrótce), ale konto 0 zawsze zostaje w wewnętrznym katalogu, więc awaria AD nie odetnie dostępu do AdminAxis.
 
 > Kontenery LXC nie są obsługiwane – k3s wymagałby w nich zmian w jądrze i konfiguracji hosta Proxmox. Instalator uruchomiony w kontenerze zatrzyma się z komunikatem.
 
@@ -146,7 +146,7 @@ Otworzy się **konsola AdminAxis**. Za pierwszym razem zapyta o login (Enter = `
 | Tryb | Kiedy | Polecenie |
 |---|---|---|
 | 1. wewnętrzna baza OpenLDAP | **start od zera** – firma nie ma katalogu użytkowników | `directory setup internal` |
-| 2. konto 0 + Active Directory | dołączenie do istniejącej domeny Windows | wkrótce |
+| 2. konto 0 + Active Directory | dołączenie do istniejącej domeny Windows | `directory setup ad …` (niżej) |
 | 3. konto 0 + zewnętrzny OpenLDAP | dołączenie do istniejącego katalogu Linux | wkrótce |
 
 Wyboru dokonuje się **raz**. Konto 0 działa zawsze, w każdym trybie. Przykład dla trybu 1:
@@ -167,6 +167,47 @@ admin  Konto 0 (administrator)  -       SuperAdmin (konto 0)  2026-12-17 15:12
 jan    Jan Kowalski             -       AAAdmin               2026-12-17 15:14
 adminaxis> exit
 ```
+
+### Tryb 2 – Active Directory
+
+AdminAxis **tylko czyta** AD (nie zakłada kont, nie zmienia haseł ani grup) i łączy się wyłącznie przez **LDAPS** (port 636).
+
+**Co przygotowuje administrator domeny:**
+
+1. **Konto serwisowe**, np. `svc-adminaxis` – zwykły użytkownik domeny, bez żadnych grup administracyjnych, z hasłem bez wygasania. AdminAxis loguje się nim tylko po to, żeby wyszukiwać osoby i grupy.
+2. **Gałąź startową** (OU), np. `OU=Biuro,OU=Firma,DC=firma,DC=lan`. AdminAxis widzi wyłącznie konta i grupy w niej i niżej – wszystko powyżej (np. zarząd, administratorzy domeny) jest dla niego niewidoczne.
+3. **Grupy ról** w gałęzi startowej, nazwane jak role AdminAxis (liczy się nazwa „sprzed Windows 2000”, czyli `sAMAccountName`), np. `AAAdmin`. Do grupy można dodać osoby albo inne grupy – członkostwo zagnieżdżone też się liczy.
+4. **Certyfikat CA**, które wystawiło certyfikat kontrolera (LDAPS). Przy AD CS (PowerShell na kontrolerze, jako administrator):
+   ```powershell
+   certutil -ca.cert C:\firma-ca.cer
+   certutil -encode C:\firma-ca.cer C:\firma-ca.crt
+   ```
+   Plik `firma-ca.crt` skopiuj na serwer AdminAxis.
+
+**Podłączenie** (jako konto 0, w konsoli):
+
+```
+adminaxis> directory setup ad --address ADRES-KONTROLERA --server-name DC01.firma.lan --base "OU=Biuro,OU=Firma,DC=firma,DC=lan" --bind-user svc-adminaxis@firma.lan --ca-cert firma-ca.crt
+Hasło konta svc-adminaxis@firma.lan (Enter = bez zmian):
+Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.
+Połączenie:        OK, kont w gałęzi startowej: 8
+Grupy ról w AD:    AAAdmin
+Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NAZWA
+```
+
+- `--server-name` to nazwa z certyfikatu kontrolera; potrzebna, gdy `--address` to adres IP (certyfikaty kontrolerów zwykle nie zawierają IP).
+- **Przed zapisaniem** AdminAxis sprawdza certyfikat, konto serwisowe i gałąź startową, a w razie problemu mówi wprost, co poprawić (np. „certyfikat jest wystawiony na DC01.firma.lan, a nie na …”).
+- Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
+
+**Logowanie i role w trybie 2:**
+
+- Login to sama nazwa z AD (`jan.kowalski`), bez domeny (`FIRMA\jan` i `jan@firma.lan` nie zadziałają). Hasło sprawdza AD.
+- `admin` jest zawsze kontem 0 – konto `admin` z AD nie może się zalogować.
+- Rola działa, gdy jest **zdefiniowana** w AdminAxis (`roles create`) **i** w gałęzi startowej istnieje grupa o tej nazwie. `roles list` pokazuje rolę bez grupy jako „brak grupy w katalogu!”, a `directory status` – grupy `AA…` bez definicji roli.
+- Zmiana grup w AD dociera do zalogowanych osób w ciągu **najwyżej minuty**; odebranie ostatniej roli albo wyłączenie konta kończy sesję.
+- Konta wyłączone, zablokowane i z wymuszoną zmianą hasła dostają czytelny komunikat (np. „hasło trzeba najpierw zmienić w domenie”).
+- Konta i grupy zakłada się w AD – `users create` i `users set-roles` są w trybie 2 niedostępne.
+- Gdy AD nie odpowiada, konto 0 dalej działa; `directory status` pokazuje, co jest nie tak.
 
 Na koniec sprawdź klaster:
 

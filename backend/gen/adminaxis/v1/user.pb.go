@@ -44,8 +44,10 @@ type User struct {
 	// Directory groups with the "AA" prefix that have no role definition in
 	// AdminAxis yet. They grant nothing; shown as a warning.
 	UndefinedRoleGroups []string `protobuf:"bytes,7,rep,name=undefined_role_groups,json=undefinedRoleGroups,proto3" json:"undefined_role_groups,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Disabled in the user directory: visible, but cannot log in.
+	Disabled      bool `protobuf:"varint,8,opt,name=disabled,proto3" json:"disabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *User) Reset() {
@@ -125,6 +127,13 @@ func (x *User) GetUndefinedRoleGroups() []string {
 		return x.UndefinedRoleGroups
 	}
 	return nil
+}
+
+func (x *User) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
 }
 
 type ListUsersRequest struct {
@@ -521,7 +530,7 @@ var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x02\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa1\x02\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -530,7 +539,8 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"createTime\x12\x14\n" +
 	"\x05roles\x18\x05 \x03(\tR\x05roles\x12!\n" +
 	"\faccount_zero\x18\x06 \x01(\bR\vaccountZero\x122\n" +
-	"\x15undefined_role_groups\x18\a \x03(\tR\x13undefinedRoleGroups\"\x12\n" +
+	"\x15undefined_role_groups\x18\a \x03(\tR\x13undefinedRoleGroups\x12\x1a\n" +
+	"\bdisabled\x18\b \x01(\bR\bdisabled\"\x12\n" +
 	"\x10ListUsersRequest\"=\n" +
 	"\x11ListUsersResponse\x12(\n" +
 	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\",\n" +

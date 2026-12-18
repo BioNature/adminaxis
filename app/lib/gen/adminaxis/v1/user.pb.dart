@@ -29,6 +29,7 @@ class User extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? roles,
     $core.bool? accountZero,
     $core.Iterable<$core.String>? undefinedRoleGroups,
+    $core.bool? disabled,
   }) {
     final result = User._();
     if (username != null) result.username = username;
@@ -39,6 +40,7 @@ class User extends $pb.GeneratedMessage {
     if (accountZero != null) result.accountZero = accountZero;
     if (undefinedRoleGroups != null)
       result.undefinedRoleGroups.addAll(undefinedRoleGroups);
+    if (disabled != null) result.disabled = disabled;
     return result;
   }
 
@@ -63,6 +65,7 @@ class User extends $pb.GeneratedMessage {
     ..pPS(5, _omitFieldNames ? '' : 'roles')
     ..aOB(6, _omitFieldNames ? '' : 'accountZero')
     ..pPS(7, _omitFieldNames ? '' : 'undefinedRoleGroups')
+    ..aOB(8, _omitFieldNames ? '' : 'disabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -149,6 +152,16 @@ class User extends $pb.GeneratedMessage {
   /// AdminAxis yet. They grant nothing; shown as a warning.
   @$pb.TagNumber(7)
   $pb.PbList<$core.String> get undefinedRoleGroups => $_getList(6);
+
+  /// Disabled in the user directory: visible, but cannot log in.
+  @$pb.TagNumber(8)
+  $core.bool get disabled => $_getBF(7);
+  @$pb.TagNumber(8)
+  set disabled($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDisabled() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDisabled() => $_clearField(8);
 }
 
 class ListUsersRequest extends $pb.GeneratedMessage {

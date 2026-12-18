@@ -83,6 +83,7 @@ const Role$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'updateTime'
     },
+    {'1': 'group_exists', '3': 9, '4': 1, '5': 8, '10': 'groupExists'},
   ],
 };
 
@@ -93,7 +94,8 @@ final $typed_data.Uint8List roleDescriptor = $convert.base64Decode(
     'bnMYBCABKAhSDmFsbFBlcm1pc3Npb25zEhgKB2J1aWx0aW4YBSABKAhSB2J1aWx0aW4SIQoMbW'
     'VtYmVyX2NvdW50GAYgASgFUgttZW1iZXJDb3VudBI7CgtjcmVhdGVfdGltZRgHIAEoCzIaLmdv'
     'b2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmNyZWF0ZVRpbWUSOwoLdXBkYXRlX3RpbWUYCCABKA'
-    'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgp1cGRhdGVUaW1l');
+    'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgp1cGRhdGVUaW1lEiEKDGdyb3VwX2V4aXN0'
+    'cxgJIAEoCFILZ3JvdXBFeGlzdHM=');
 
 @$core.Deprecated('Use listPermissionsRequestDescriptor instead')
 const ListPermissionsRequest$json = {

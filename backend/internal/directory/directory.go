@@ -19,6 +19,16 @@ var (
 	// ErrInvalidCredentials is returned by Authenticate for an unknown user
 	// and for a wrong password alike.
 	ErrInvalidCredentials = errors.New("directory: invalid username or password")
+	// ErrAccountDisabled, ErrAccountLocked and ErrPasswordMustChange are
+	// returned by Authenticate when the external directory refuses a login
+	// for that reason (Active Directory reports them only after checking
+	// the password, except for a locked account).
+	ErrAccountDisabled    = errors.New("directory: account disabled")
+	ErrAccountLocked      = errors.New("directory: account locked")
+	ErrPasswordMustChange = errors.New("directory: password must be changed")
+	// ErrReadOnly is returned by changes to an external directory, which
+	// AdminAxis only reads for now.
+	ErrReadOnly = errors.New("directory: read-only")
 )
 
 // User is a user account as stored in the directory.
@@ -35,7 +45,12 @@ type User struct {
 	Groups []string
 	// AccountZero marks the built-in administrator of the internal directory.
 	AccountZero bool
-	CreatedAt   time.Time
+	// ID is the account's permanent identifier in an external directory
+	// (objectGUID in Active Directory); empty in the internal one.
+	ID string
+	// Disabled accounts are visible but cannot log in.
+	Disabled  bool
+	CreatedAt time.Time
 }
 
 // Directory is a store of user accounts.

@@ -159,7 +159,12 @@ type Role struct {
 	// Output only.
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// Output only.
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	// Output only. With an external directory: whether a group with the
+	// role's name exists in the start branch (it must be created there by the
+	// directory's administrator). Always true in mode 1, where AdminAxis
+	// manages the groups.
+	GroupExists   bool `protobuf:"varint,9,opt,name=group_exists,json=groupExists,proto3" json:"group_exists,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -248,6 +253,13 @@ func (x *Role) GetUpdateTime() *timestamppb.Timestamp {
 		return x.UpdateTime
 	}
 	return nil
+}
+
+func (x *Role) GetGroupExists() bool {
+	if x != nil {
+		return x.GroupExists
+	}
+	return false
 }
 
 type ListPermissionsRequest struct {
@@ -797,7 +809,7 @@ const file_adminaxis_v1_role_proto_rawDesc = "" +
 	"\n" +
 	"Permission\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xbe\x02\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xe1\x02\n" +
 	"\x04Role\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
@@ -808,7 +820,8 @@ const file_adminaxis_v1_role_proto_rawDesc = "" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12;\n" +
 	"\vupdate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"updateTime\"\x18\n" +
+	"updateTime\x12!\n" +
+	"\fgroup_exists\x18\t \x01(\bR\vgroupExists\"\x18\n" +
 	"\x16ListPermissionsRequest\"I\n" +
 	"\x17ListPermissionsResponse\x12.\n" +
 	"\amodules\x18\x01 \x03(\v2\x14.adminaxis.v1.ModuleR\amodules\"\x12\n" +

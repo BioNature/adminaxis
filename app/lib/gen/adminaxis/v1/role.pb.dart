@@ -178,6 +178,7 @@ class Role extends $pb.GeneratedMessage {
     $core.int? memberCount,
     $0.Timestamp? createTime,
     $0.Timestamp? updateTime,
+    $core.bool? groupExists,
   }) {
     final result = Role._();
     if (name != null) result.name = name;
@@ -188,6 +189,7 @@ class Role extends $pb.GeneratedMessage {
     if (memberCount != null) result.memberCount = memberCount;
     if (createTime != null) result.createTime = createTime;
     if (updateTime != null) result.updateTime = updateTime;
+    if (groupExists != null) result.groupExists = groupExists;
     return result;
   }
 
@@ -214,6 +216,7 @@ class Role extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'updateTime',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(9, _omitFieldNames ? '' : 'groupExists')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -314,6 +317,19 @@ class Role extends $pb.GeneratedMessage {
   void clearUpdateTime() => $_clearField(8);
   @$pb.TagNumber(8)
   $0.Timestamp ensureUpdateTime() => $_ensure(7);
+
+  /// Output only. With an external directory: whether a group with the
+  /// role's name exists in the start branch (it must be created there by the
+  /// directory's administrator). Always true in mode 1, where AdminAxis
+  /// manages the groups.
+  @$pb.TagNumber(9)
+  $core.bool get groupExists => $_getBF(8);
+  @$pb.TagNumber(9)
+  set groupExists($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasGroupExists() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearGroupExists() => $_clearField(9);
 }
 
 class ListPermissionsRequest extends $pb.GeneratedMessage {

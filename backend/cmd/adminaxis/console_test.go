@@ -46,7 +46,7 @@ func TestCompleter(t *testing.T) {
 		{"us", "", []string{"users "}},
 		{"users ", "users ", []string{"create ", "list ", "set-roles "}},
 		{"users l", "users ", []string{"list "}},
-		{"directory setup ", "directory setup ", []string{"internal "}},
+		{"directory setup ", "directory setup ", []string{"ad ", "internal "}},
 		{"users create jan --r", "users create jan ", []string{"--role "}},
 		{"lo", "", []string{"login ", "logout "}},
 		{"login --s", "login ", []string{"--server "}},
