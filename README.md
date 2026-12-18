@@ -12,7 +12,7 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   user.proto            UserService: ListUsers, GetUser, CreateUser, UpdateUserRoles
   directory.proto       DirectoryService: wybór trybu bazy użytkowników
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
-app/                  Flutter: panel webowy (logowanie, menu, Moje konto, źródło kont / AD) – cienki klient API
+app/                  Flutter: panel webowy (logowanie, menu, Moje konto, Użytkownicy: konta i role, źródło kont / AD) – cienki klient API
   lib/gen/              wygenerowane przez `buf generate` – nie edytować
   fonts/                Sora i Chakra Petch (SIL OFL 1.1), hostowane lokalnie
 scripts/build-panel.sh  buduje panel i kładzie go w backend/internal/webui/dist

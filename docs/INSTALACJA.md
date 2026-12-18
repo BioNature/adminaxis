@@ -4,7 +4,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 
 **Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
-> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” i wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
+> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” oraz „Użytkownicy”: listę kont z nadawaniem ról i wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
 
 ---
 
@@ -191,7 +191,7 @@ AdminAxis łączy się z AD wyłącznie przez **LDAPS** (port 636). Domyślnie t
    ```
    Skrypt daje kontu serwisowemu prawa **tylko w gałęzi startowej** (zakładanie i usuwanie kont, zmiana ich danych i stanu, reset hasła, członkostwo w grupach gałęzi) i zakłada brakującą grupę `AAAdmin`. Konto serwisowe nadal nie należy do żadnej grupy administracyjnej. Konta chronione przez AD (administratorzy domeny) i tak są poza zasięgiem. Odebranie praw: ten sam skrypt z `-Remove`. Wynik widać w `directory-services status` („Zapis kont: tak”).
 
-**Podłączenie w panelu** (jako konto 0): kafelek **Użytkownicy** → „Podłącz Active Directory” → wypełnij adres kontrolera, nazwę z certyfikatu, plik certyfikatu CA (przycisk „Wybierz plik”), konto serwisowe i gałąź startową → **Sprawdź połączenie**. Test niczego nie zapisuje; pokazuje liczbę kont w gałęzi, czy AdminAxis może zapisywać konta i które grupy ról są w AD. Dopiero potem **Zapisz i włącz** (wybór trybu jest jednorazowy). Ten sam kafelek pokazuje później stan połączenia i pozwala zmienić ustawienia (np. nowe hasło konta serwisowego; puste pole hasła i brak nowego pliku CA zostawiają zapisane).
+**Podłączenie w panelu** (jako konto 0): kafelek **Użytkownicy** → zakładka **Źródło kont** → „Podłącz Active Directory” → wypełnij adres kontrolera, nazwę z certyfikatu, plik certyfikatu CA (przycisk „Wybierz plik”), konto serwisowe i gałąź startową → **Sprawdź połączenie**. Test niczego nie zapisuje; pokazuje liczbę kont w gałęzi, czy AdminAxis może zapisywać konta i które grupy ról są w AD. Dopiero potem **Zapisz i włącz** (wybór trybu jest jednorazowy). Ten sam kafelek pokazuje później stan połączenia i pozwala zmienić ustawienia (np. nowe hasło konta serwisowego; puste pole hasła i brak nowego pliku CA zostawiają zapisane).
 
 **Podłączenie w konsoli** (jako konto 0):
 
@@ -402,7 +402,7 @@ Po restarcie VM AdminAxis czeka na bazę (zwykle ok. 30–40 s od startu systemu
 
 ### Panel webowy
 
-W przeglądarce: `https://<adres-VM>:8443/`. Przeglądarka ostrzeże o certyfikacie (jest na razie samopodpisany, docelowo wyda go step-ca) – można go zaakceptować albo dodać `adminaxis-ca.pem` (niżej) do zaufanych. Logujesz się tym samym loginem i hasłem co w konsoli. Na razie panel ma ekran logowania, zmianę hasła tymczasowego i „Moje konto”; resztę robi się w konsoli.
+W przeglądarce: `https://<adres-VM>:8443/`. Przeglądarka ostrzeże o certyfikacie (jest na razie samopodpisany, docelowo wyda go step-ca) – można go zaakceptować albo dodać `adminaxis-ca.pem` (niżej) do zaufanych. Logujesz się tym samym loginem i hasłem co w konsoli. Na razie panel ma ekran logowania, zmianę hasła tymczasowego, „Moje konto” i „Użytkownicy” (lista kont, role, źródło kont); zakładanie, zmianę i wyłączanie kont robi się na razie w konsoli.
 
 ### Dostęp z innego komputera w sieci
 

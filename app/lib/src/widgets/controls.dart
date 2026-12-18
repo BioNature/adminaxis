@@ -347,3 +347,127 @@ class AaSuccess extends StatelessWidget {
     );
   }
 }
+
+/// Tab bar (docs/design/do-dodania-w-ksiedze-znaku.md, item 4): the active
+/// tab is a parallelogram in the "selected" pattern (accent at 14 % with
+/// accent text); the others are plain text. A line under the bar.
+class AaTabs extends StatelessWidget {
+  const AaTabs({super.key, required this.tabs, required this.selected, required this.onSelect});
+
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.line)),
+      ),
+      child: Wrap(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Semantics(
+              button: true,
+              selected: i == selected,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => onSelect(i),
+                  child: ClipPath(
+                    clipper: const SlantClipper(cutLeft: 8, cutRight: 8),
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      color: i == selected ? p.acc.withValues(alpha: 0.14) : null,
+                      child: Align(
+                        widthFactor: 1,
+                        child: Text(
+                          tabs[i].toUpperCase(),
+                          style: TextStyle(
+                            fontFamily: display,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            letterSpacing: 1.2,
+                            color: i == selected ? p.acc : p.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Check box with a label and an optional note under it. A null onChanged
+/// shows it as unavailable.
+class AaCheck extends StatelessWidget {
+  const AaCheck({super.key, required this.value, required this.label, this.note, this.onChanged});
+
+  final bool value;
+  final String label;
+  final String? note;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final enabled = onChanged != null;
+    final box = Container(
+      width: 18,
+      height: 18,
+      margin: const EdgeInsets.only(top: 1),
+      decoration: BoxDecoration(
+        color: value ? AaPalette.primary : p.field,
+        border: Border.all(color: value ? AaPalette.primary : AaPalette.fieldOutline),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: value
+          ? const Center(child: LineIconView(LineIcon.check, size: 14, color: Color(0xFFFFFFFF), stroke: 2.6))
+          : null,
+    );
+    return Semantics(
+      checked: value,
+      enabled: enabled,
+      label: label,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: GestureDetector(
+          onTap: enabled ? () => onChanged!(!value) : null,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.5,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  box,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label, style: AaText.value(p).copyWith(fontWeight: FontWeight.w600)),
+                        if (note != null) ...[
+                          const SizedBox(height: 2),
+                          Text(note!, style: AaText.label(p).copyWith(fontSize: 12)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

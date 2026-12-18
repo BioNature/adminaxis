@@ -6,6 +6,9 @@ import '../gen/adminaxis/v1/user.pb.dart';
 class Perm {
   static const selfEditMobile = 'self.edit_mobile';
   static const selfRequestChanges = 'self.request_changes';
+  static const usersView = 'users.view';
+  static const usersSetRoles = 'users.set_roles';
+  static const rolesView = 'roles.view';
 }
 
 /// The person logged in: their account and what they may do.

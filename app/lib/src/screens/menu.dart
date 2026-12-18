@@ -17,8 +17,9 @@ class MenuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = <Widget>[
-      // Choosing and connecting the user directory is SuperAdmin's (account 0).
-      if (me.user.accountZero) MenuTile(title: 'Użytkownicy', icon: LineIcon.users, onTap: onOpenDirectory),
+      // Accounts and roles (users.view); account 0 also chooses the source.
+      if (me.user.accountZero || me.may(Perm.usersView))
+        MenuTile(title: 'Użytkownicy', icon: LineIcon.users, onTap: onOpenDirectory),
       MenuTile(title: 'Moje konto', icon: LineIcon.user, onTap: onOpenAccount),
     ];
     final side = sidePadding(context);

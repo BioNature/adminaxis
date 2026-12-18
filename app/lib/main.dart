@@ -6,7 +6,7 @@ import 'gen/adminaxis/v1/auth.pb.dart';
 import 'src/api.dart';
 import 'src/session.dart';
 import 'src/screens/account.dart';
-import 'src/screens/directory.dart';
+import 'src/screens/users.dart';
 import 'src/screens/login.dart';
 import 'src/screens/menu.dart';
 import 'src/screens/set_password.dart';
@@ -170,8 +170,9 @@ class _PanelAppState extends State<PanelApp> {
                   onOpenAccount: () => setState(() => _page = _Page.account),
                   onOpenDirectory: () => setState(() => _page = _Page.directory),
                 ),
-                _Page.directory => DirectoryScreen(
+                _Page.directory => UsersScreen(
                   api: widget.api,
+                  me: me,
                   onSessionExpired: _sessionExpired,
                   onBack: () => setState(() => _page = _Page.menu),
                 ),

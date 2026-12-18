@@ -4,29 +4,31 @@ import '../../gen/adminaxis/v1/directory.pb.dart';
 import '../api.dart';
 import '../file_pick.dart';
 import '../theme.dart';
-import '../widgets/brand.dart';
 import '../widgets/chrome.dart';
 import '../widgets/controls.dart';
 import '../widgets/icons.dart';
 
-/// "Użytkownicy" for SuperAdmin (account 0): where the accounts come from.
-/// Not configured: choose the built-in directory or Active Directory (the
-/// mode is chosen once). Active Directory: the connection, tested before it
-/// is saved (ConfigureDirectory with validate_only), and its state later.
-class DirectoryScreen extends StatefulWidget {
-  const DirectoryScreen({super.key, required this.api, required this.onSessionExpired, required this.onBack});
+/// Tab "Źródło kont" of "Użytkownicy", for SuperAdmin (account 0): where the
+/// accounts come from. Not configured: choose the built-in directory or
+/// Active Directory (the mode is chosen once). Active Directory: the
+/// connection, tested before it is saved (ConfigureDirectory with
+/// validate_only), and its state later.
+class DirectorySection extends StatefulWidget {
+  const DirectorySection({super.key, required this.api, required this.onSessionExpired, required this.onConfigured});
 
   final Api api;
   final VoidCallback onSessionExpired;
-  final VoidCallback onBack;
+
+  /// Called after a mode was saved.
+  final ValueChanged<DirectorySettings> onConfigured;
 
   @override
-  State<DirectoryScreen> createState() => _DirectoryScreenState();
+  State<DirectorySection> createState() => _DirectorySectionState();
 }
 
 enum _View { overview, adForm }
 
-class _DirectoryScreenState extends State<DirectoryScreen> {
+class _DirectorySectionState extends State<DirectorySection> {
   DirectorySettings? _settings;
   DirectoryCheck? _check;
   String? _loadError;
@@ -68,12 +70,12 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
       _check = res.hasCheck_2() ? res.check_2 : null;
       _view = _View.overview;
     });
+    widget.onConfigured(res.settings);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
-    final side = sidePadding(context);
     final st = _settings;
     Widget body;
     if (_loading && st == null) {
@@ -108,8 +110,8 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
         DirectoryMode.DIRECTORY_MODE_INTERNAL => Panel(
           title: 'Źródło kont',
           child: Text(
-            'Konta są w wbudowanym katalogu AdminAxis (tryb 1). Zakłada się je w konsoli: users create '
-            '(w panelu wkrótce).',
+            'Konta są w wbudowanym katalogu AdminAxis (tryb 1). Lista kont i role: zakładka „Konta”. '
+            'Zakładanie kont na razie w konsoli: users create.',
             style: AaText.body(p),
           ),
         ),
@@ -120,35 +122,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
       };
     }
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(side, 24, side, 48),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1240),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  AaIconButton(icon: LineIcon.back, tooltip: 'Menu główne', onPressed: widget.onBack),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const AccentBar(),
-                      const SizedBox(height: 8),
-                      Semantics(header: true, child: Text('Użytkownicy', style: AaText.h1(p))),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              body,
-            ],
-          ),
-        ),
-      ),
-    );
+    return body;
   }
 }
 

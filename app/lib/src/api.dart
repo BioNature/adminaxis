@@ -5,6 +5,7 @@ import 'package:connectrpc/protocol/connect.dart' as protocol;
 import '../gen/adminaxis/v1/auth.connect.client.dart';
 import '../gen/adminaxis/v1/change_request.connect.client.dart';
 import '../gen/adminaxis/v1/directory.connect.client.dart';
+import '../gen/adminaxis/v1/role.connect.client.dart';
 import '../gen/adminaxis/v1/user.connect.client.dart';
 import 'http_io.dart' if (dart.library.js_interop) 'http_web.dart' as http;
 
@@ -25,6 +26,7 @@ class Api {
   UserServiceClient get users => UserServiceClient(_transport);
   ChangeRequestServiceClient get requests => ChangeRequestServiceClient(_transport);
   DirectoryServiceClient get directory => DirectoryServiceClient(_transport);
+  RoleServiceClient get roles => RoleServiceClient(_transport);
 }
 
 /// Server message for a temporary password (Login → failed_precondition).

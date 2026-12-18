@@ -192,7 +192,9 @@ Do sprawdzenia:
 - konto z hasłem tymczasowym (`users create` / `users reset-password`): panel prosi o własne hasło, pokazuje wymagania domeny i od razu loguje;
 - odświeżenie strony (F5) – sesja zostaje; ikona w prawym górnym rogu wylogowuje;
 - kafelek **Moje konto**: dane, zmiana komórki, zmiana hasła, zgłoszenie zmiany imienia/nazwiska/stanowiska i jego wycofanie; zatwierdzenie w konsoli (`users approve NR`) widać w panelu po odświeżeniu;
-- kafelek **Użytkownicy** (tylko konto 0 – `admin`): przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
+- kafelek **Użytkownicy** – widzi go konto 0 i każdy z uprawnieniem „Przeglądanie kont” (`users.view`):
+  - zakładka **Konta**: lista z wyszukiwaniem, stany (wyłączone, hasło tymczasowe, bez roli); kliknięcie osoby – jej dane i role; pola wyboru ról i „Zapisz role” (uprawnienie `users.set_roles`); AAAdmin nadaje i odbiera tylko konto 0 (u innych pole jest zablokowane z wyjaśnieniem); zmianę widać w konsoli: `users list`;
+  - zakładka **Źródło kont** (tylko konto 0 – `admin`): przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
 
 ## 9. Z innego komputera w LAN (opcjonalnie)
 
