@@ -277,15 +277,22 @@ class _AccountsTabState extends State<_AccountsTab> {
           if (_error != null) AaError(_error!),
           if (_loading && _users.isEmpty) Text('Wczytywanie…', style: AaText.body(p)),
           if (!_loading || _users.isNotEmpty) ...[
-            Text(
-              _search.text.trim().isEmpty
-                  ? 'Kont: ${_users.length}'
-                  : 'Znaleziono: ${visible.length} z ${_users.length}',
-              style: AaText.label(p),
-            ),
-            const SizedBox(height: 8),
+            const _HeaderRow(),
             for (final u in visible)
               _UserRow(user: u, selected: u.username == _selected, onTap: () => _select(u.username)),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.only(top: 12),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: Text(
+                _search.text.trim().isEmpty
+                    ? 'Kont: ${_users.length}'
+                    : 'Znaleziono: ${visible.length} z ${_users.length}',
+                style: AaText.label(p),
+              ),
+            ),
           ],
         ],
       ),
@@ -336,6 +343,35 @@ class _AccountsTabState extends State<_AccountsTab> {
   }
 }
 
+/// Column names over the list; the same widths as _UserRow. On narrow
+/// rows (one column) there are none.
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final style = AaText.label(p).copyWith(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.4);
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth - 24 < _UserRow.wide) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          child: Row(
+            children: [
+              Expanded(flex: 4, child: Text('Osoba', style: style)),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: Text('Stanowisko · dział', style: style)),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: Text('Role', style: style)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// States worth seeing at a glance, as pills.
 List<Widget> _statePills(User u, AaPalette p) => [
   if (u.accountZero) StatusPill(text: 'konto 0', color: p.acc),
@@ -346,6 +382,9 @@ List<Widget> _statePills(User u, AaPalette p) => [
 
 class _UserRow extends StatefulWidget {
   const _UserRow({required this.user, required this.selected, required this.onTap});
+
+  /// Narrower rows show one column.
+  static const double wide = 560;
 
   final User user;
   final bool selected;
@@ -409,7 +448,7 @@ class _UserRowState extends State<_UserRow> {
                     if (roles.isEmpty) Text('—', style: AaText.label(p)),
                   ],
                 );
-                if (box.maxWidth < 560) {
+                if (box.maxWidth < _UserRow.wide) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [who, const SizedBox(height: 8), roleWrap],
