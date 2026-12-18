@@ -13,7 +13,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/db"
+	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
@@ -168,6 +170,7 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 	}
 
 	testRoles(t, pool)
+	testAccounts(t, pool)
 
 	// Wrong CA or wrong password: refused; never a fallback without TLS.
 	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
@@ -198,8 +201,9 @@ func testRoles(t *testing.T, pool *pgxpool.Pool) {
 	ctx := t.Context()
 	roles := db.NewRoles(pool)
 	list, err := roles.List(ctx)
-	if err != nil || len(list) != 1 || list[0].Name != rbac.AdminRole || !list[0].AllPermissions || !list[0].Builtin {
-		t.Fatalf("roles after migration = %+v, %v; want only built-in AAAdmin", list, err)
+	if err != nil || len(list) != 2 || list[0].Name != rbac.AdminRole || !list[0].AllPermissions || !list[0].Builtin ||
+		list[1].Name != rbac.UserRole || !list[1].Builtin || list[1].AllPermissions || !slices.Equal(list[1].Permissions, []string{rbac.SelfMobile}) {
+		t.Fatalf("roles after migration = %+v, %v; want built-in AAAdmin and AAUser", list, err)
 	}
 	reg := rbac.Role{Name: "AARegistrar", Description: "Sekretariat", Permissions: []string{rbac.UsersView, rbac.UsersCreate}}
 	if err := roles.Create(ctx, reg); err != nil {
@@ -242,8 +246,50 @@ func testRoles(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatalf("second delete: %v", err)
 	}
 	var orphans int
-	_ = pool.QueryRow(ctx, "SELECT count(*) FROM role_permissions").Scan(&orphans)
+	_ = pool.QueryRow(ctx, "SELECT count(*) FROM role_permissions WHERE role <> 'AAUser'").Scan(&orphans)
 	if orphans != 0 {
 		t.Errorf("%d permissions left after deleting the role", orphans)
+	}
+}
+
+func testAccounts(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	st := db.NewAccountStates(pool)
+	if err := st.SetState(ctx, "Jan", directory.AccountState{Disabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetState(ctx, "ewa", directory.AccountState{MustChangePassword: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetState(ctx, "jan", directory.AccountState{Disabled: true, MustChangePassword: true}); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.States(ctx)
+	if err != nil || len(all) != 2 || all["jan"] != (directory.AccountState{Disabled: true, MustChangePassword: true}) || !all["ewa"].MustChangePassword {
+		t.Fatalf("States = %v, %v", all, err)
+	}
+	if err := st.SetState(ctx, "ewa", directory.AccountState{}); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ = st.States(ctx); len(all) != 1 {
+		t.Fatalf("zero state not removed: %v", all)
+	}
+
+	log := db.NewAudit(pool)
+	for _, e := range []audit.Entry{
+		{Actor: "admin", Action: "user.create", Target: "jan", Details: "role: AAUser"},
+		{Actor: "admin", Action: "user.disable", Target: "Jan"},
+		{Actor: "ewa", Action: "self.update", Target: "ewa"},
+	} {
+		if err := log.Record(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := log.List(ctx, "jan", 0)
+	if err != nil || len(got) != 2 || got[0].Action != "user.disable" || got[1].Details != "role: AAUser" || got[0].At.IsZero() {
+		t.Fatalf("List(jan) = %+v, %v", got, err)
+	}
+	if got, _ = log.List(ctx, "", 1); len(got) != 1 || got[0].Actor != "ewa" {
+		t.Fatalf("List(all, 1) = %+v", got)
 	}
 }
