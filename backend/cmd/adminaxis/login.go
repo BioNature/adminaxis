@@ -67,6 +67,9 @@ func doLogin(ctx context.Context, serverURL, caCert, username, pw string) error 
 	if n := directoryNotice(ctx); n != "" {
 		fmt.Println(n)
 	}
+	if n := pendingNotice(ctx, res.GetPermissions()); n != "" {
+		fmt.Println(n)
+	}
 	return nil
 }
 

@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "adminaxis/v1/user.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// ChangeRequestService handles requests to change one's own data that need
+// approval (docs/architektura/plan-backendu.md, section 7, "Zarządzanie
+// kontami i samoobsługa"): given name, surname and job title. A person has
+// at most one pending request. Someone with users.approve_changes approves
+// it (the change is then written to the directory) or rejects it; nobody
+// decides on their own request.
+service ChangeRequestService {
+  // CreateChangeRequest submits a request for the caller's own account
+  // (permission self.request_changes).
+  rpc CreateChangeRequest(CreateChangeRequestRequest) returns (CreateChangeRequestResponse);
+  // ListChangeRequests returns requests, newest first: all of them for
+  // someone with users.approve_changes, otherwise only the caller's own.
+  rpc ListChangeRequests(ListChangeRequestsRequest) returns (ListChangeRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ApproveChangeRequest writes the change to the directory
+  // (users.approve_changes).
+  rpc ApproveChangeRequest(ApproveChangeRequestRequest) returns (ApproveChangeRequestResponse);
+  // RejectChangeRequest closes the request without a change
+  // (users.approve_changes).
+  rpc RejectChangeRequest(RejectChangeRequestRequest) returns (RejectChangeRequestResponse);
+  // CancelChangeRequest withdraws the caller's own pending request.
+  rpc CancelChangeRequest(CancelChangeRequestRequest) returns (CancelChangeRequestResponse);
+}
+
+enum ChangeRequestState {
+  CHANGE_REQUEST_STATE_UNSPECIFIED = 0;
+  CHANGE_REQUEST_STATE_PENDING = 1;
+  CHANGE_REQUEST_STATE_APPROVED = 2;
+  CHANGE_REQUEST_STATE_REJECTED = 3;
+  CHANGE_REQUEST_STATE_CANCELLED = 4;
+}
+
+// FieldChange is one field of a request.
+message FieldChange {
+  // "given_name", "surname" or "title".
+  string field = 1;
+  // The value when the request was made.
+  string old_value = 2;
+  string new_value = 3;
+}
+
+message ChangeRequest {
+  int64 id = 1;
+  // Whose data (the person who made the request).
+  string username = 2;
+  string display_name = 3;
+  repeated FieldChange changes = 4;
+  // The requester's note, e.g. "nazwisko po ślubie".
+  string comment = 5;
+  ChangeRequestState state = 6;
+  google.protobuf.Timestamp create_time = 7;
+  // Who approved or rejected it; empty while pending or cancelled.
+  string decided_by = 8;
+  google.protobuf.Timestamp decide_time = 9;
+  // The decision's note, e.g. why it was rejected.
+  string decision_comment = 10;
+}
+
+message CreateChangeRequestRequest {
+  // The new values; only the fields named in update_mask are read
+  // ("given_name", "surname", "title").
+  User user = 1;
+  google.protobuf.FieldMask update_mask = 2;
+  string comment = 3;
+}
+
+message CreateChangeRequestResponse {
+  ChangeRequest change_request = 1;
+}
+
+message ListChangeRequestsRequest {
+  // Only the caller's own requests (also for approvers).
+  bool mine = 1;
+  // Only requests in this state; unspecified: all.
+  ChangeRequestState state = 2;
+}
+
+message ListChangeRequestsResponse {
+  repeated ChangeRequest change_requests = 1;
+}
+
+message ApproveChangeRequestRequest {
+  int64 id = 1;
+  string comment = 2;
+}
+
+message ApproveChangeRequestResponse {
+  ChangeRequest change_request = 1;
+}
+
+message RejectChangeRequestRequest {
+  int64 id = 1;
+  // Why; shown to the requester.
+  string comment = 2;
+}
+
+message RejectChangeRequestResponse {
+  ChangeRequest change_request = 1;
+}
+
+message CancelChangeRequestRequest {
+  int64 id = 1;
+}
+
+message CancelChangeRequestResponse {
+  ChangeRequest change_request = 1;
+}

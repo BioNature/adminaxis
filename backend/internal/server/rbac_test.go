@@ -67,7 +67,7 @@ func TestBuiltinRoles(t *testing.T) {
 		t.Fatalf("roles = %v", list.GetRoles())
 	}
 	perms, err := rc.ListPermissions(t.Context(), &adminaxisv1.ListPermissionsRequest{})
-	if err != nil || perms.GetModules()[0].GetId() != "users" || len(perms.GetModules()[0].GetPermissions()) != 9 {
+	if err != nil || perms.GetModules()[0].GetId() != "users" || len(perms.GetModules()[0].GetPermissions()) != 10 {
 		t.Fatalf("ListPermissions = %v, %v", perms, err)
 	}
 	if r, err := rc.GetRole(t.Context(), &adminaxisv1.GetRoleRequest{Name: "superadmin"}); err != nil || r.GetRole().GetName() != rbac.SuperAdmin {

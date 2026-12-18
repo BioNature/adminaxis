@@ -15,6 +15,7 @@ import (
 
 	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
@@ -88,7 +89,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			}
 			defer closeDB()
 			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, AdminUser: admin,
-				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit,
+				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit, ChangeRequests: stores.requests,
 				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
@@ -220,6 +221,7 @@ type dbStores struct {
 	roles    rbac.Store
 	states   directory.StateStore
 	audit    audit.Log
+	requests changereq.Store
 }
 
 func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (dbStores, func(), error) {
@@ -258,5 +260,5 @@ func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *
 	}
 	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
 	return dbStores{sessions: db.NewSessions(pool, ttl), roles: db.NewRoles(pool),
-		states: db.NewAccountStates(pool), audit: db.NewAudit(pool)}, pool.Close, nil
+		states: db.NewAccountStates(pool), audit: db.NewAudit(pool), requests: db.NewChangeRequests(pool)}, pool.Close, nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -228,7 +229,33 @@ func (d *AD) UpdateUser(_ context.Context, username string, ch Changes) error {
 	if len(req.Changes) == 0 {
 		return nil
 	}
-	return adWriteError("change account", conn.Modify(req))
+	if err := adWriteError("change account", conn.Modify(req)); err != nil {
+		return err
+	}
+	// The entry's name (shown in "Active Directory Users and Computers")
+	// follows the display name.
+	if name, ok := ch[FieldDisplayName]; ok && name != "" {
+		d.rename(conn, e.DN, name, username)
+	}
+	return nil
+}
+
+// rename gives the entry the name cn; when another entry in the unit has
+// it, "cn (login)". A failure is only logged: the data has changed.
+func (d *AD) rename(conn *ldap.Conn, dn, cn, username string) {
+	parsed, err := ldap.ParseDN(dn)
+	if err != nil || len(parsed.RDNs) == 0 || strings.EqualFold(parsed.RDNs[0].Attributes[0].Value, cn) {
+		return
+	}
+	for _, name := range []string{cn, cn + " (" + username + ")"} {
+		err = conn.ModifyDN(ldap.NewModifyDNRequest(dn, "CN="+ldap.EscapeDN(name), true, ""))
+		if !ldap.IsErrorWithCode(err, ldap.LDAPResultEntryAlreadyExists) {
+			break
+		}
+	}
+	if err != nil {
+		slog.Warn("ad: entry not renamed after a name change", "dn", dn, "err", err)
+	}
 }
 
 func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool) error {

@@ -143,6 +143,7 @@ adminaxis users edit jan --title Księgowy    # zmiana danych osoby
 adminaxis users reset-password jan  # hasło tymczasowe (zmiana przy pierwszym logowaniu)
 adminaxis users disable jan         # wyłączenie; usunięcie: users remove jan (tylko wyłączone)
 adminaxis profile show              # moje konto; profile set-mobile, profile password
+adminaxis profile request --surname Kowalska   # zgłoszenie zmiany; zatwierdza: users approve NR
 adminaxis roles list                # role (SuperAdmin, AAAdmin i własne)
 adminaxis roles permissions         # uprawnienia do wyboru, według modułów
 adminaxis roles create AARegistrar --description "Sekretariat" --permission users.view,users.create

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/BioNature/adminaxis/backend/internal/audit"
+	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
@@ -171,6 +172,7 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 
 	testRoles(t, pool)
 	testAccounts(t, pool)
+	testChangeRequests(t, pool)
 
 	// Wrong CA or wrong password: refused; never a fallback without TLS.
 	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
@@ -202,7 +204,7 @@ func testRoles(t *testing.T, pool *pgxpool.Pool) {
 	roles := db.NewRoles(pool)
 	list, err := roles.List(ctx)
 	if err != nil || len(list) != 2 || list[0].Name != rbac.AdminRole || !list[0].AllPermissions || !list[0].Builtin ||
-		list[1].Name != rbac.UserRole || !list[1].Builtin || list[1].AllPermissions || !slices.Equal(list[1].Permissions, []string{rbac.SelfMobile}) {
+		list[1].Name != rbac.UserRole || !list[1].Builtin || list[1].AllPermissions || !slices.Equal(list[1].Permissions, []string{rbac.SelfMobile, rbac.SelfRequest}) {
 		t.Fatalf("roles after migration = %+v, %v; want built-in AAAdmin and AAUser", list, err)
 	}
 	reg := rbac.Role{Name: "AARegistrar", Description: "Sekretariat", Permissions: []string{rbac.UsersView, rbac.UsersCreate}}
@@ -291,5 +293,50 @@ func testAccounts(t *testing.T, pool *pgxpool.Pool) {
 	}
 	if got, _ = log.List(ctx, "", 1); len(got) != 1 || got[0].Actor != "ewa" {
 		t.Fatalf("List(all, 1) = %+v", got)
+	}
+}
+
+func testChangeRequests(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	st := db.NewChangeRequests(pool)
+	r, err := st.Create(ctx, changereq.Request{Username: "kasia", Comment: "po ślubie",
+		Changes: []changereq.Change{{Field: "surname", Old: "Nowak", New: "Kowalska"}}})
+	if err != nil || r.ID == 0 || r.State != changereq.Pending || r.Changes[0].New != "Kowalska" {
+		t.Fatalf("Create = %+v, %v", r, err)
+	}
+	if _, err := st.Create(ctx, changereq.Request{Username: "KASIA"}); !errors.Is(err, changereq.ErrPendingExists) {
+		t.Fatalf("second pending: %v", err)
+	}
+	closed, err := st.Close(ctx, r.ID, changereq.Approved, "jan", "OK")
+	if err != nil || closed.State != changereq.Approved || closed.DecidedBy != "jan" || closed.DecidedAt.IsZero() {
+		t.Fatalf("Close = %+v, %v", closed, err)
+	}
+	if _, err := st.Close(ctx, r.ID, changereq.Rejected, "jan", ""); !errors.Is(err, changereq.ErrNotPending) {
+		t.Fatalf("closing twice: %v", err)
+	}
+	if _, err := st.Close(ctx, 99999, changereq.Rejected, "jan", ""); !errors.Is(err, changereq.ErrNotFound) {
+		t.Fatalf("closing a missing one: %v", err)
+	}
+	if err := st.Reopen(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Get(ctx, r.ID); got.State != changereq.Pending || got.DecidedBy != "" || !got.DecidedAt.IsZero() {
+		t.Fatalf("after Reopen = %+v", got)
+	}
+	_, _ = st.Close(ctx, r.ID, changereq.Cancelled, "", "")
+	if _, err := st.Create(ctx, changereq.Request{Username: "kasia", Changes: []changereq.Change{{Field: "title", New: "Szefowa"}}}); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.List(ctx, changereq.Filter{Username: "Kasia"})
+	if err != nil || len(all) != 2 || all[0].Changes[0].Field != "title" {
+		t.Fatalf("List = %+v, %v", all, err)
+	}
+	if p, _ := st.List(ctx, changereq.Filter{State: changereq.Pending}); len(p) != 1 {
+		t.Fatalf("pending = %+v", p)
+	}
+	var perms []string
+	_ = pool.QueryRow(ctx, "SELECT array_agg(permission ORDER BY permission) FROM role_permissions WHERE role = 'AAUser'").Scan(&perms)
+	if !slices.Equal(perms, []string{rbac.SelfMobile, rbac.SelfRequest}) {
+		t.Errorf("AAUser permissions = %v", perms)
 	}
 }

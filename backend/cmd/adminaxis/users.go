@@ -18,7 +18,7 @@ func newUsersCmd() *cobra.Command {
 	}
 	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersEditCmd(),
 		newUsersResetPasswordCmd(), newUsersDisableCmd(true), newUsersDisableCmd(false), newUsersRemoveCmd(),
-		newUsersSetRolesCmd(), newUsersOUsCmd())
+		newUsersSetRolesCmd(), newUsersOUsCmd(), newUsersRequestsCmd(), newUsersDecideCmd(true), newUsersDecideCmd(false))
 	return cmd
 }
 

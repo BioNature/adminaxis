@@ -254,12 +254,28 @@ Osoba z rolą `AAUser` loguje się do AdminAxis i widzi tylko swoje konto:
 | `profile set-mobile "+48 600 100 200"` | zmienia mój telefon komórkowy (`""` usuwa numer) |
 | `profile password` | zmienia moje hasło (obecne + nowe; w AD – hasło do domeny i Windows) |
 
-- Imię, nazwisko i stanowisko zmienia administrator (później: zgłoszenia zmian do zatwierdzenia); e-mail – osoba z uprawnieniem.
+- Imię, nazwisko i stanowisko osoba **zgłasza** (niżej „Zgłoszenia zmian”); e-mail ustawia osoba z uprawnieniem.
 - W AD obowiązują zasady haseł domeny, także **minimalny wiek hasła** (domyślnie 1 dzień): kto zmienił hasło dziś, ponownie zmieni je jutro – albo administrator zrobi reset. Wymagania konsola pokazuje przed wpisaniem hasła.
 - Zmiana komórki wymaga uprawnienia `self.edit_mobile` (jest w `AAUser`; można je dać też innej roli albo zabrać z `AAUser`). Własne hasło może zmienić każdy, kto zna obecne.
 - W trybie AD rola działa, gdy w gałęzi startowej jest grupa `AAUser` – zakłada ją skrypt `ad-delegation.ps1`.
 - Nikt nie zmieni konta 0 ani własnego konta (wyłączenie, usunięcie, reset); konta z rolą `AAAdmin` zmienia tylko SuperAdmin; nie można zmienić osoby, która ma uprawnienia, jakich zmieniający nie ma.
 - Każda zmiana trafia do dziennika zmian w bazie AdminAxis (kto, co, komu, kiedy) – w AD autorem zmian jest konto serwisowe, a dziennik zachowuje prawdziwą osobę.
+
+### Zgłoszenia zmian
+
+Zmianę imienia, nazwiska lub stanowiska osoba zgłasza, a zatwierdza ją ktoś z uprawnieniem `users.approve_changes` (ma je `AAAdmin`; można je dać własnej roli, np. kadrom). Dopiero zatwierdzenie zmienia dane w katalogu.
+
+| Kto | Polecenie | Co robi |
+|---|---|---|
+| osoba (`AAUser`) | `profile request --surname Kowalska --comment "po ślubie"` | zgłasza zmianę (`--given-name`, `--surname`, `--title`) |
+| osoba | `profile requests` / `profile cancel NR` | moje zgłoszenia i odpowiedzi / wycofanie czekającego |
+| zatwierdzający | `users requests` (`--all` – także rozpatrzone) | zgłoszenia czekające na decyzję |
+| zatwierdzający | `users approve NR` / `users reject NR --comment "powód"` | zatwierdzenie (zmiana trafia do katalogu) / odrzucenie |
+
+- Naraz czeka najwyżej jedno zgłoszenie osoby. Po zalogowaniu zatwierdzający widzi, ile zgłoszeń czeka.
+- Nikt nie rozpatruje własnego zgłoszenia; zgłoszenia osób z `AAAdmin` rozpatruje tylko SuperAdmin; obowiązują te same zasady co przy `users edit`.
+- Gdy nazwa wyświetlana to „imię nazwisko”, zmienia się razem z nimi; w AD zmienia się też nazwa obiektu („Użytkownicy i komputery Active Directory”).
+- Zgłoszenia i decyzje trafiają do dziennika zmian.
 
 ### Role
 
@@ -269,7 +285,7 @@ Uprawnienia w AdminAxis nadają **role**. Rola to nazwa z przedrostkiem `AA` i z
 |---|---|
 | **SuperAdmin** | tylko konto 0 (`admin`): wszystkie uprawnienia oraz wybór trybu bazy użytkowników i zarządzanie rolą `AAAdmin`. Nie da się go nadać nikomu innemu. |
 | **`AAAdmin`** | administratorzy: wszystkie uprawnienia, także modułów dodanych później. Nadaje ją i zmienia tylko SuperAdmin. |
-| **`AAUser`** | samoobsługa: własne dane, komórka i hasło (`self.edit_mobile`). Domyślna rola nowych kont. Wbudowana – nie da się jej usunąć ani zmienić nazwy, ale można zmienić jej uprawnienia. Własna rola `AAUser` sprzed v0.11 staje się wbudowaną i zachowuje swoje uprawnienia. |
+| **`AAUser`** | samoobsługa: własne dane, komórka, hasło i zgłoszenia zmian (`self.edit_mobile`, `self.request_changes`). Domyślna rola nowych kont. Wbudowana – nie da się jej usunąć ani zmienić nazwy, ale można zmienić jej uprawnienia. Własna rola `AAUser` sprzed v0.11 staje się wbudowaną i zachowuje swoje uprawnienia. |
 | własne, np. `AARegistrar` | tworzy administrator: `roles create AARegistrar --permission users.view,users.create` |
 
 - Konto **bez roli** jest widoczne na liście, ale **nie może się logować** do AdminAxis.
@@ -460,4 +476,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.9.0 (**dane osób**) | ✅ z AD: imię, nazwisko, komórka, e-mail, stanowisko, dział, firma w `users show`, stanowisko w `users list`, puste pola jako „–”; tryb 1: `users create` z tymi polami (nazwa domyślnie „imię nazwisko”), zapis i odczyt z wewnętrznego OpenLDAP; zły numer komórki – czytelny błąd; konta sprzed v0.9 bez fałszywego nazwiska |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.10.0 (**zarządzanie kontami**) | ✅ skrypt delegacji na kontrolerze – `directory-services status`: „Zapis kont: tak”; w AD: założenie konta w jednostce `Ludzie` z rolą, słabe hasło i nieistniejąca OU – czytelne błędy, zmiana stanowiska/komórki/e-maila, pierwsze logowanie z wymuszoną zmianą hasła, reset hasła (stare nie działa), wyłączenie (logowanie odrzucone), włączenie, usunięcie tylko wyłączonego; konto serwisowe i Administrator spoza gałęzi niedostępne; własne konto i konto 0 chronione; tryb 1: to samo w wewnętrznym OpenLDAP (stan „wyłączone” i „hasło tymczasowe” w bazie AdminAxis) |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.11.0 (**samoobsługa, `AAUser`**) | ✅ migracja: istniejąca własna rola `AAUser` stała się wbudowaną z `self.edit_mobile`; nowe konto bez `--role` dostaje `AAUser`, z `--no-role` – bez roli; osoba z `AAUser` po pierwszym logowaniu widzi `profile`, zmienia komórkę (zły numer – błąd), nie ma narzędzi administratora; zmiana własnego hasła tego samego dnia – komunikat o zasadach domeny (minimalny wiek hasła), złe obecne hasło – „nieprawidłowy login lub hasło”; po resecie przez administratora zmiana działa |
+| VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.12.0 (**zgłoszenia zmian**) | ✅ osoba z `AAUser` zgłasza zmianę nazwiska i stanowiska z uzasadnieniem; drugie zgłoszenie, nieistniejące i „bez zmian” – czytelne błędy; administrator po zalogowaniu widzi liczbę czekających, zatwierdza – w AD zmienia się nazwisko, stanowisko, nazwa wyświetlana i nazwa obiektu; odrzucenie z powodem i wycofanie widoczne w `profile requests` |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

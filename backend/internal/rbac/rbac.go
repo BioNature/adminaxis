@@ -20,11 +20,14 @@ const (
 	UsersPassword = "users.reset_password"
 	UsersDisable  = "users.disable"
 	UsersDelete   = "users.delete"
+	UsersApprove  = "users.approve_changes"
 	RolesView     = "roles.view"
 	RolesManage   = "roles.manage"
 	SystemView    = "system.view"
 	// SelfMobile: changing one's own mobile number (self-service, AAUser).
 	SelfMobile = "self.edit_mobile"
+	// SelfRequest: asking for a change of one's name or job title.
+	SelfRequest = "self.request_changes"
 )
 
 // Permission is one operation of a module.
@@ -49,12 +52,14 @@ var Modules = []Module{
 		{UsersPassword, "Reset hasła (hasło tymczasowe)"},
 		{UsersDisable, "Wyłączanie, włączanie i odblokowywanie kont"},
 		{UsersDelete, "Usuwanie kont (wcześniej wyłączonych)"},
+		{UsersApprove, "Zatwierdzanie zgłoszeń zmian danych (imię, nazwisko, stanowisko)"},
 		{UsersSetRoles, "Nadawanie i odbieranie ról"},
 		{RolesView, "Przeglądanie ról"},
 		{RolesManage, "Tworzenie, zmiana i usuwanie ról"},
 	}},
 	{ID: "self", Title: "Moje konto", Permissions: []Permission{
 		{SelfMobile, "Zmiana własnego telefonu komórkowego"},
+		{SelfRequest, "Zgłaszanie zmiany własnego imienia, nazwiska i stanowiska"},
 	}},
 	{ID: "system", Title: "System", Permissions: []Permission{
 		{SystemView, "Stan i logi usług (katalog, baza danych)"},

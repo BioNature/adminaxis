@@ -18,6 +18,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
@@ -36,28 +37,31 @@ const HealthPath = "/healthz"
 // Policy lists what each procedure requires; unlisted ones need only a
 // valid session (AuthService.Logout and WhoAmI, reading directory settings).
 var Policy = auth.Policy{
-	adminaxisv1connect.AuthServiceLoginProcedure:                   auth.Public,
-	adminaxisv1connect.AuthServiceChangePasswordProcedure:          auth.Public,
-	adminaxisv1connect.AuthServiceGetPasswordPolicyProcedure:       auth.Public,
-	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure: auth.SuperAdminOnly,
-	adminaxisv1connect.UserServiceListUsersProcedure:               auth.Require(rbac.UsersView),
-	adminaxisv1connect.UserServiceGetUserProcedure:                 auth.Require(rbac.UsersView),
-	adminaxisv1connect.UserServiceCreateUserProcedure:              auth.Require(rbac.UsersCreate),
-	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:         auth.Require(rbac.UsersSetRoles),
-	adminaxisv1connect.UserServiceUpdateUserProcedure:              auth.Require(rbac.UsersEdit),
-	adminaxisv1connect.UserServiceResetUserPasswordProcedure:       auth.Require(rbac.UsersPassword),
-	adminaxisv1connect.UserServiceDisableUserProcedure:             auth.Require(rbac.UsersDisable),
-	adminaxisv1connect.UserServiceEnableUserProcedure:              auth.Require(rbac.UsersDisable),
-	adminaxisv1connect.UserServiceDeleteUserProcedure:              auth.Require(rbac.UsersDelete),
-	adminaxisv1connect.UserServiceListUserContainersProcedure:      auth.Require(rbac.UsersCreate),
-	adminaxisv1connect.RoleServiceListPermissionsProcedure:         auth.Require(rbac.RolesView),
-	adminaxisv1connect.RoleServiceListRolesProcedure:               auth.Require(rbac.RolesView),
-	adminaxisv1connect.RoleServiceGetRoleProcedure:                 auth.Require(rbac.RolesView),
-	adminaxisv1connect.RoleServiceCreateRoleProcedure:              auth.Require(rbac.RolesManage),
-	adminaxisv1connect.RoleServiceUpdateRoleProcedure:              auth.Require(rbac.RolesManage),
-	adminaxisv1connect.RoleServiceDeleteRoleProcedure:              auth.Require(rbac.RolesManage),
-	adminaxisv1connect.SystemServiceGetServiceStatusProcedure:      auth.Require(rbac.SystemView),
-	adminaxisv1connect.SystemServiceGetServiceLogsProcedure:        auth.Require(rbac.SystemView),
+	adminaxisv1connect.AuthServiceLoginProcedure:                         auth.Public,
+	adminaxisv1connect.AuthServiceChangePasswordProcedure:                auth.Public,
+	adminaxisv1connect.AuthServiceGetPasswordPolicyProcedure:             auth.Public,
+	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure:       auth.SuperAdminOnly,
+	adminaxisv1connect.UserServiceListUsersProcedure:                     auth.Require(rbac.UsersView),
+	adminaxisv1connect.UserServiceGetUserProcedure:                       auth.Require(rbac.UsersView),
+	adminaxisv1connect.UserServiceCreateUserProcedure:                    auth.Require(rbac.UsersCreate),
+	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:               auth.Require(rbac.UsersSetRoles),
+	adminaxisv1connect.UserServiceUpdateUserProcedure:                    auth.Require(rbac.UsersEdit),
+	adminaxisv1connect.UserServiceResetUserPasswordProcedure:             auth.Require(rbac.UsersPassword),
+	adminaxisv1connect.UserServiceDisableUserProcedure:                   auth.Require(rbac.UsersDisable),
+	adminaxisv1connect.UserServiceEnableUserProcedure:                    auth.Require(rbac.UsersDisable),
+	adminaxisv1connect.UserServiceDeleteUserProcedure:                    auth.Require(rbac.UsersDelete),
+	adminaxisv1connect.UserServiceListUserContainersProcedure:            auth.Require(rbac.UsersCreate),
+	adminaxisv1connect.ChangeRequestServiceCreateChangeRequestProcedure:  auth.Require(rbac.SelfRequest),
+	adminaxisv1connect.ChangeRequestServiceApproveChangeRequestProcedure: auth.Require(rbac.UsersApprove),
+	adminaxisv1connect.ChangeRequestServiceRejectChangeRequestProcedure:  auth.Require(rbac.UsersApprove),
+	adminaxisv1connect.RoleServiceListPermissionsProcedure:               auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceListRolesProcedure:                     auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceGetRoleProcedure:                       auth.Require(rbac.RolesView),
+	adminaxisv1connect.RoleServiceCreateRoleProcedure:                    auth.Require(rbac.RolesManage),
+	adminaxisv1connect.RoleServiceUpdateRoleProcedure:                    auth.Require(rbac.RolesManage),
+	adminaxisv1connect.RoleServiceDeleteRoleProcedure:                    auth.Require(rbac.RolesManage),
+	adminaxisv1connect.SystemServiceGetServiceStatusProcedure:            auth.Require(rbac.SystemView),
+	adminaxisv1connect.SystemServiceGetServiceLogsProcedure:              auth.Require(rbac.SystemView),
 }
 
 // Config configures the API handler.
@@ -79,6 +83,9 @@ type Config struct {
 	// AccountStates keeps disabled accounts and temporary passwords of the
 	// internal directory; nil means in memory.
 	AccountStates directory.StateStore
+	// ChangeRequests keeps requests to change one's own data; nil means in
+	// memory.
+	ChangeRequests changereq.Store
 	// Audit records who changed what; nil means in memory.
 	Audit  audit.Log
 	Logger *slog.Logger
@@ -142,7 +149,9 @@ func NewHandler(cfg Config) http.Handler {
 		auth.NewInterceptor(sessions, dir, roles, cfg.Settings, Policy, log),
 	)
 	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, dir, roles, cfg.Settings, log).WithAudit(auditLog))
-	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(dir, roles, cfg.Settings, auditLog, log))
+	userSvc := users.NewService(dir, roles, cfg.Settings, auditLog, log)
+	adminaxisv1connect.RegisterUserServiceHandler(srv, userSvc)
+	adminaxisv1connect.RegisterChangeRequestServiceHandler(srv, users.NewChangeRequests(userSvc, cfg.ChangeRequests))
 	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, dir, cfg.Settings, log))
 	paths := sysstatus.DefaultPaths
 	if cfg.Services != nil {

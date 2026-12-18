@@ -32,6 +32,10 @@ var commandAccess = map[string]string{
 	"end":   "public",
 
 	"profile set-mobile":   "perm:self.edit_mobile",
+	"profile request":      "perm:self.request_changes",
+	"users requests":       "perm:users.approve_changes",
+	"users approve":        "perm:users.approve_changes",
+	"users reject":         "perm:users.approve_changes",
 	"users list":           "perm:users.view",
 	"users show":           "perm:users.view",
 	"users create":         "perm:users.create",

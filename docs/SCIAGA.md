@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.11.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.12.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -85,6 +85,17 @@ Przed hasłem konsola pokazuje wymagania (w AD – zasady domeny). Hasło nowego
 profile show                                  # moje dane i role
 profile set-mobile "+48 600 100 200"          # mój telefon komórkowy
 profile password                              # moje hasło (obecne + nowe)
+profile request --surname Kowalska --comment "po ślubie"   # zgłoszenie zmiany (imię, nazwisko, stanowisko)
+profile requests                              # moje zgłoszenia i odpowiedzi
+profile cancel 3                              # wycofanie czekającego zgłoszenia
+```
+
+Zatwierdzający (`users.approve_changes`, np. AAAdmin):
+
+```
+users requests                                # czekające zgłoszenia (--all: wszystkie)
+users approve 3                               # zatwierdzenie – zmiana trafia do katalogu
+users reject 3 --comment "powód"              # odrzucenie
 ```
 
 ## 4a. Role i uprawnienia
@@ -115,6 +126,7 @@ whoami                                        # Twoje role i uprawnienia
 | Konta 0 nie da się „zdegradować” | `users set-roles admin` | błąd: konto 0 ma zawsze wszystkie uprawnienia |
 | Tryb wybiera się raz | `directory-services setup internal` drugi raz | błąd: baza już skonfigurowana |
 | Samoobsługa | `users create kasia`, `login -u kasia` (zmiana hasła tymczasowego), `profile show`, `profile set-mobile "+48 600 100 200"`, `users list` | dane i nowa komórka; `users` niedostępne |
+| Zgłoszenie zmiany | jako `kasia`: `profile request --surname Kowalska`; jako admin: `users requests`, `users approve NR`, `users show kasia` | nowe nazwisko i nazwa; `profile requests` u kasi: „zatwierdzone (admin)” |
 | Hasło tymczasowe | `users create test --role AAAdmin`, potem `login -u test` | prośba o nowe hasło, potem logowanie |
 | Usuwanie tylko wyłączonych | `users remove test`, potem `users disable test`, `users remove test` | najpierw błąd „jest włączone”, potem usunięte |
 | Walidacja | `users create Jan`, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |

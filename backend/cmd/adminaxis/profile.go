@@ -18,7 +18,8 @@ func newProfileCmd() *cobra.Command {
 		Use:   "profile",
 		Short: "Moje konto: dane, telefon, hasło",
 	}
-	cmd.AddCommand(newProfileShowCmd(), newProfileMobileCmd(), newProfilePasswordCmd())
+	cmd.AddCommand(newProfileShowCmd(), newProfileMobileCmd(), newProfilePasswordCmd(),
+		newProfileRequestCmd(), newProfileRequestsCmd(), newProfileCancelCmd())
 	return cmd
 }
 
@@ -51,7 +52,8 @@ func newProfileShowCmd() *cobra.Command {
 			fmt.Printf("Role:          %s\n", roleLabel(u))
 			if !u.GetAccountZero() {
 				fmt.Println("\nSam zmieniasz komórkę (profile set-mobile) i hasło (profile password).")
-				fmt.Println("Imię, nazwisko i stanowisko zmienia administrator; e-mail – osoba z uprawnieniem.")
+				fmt.Println("Zmianę imienia, nazwiska lub stanowiska zgłaszasz (profile request) – zatwierdza ją uprawniona osoba.")
+				fmt.Println("E-mail ustawia osoba z uprawnieniem.")
 			}
 			return nil
 		},

@@ -74,7 +74,7 @@ func DefaultUserRole(now time.Time) Role {
 	return Role{
 		Name:        UserRole,
 		Description: "Samoobsługa – własne dane i hasło",
-		Permissions: []string{SelfMobile},
+		Permissions: []string{SelfMobile, SelfRequest},
 		Builtin:     true,
 		CreatedAt:   now,
 		UpdatedAt:   now,
