@@ -256,6 +256,9 @@ func TestCreateUserAndPermissions(t *testing.T) {
 		{Username: "Jan", Password: "long-enough-password"},
 		{Username: "ola", Password: "short"},
 		{Username: "ola", Password: "long-enough-password", Email: "not an email"},
+		{Username: "ola", Password: "long-enough-password", Mobile: "call me"},
+		{Username: "ola", Password: "long-enough-password", Title: "two\nlines"},
+		{Username: "ola", Password: "long-enough-password", Company: strings.Repeat("x", 129)},
 	} {
 		_, err = adminUsers.CreateUser(t.Context(), bad)
 		wantCode(t, err, connect.CodeInvalidArgument)
@@ -264,6 +267,18 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	got, err := adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "jan"})
 	if err != nil || got.GetUser().GetDisplayName() != "Jan Kowalski" {
 		t.Fatalf("GetUser(jan) = %v, %v", got, err)
+	}
+	// Details; the display name defaults to "given name surname".
+	ewa, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
+		Username: "ewa", Password: "ewa-password-123", GivenName: "Ewa", Surname: "Zielińska",
+		Mobile: "+48 600 100 200", Title: "Księgowa", Department: "Księgowość", Company: "Firma Sp. z o.o.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := ewa.GetUser(); u.GetDisplayName() != "Ewa Zielińska" || u.GetGivenName() != "Ewa" || u.GetSurname() != "Zielińska" ||
+		u.GetMobile() != "+48 600 100 200" || u.GetTitle() != "Księgowa" || u.GetDepartment() != "Księgowość" || u.GetCompany() != "Firma Sp. z o.o." {
+		t.Fatalf("created ewa = %v", u)
 	}
 	_, err = adminUsers.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "nobody"})
 	wantCode(t, err, connect.CodeNotFound)
@@ -299,8 +314,8 @@ func TestCreateUserAndPermissions(t *testing.T) {
 			t.Error("admin not marked as account 0")
 		}
 	}
-	if !slices.Equal(names, []string{"admin", "jan"}) {
-		t.Errorf("users = %v; want [admin jan]", names)
+	if !slices.Equal(names, []string{"admin", "ewa", "jan"}) {
+		t.Errorf("users = %v; want [admin ewa jan]", names)
 	}
 	// Only SuperAdmin grants AAAdmin.
 	_, err = janUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "ola", Password: "ola-password-123", Roles: []string{rbac.AdminRole}})

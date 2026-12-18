@@ -39,6 +39,14 @@ type User struct {
 	Username    string
 	DisplayName string
 	Email       string
+	// Contact and organisation details (see Profile attributes in ad.go and
+	// ldap.go); empty when not filled in.
+	GivenName  string
+	Surname    string
+	Mobile     string
+	Title      string
+	Department string
+	Company    string
 	// PasswordHash is an encoded argon2id hash (see package password). It is
 	// set when creating a user; directories never return it.
 	PasswordHash string

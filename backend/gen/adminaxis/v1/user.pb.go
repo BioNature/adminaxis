@@ -51,7 +51,19 @@ type User struct {
 	Permissions []string `protobuf:"bytes,9,rep,name=permissions,proto3" json:"permissions,omitempty"`
 	// Output only. Permanent id of the account in an external directory
 	// (objectGUID in Active Directory); empty in the internal one.
-	DirectoryId   string `protobuf:"bytes,10,opt,name=directory_id,json=directoryId,proto3" json:"directory_id,omitempty"`
+	DirectoryId string `protobuf:"bytes,10,opt,name=directory_id,json=directoryId,proto3" json:"directory_id,omitempty"`
+	// Contact and organisation details from the user directory. Active
+	// Directory: givenName, sn, mobile, title, department, company; OpenLDAP:
+	// givenName, sn, mobile, title, ou (department), o (company). Empty when
+	// not filled in.
+	GivenName string `protobuf:"bytes,11,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
+	Surname   string `protobuf:"bytes,12,opt,name=surname,proto3" json:"surname,omitempty"`
+	// Mobile phone number.
+	Mobile string `protobuf:"bytes,13,opt,name=mobile,proto3" json:"mobile,omitempty"`
+	// Job title, e.g. "Księgowa".
+	Title         string `protobuf:"bytes,14,opt,name=title,proto3" json:"title,omitempty"`
+	Department    string `protobuf:"bytes,15,opt,name=department,proto3" json:"department,omitempty"`
+	Company       string `protobuf:"bytes,16,opt,name=company,proto3" json:"company,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -152,6 +164,48 @@ func (x *User) GetPermissions() []string {
 func (x *User) GetDirectoryId() string {
 	if x != nil {
 		return x.DirectoryId
+	}
+	return ""
+}
+
+func (x *User) GetGivenName() string {
+	if x != nil {
+		return x.GivenName
+	}
+	return ""
+}
+
+func (x *User) GetSurname() string {
+	if x != nil {
+		return x.Surname
+	}
+	return ""
+}
+
+func (x *User) GetMobile() string {
+	if x != nil {
+		return x.Mobile
+	}
+	return ""
+}
+
+func (x *User) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *User) GetDepartment() string {
+	if x != nil {
+		return x.Department
+	}
+	return ""
+}
+
+func (x *User) GetCompany() string {
+	if x != nil {
+		return x.Company
 	}
 	return ""
 }
@@ -343,7 +397,15 @@ type CreateUserRequest struct {
 	// AdminAxis roles to grant, e.g. "AARegistrar". Empty: the account is
 	// created but cannot log in to AdminAxis. AAAdmin can be granted only by
 	// SuperAdmin; other roles only by someone who has all their permissions.
-	Roles         []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
+	Roles []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
+	// Optional details, as in User. display_name defaults to "given_name
+	// surname" when only those are set.
+	GivenName     string `protobuf:"bytes,6,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
+	Surname       string `protobuf:"bytes,7,opt,name=surname,proto3" json:"surname,omitempty"`
+	Mobile        string `protobuf:"bytes,8,opt,name=mobile,proto3" json:"mobile,omitempty"`
+	Title         string `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
+	Department    string `protobuf:"bytes,10,opt,name=department,proto3" json:"department,omitempty"`
+	Company       string `protobuf:"bytes,11,opt,name=company,proto3" json:"company,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -411,6 +473,48 @@ func (x *CreateUserRequest) GetRoles() []string {
 		return x.Roles
 	}
 	return nil
+}
+
+func (x *CreateUserRequest) GetGivenName() string {
+	if x != nil {
+		return x.GivenName
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetSurname() string {
+	if x != nil {
+		return x.Surname
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetMobile() string {
+	if x != nil {
+		return x.Mobile
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetDepartment() string {
+	if x != nil {
+		return x.Department
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetCompany() string {
+	if x != nil {
+		return x.Company
+	}
+	return ""
 }
 
 type CreateUserResponse struct {
@@ -559,7 +663,7 @@ var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x02\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x87\x04\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -572,7 +676,16 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\bdisabled\x18\b \x01(\bR\bdisabled\x12 \n" +
 	"\vpermissions\x18\t \x03(\tR\vpermissions\x12!\n" +
 	"\fdirectory_id\x18\n" +
-	" \x01(\tR\vdirectoryId\"\x12\n" +
+	" \x01(\tR\vdirectoryId\x12\x1d\n" +
+	"\n" +
+	"given_name\x18\v \x01(\tR\tgivenName\x12\x18\n" +
+	"\asurname\x18\f \x01(\tR\asurname\x12\x16\n" +
+	"\x06mobile\x18\r \x01(\tR\x06mobile\x12\x14\n" +
+	"\x05title\x18\x0e \x01(\tR\x05title\x12\x1e\n" +
+	"\n" +
+	"department\x18\x0f \x01(\tR\n" +
+	"department\x12\x18\n" +
+	"\acompany\x18\x10 \x01(\tR\acompany\"\x12\n" +
 	"\x10ListUsersRequest\"r\n" +
 	"\x11ListUsersResponse\x12(\n" +
 	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\x123\n" +
@@ -580,13 +693,23 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\x0eGetUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"9\n" +
 	"\x0fGetUserResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\x9a\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\xbb\x02\n" +
 	"\x11CreateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x04 \x01(\tR\bpassword\x12\x14\n" +
-	"\x05roles\x18\x05 \x03(\tR\x05roles\"<\n" +
+	"\x05roles\x18\x05 \x03(\tR\x05roles\x12\x1d\n" +
+	"\n" +
+	"given_name\x18\x06 \x01(\tR\tgivenName\x12\x18\n" +
+	"\asurname\x18\a \x01(\tR\asurname\x12\x16\n" +
+	"\x06mobile\x18\b \x01(\tR\x06mobile\x12\x14\n" +
+	"\x05title\x18\t \x01(\tR\x05title\x12\x1e\n" +
+	"\n" +
+	"department\x18\n" +
+	" \x01(\tR\n" +
+	"department\x12\x18\n" +
+	"\acompany\x18\v \x01(\tR\acompany\"<\n" +
 	"\x12CreateUserResponse\x12&\n" +
 	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"J\n" +
 	"\x16UpdateUserRolesRequest\x12\x1a\n" +

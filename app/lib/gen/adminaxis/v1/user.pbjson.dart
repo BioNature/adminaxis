@@ -45,6 +45,12 @@ const User$json = {
     {'1': 'disabled', '3': 8, '4': 1, '5': 8, '10': 'disabled'},
     {'1': 'permissions', '3': 9, '4': 3, '5': 9, '10': 'permissions'},
     {'1': 'directory_id', '3': 10, '4': 1, '5': 9, '10': 'directoryId'},
+    {'1': 'given_name', '3': 11, '4': 1, '5': 9, '10': 'givenName'},
+    {'1': 'surname', '3': 12, '4': 1, '5': 9, '10': 'surname'},
+    {'1': 'mobile', '3': 13, '4': 1, '5': 9, '10': 'mobile'},
+    {'1': 'title', '3': 14, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'department', '3': 15, '4': 1, '5': 9, '10': 'department'},
+    {'1': 'company', '3': 16, '4': 1, '5': 9, '10': 'company'},
   ],
 };
 
@@ -56,7 +62,10 @@ final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'lSBXJvbGVzEiEKDGFjY291bnRfemVybxgGIAEoCFILYWNjb3VudFplcm8SMgoVdW5kZWZpbmVk'
     'X3JvbGVfZ3JvdXBzGAcgAygJUhN1bmRlZmluZWRSb2xlR3JvdXBzEhoKCGRpc2FibGVkGAggAS'
     'gIUghkaXNhYmxlZBIgCgtwZXJtaXNzaW9ucxgJIAMoCVILcGVybWlzc2lvbnMSIQoMZGlyZWN0'
-    'b3J5X2lkGAogASgJUgtkaXJlY3RvcnlJZA==');
+    'b3J5X2lkGAogASgJUgtkaXJlY3RvcnlJZBIdCgpnaXZlbl9uYW1lGAsgASgJUglnaXZlbk5hbW'
+    'USGAoHc3VybmFtZRgMIAEoCVIHc3VybmFtZRIWCgZtb2JpbGUYDSABKAlSBm1vYmlsZRIUCgV0'
+    'aXRsZRgOIAEoCVIFdGl0bGUSHgoKZGVwYXJ0bWVudBgPIAEoCVIKZGVwYXJ0bWVudBIYCgdjb2'
+    '1wYW55GBAgASgJUgdjb21wYW55');
 
 @$core.Deprecated('Use listUsersRequestDescriptor instead')
 const ListUsersRequest$json = {
@@ -136,6 +145,12 @@ const CreateUserRequest$json = {
     {'1': 'email', '3': 3, '4': 1, '5': 9, '10': 'email'},
     {'1': 'password', '3': 4, '4': 1, '5': 9, '10': 'password'},
     {'1': 'roles', '3': 5, '4': 3, '5': 9, '10': 'roles'},
+    {'1': 'given_name', '3': 6, '4': 1, '5': 9, '10': 'givenName'},
+    {'1': 'surname', '3': 7, '4': 1, '5': 9, '10': 'surname'},
+    {'1': 'mobile', '3': 8, '4': 1, '5': 9, '10': 'mobile'},
+    {'1': 'title', '3': 9, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'department', '3': 10, '4': 1, '5': 9, '10': 'department'},
+    {'1': 'company', '3': 11, '4': 1, '5': 9, '10': 'company'},
   ],
 };
 
@@ -143,7 +158,10 @@ const CreateUserRequest$json = {
 final $typed_data.Uint8List createUserRequestDescriptor = $convert.base64Decode(
     'ChFDcmVhdGVVc2VyUmVxdWVzdBIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWUSIQoMZGlzcG'
     'xheV9uYW1lGAIgASgJUgtkaXNwbGF5TmFtZRIUCgVlbWFpbBgDIAEoCVIFZW1haWwSGgoIcGFz'
-    'c3dvcmQYBCABKAlSCHBhc3N3b3JkEhQKBXJvbGVzGAUgAygJUgVyb2xlcw==');
+    'c3dvcmQYBCABKAlSCHBhc3N3b3JkEhQKBXJvbGVzGAUgAygJUgVyb2xlcxIdCgpnaXZlbl9uYW'
+    '1lGAYgASgJUglnaXZlbk5hbWUSGAoHc3VybmFtZRgHIAEoCVIHc3VybmFtZRIWCgZtb2JpbGUY'
+    'CCABKAlSBm1vYmlsZRIUCgV0aXRsZRgJIAEoCVIFdGl0bGUSHgoKZGVwYXJ0bWVudBgKIAEoCV'
+    'IKZGVwYXJ0bWVudBIYCgdjb21wYW55GAsgASgJUgdjb21wYW55');
 
 @$core.Deprecated('Use createUserResponseDescriptor instead')
 const CreateUserResponse$json = {

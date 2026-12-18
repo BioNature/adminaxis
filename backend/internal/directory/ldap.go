@@ -100,7 +100,10 @@ func (d *LDAP) Ping(context.Context) error {
 	return conn.Close()
 }
 
-var userAttrs = []string{"uid", "cn", "displayName", "mail", "createTimestamp"}
+// OpenLDAP (inetOrgPerson) has no "department" and "company": the department
+// is "ou" and the company "o".
+var userAttrs = []string{"uid", "cn", "displayName", "mail", "createTimestamp",
+	"givenName", "sn", "mobile", "title", "ou", "o"}
 
 func (d *LDAP) Authenticate(_ context.Context, username, pw string) (User, error) {
 	if username == "" || pw == "" {
@@ -258,9 +261,19 @@ func (d *LDAP) toUser(e *ldap.Entry, groups roleGroupSet) User {
 		Username:    e.GetAttributeValue("uid"),
 		DisplayName: e.GetAttributeValue("displayName"),
 		Email:       e.GetAttributeValue("mail"),
+		GivenName:   e.GetAttributeValue("givenName"),
+		Surname:     e.GetAttributeValue("sn"),
+		Mobile:      e.GetAttributeValue("mobile"),
+		Title:       e.GetAttributeValue("title"),
+		Department:  e.GetAttributeValue("ou"),
+		Company:     e.GetAttributeValue("o"),
 	}
 	if u.DisplayName == "" {
 		u.DisplayName = e.GetAttributeValue("cn")
+	}
+	// Accounts created before v0.9 got the display name as "sn".
+	if u.Surname == u.DisplayName && u.GivenName == "" || u.Surname == u.Username {
+		u.Surname = ""
 	}
 	if t, err := time.Parse("20060102150405Z", e.GetAttributeValue("createTimestamp")); err == nil {
 		u.CreatedAt = t
@@ -297,12 +310,18 @@ func (d *LDAP) addUser(conn *ldap.Conn, u User) error {
 	req.Attribute("objectClass", []string{"inetOrgPerson"})
 	req.Attribute("uid", []string{u.Username})
 	req.Attribute("cn", []string{cn})
-	req.Attribute("sn", []string{cn})
-	if u.DisplayName != "" {
-		req.Attribute("displayName", []string{u.DisplayName})
+	sn := u.Surname
+	if sn == "" {
+		sn = cn // required by inetOrgPerson
 	}
-	if u.Email != "" {
-		req.Attribute("mail", []string{u.Email})
+	req.Attribute("sn", []string{sn})
+	for attr, v := range map[string]string{
+		"displayName": u.DisplayName, "mail": u.Email, "givenName": u.GivenName,
+		"mobile": u.Mobile, "title": u.Title, "ou": u.Department, "o": u.Company,
+	} {
+		if v != "" {
+			req.Attribute(attr, []string{v})
+		}
 	}
 	req.Attribute("userPassword", []string{LDAPPasswordValue(u.PasswordHash)})
 	err := conn.Add(req)

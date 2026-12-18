@@ -82,7 +82,8 @@ const inChain = "1.2.840.113556.1.4.1941"
 // uacDisabled is the ACCOUNTDISABLE bit of userAccountControl.
 const uacDisabled = 0x2
 
-var adUserAttrs = []string{"sAMAccountName", "displayName", "cn", "mail", "whenCreated", "objectGUID", "userAccountControl"}
+var adUserAttrs = []string{"sAMAccountName", "displayName", "cn", "mail", "whenCreated", "objectGUID", "userAccountControl",
+	"givenName", "sn", "mobile", "title", "department", "company"}
 
 // dial connects to the controller. Once it could not be reached, requests
 // fail at once (people get an answer immediately instead of waiting for the
@@ -235,6 +236,12 @@ func (d *AD) toUser(e *ldap.Entry, groups []string) User {
 		Username:    e.GetAttributeValue("sAMAccountName"),
 		DisplayName: e.GetAttributeValue("displayName"),
 		Email:       e.GetAttributeValue("mail"),
+		GivenName:   e.GetAttributeValue("givenName"),
+		Surname:     e.GetAttributeValue("sn"),
+		Mobile:      e.GetAttributeValue("mobile"),
+		Title:       e.GetAttributeValue("title"),
+		Department:  e.GetAttributeValue("department"),
+		Company:     e.GetAttributeValue("company"),
 		ID:          formatGUID(e.GetRawAttributeValue("objectGUID")),
 		Groups:      groups,
 	}

@@ -52,6 +52,18 @@ message User {
   // Output only. Permanent id of the account in an external directory
   // (objectGUID in Active Directory); empty in the internal one.
   string directory_id = 10;
+  // Contact and organisation details from the user directory. Active
+  // Directory: givenName, sn, mobile, title, department, company; OpenLDAP:
+  // givenName, sn, mobile, title, ou (department), o (company). Empty when
+  // not filled in.
+  string given_name = 11;
+  string surname = 12;
+  // Mobile phone number.
+  string mobile = 13;
+  // Job title, e.g. "Księgowa".
+  string title = 14;
+  string department = 15;
+  string company = 16;
 }
 
 message ListUsersRequest {}
@@ -80,6 +92,14 @@ message CreateUserRequest {
   // created but cannot log in to AdminAxis. AAAdmin can be granted only by
   // SuperAdmin; other roles only by someone who has all their permissions.
   repeated string roles = 5;
+  // Optional details, as in User. display_name defaults to "given_name
+  // surname" when only those are set.
+  string given_name = 6;
+  string surname = 7;
+  string mobile = 8;
+  string title = 9;
+  string department = 10;
+  string company = 11;
 }
 
 message CreateUserResponse {

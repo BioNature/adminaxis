@@ -191,9 +191,9 @@ func explain(err error) error {
 			case "external directory unavailable":
 				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory-services status")
 			case "user directory unavailable":
-				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – sprawdź: " + opsHint("ldap status"))
+				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
 			case "session store unavailable", "role store unavailable":
-				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – sprawdź: " + opsHint("db status"))
+				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			}
 		}
 		return fmt.Errorf("serwer niedostępny: %w", err)
@@ -211,6 +211,14 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^user "(.*)" already exists$`), `konto "$1" już istnieje`},
 	{regexp.MustCompile(`^username must start .*`), `login musi zaczynać się małą literą i zawierać tylko a-z, 0-9, ".", "_" lub "-" (najwyżej 32 znaki)`},
 	{regexp.MustCompile(`^email is not a valid address$`), `nieprawidłowy adres e-mail`},
+	{regexp.MustCompile(`^mobile may contain only digits.*$`), `numer komórki może zawierać tylko cyfry, spacje, "+", "-" i nawiasy`},
+	{regexp.MustCompile(`^display_name must be one line of at most (\d+) characters$`), `nazwa – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^given_name must be one line of at most (\d+) characters$`), `imię – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^surname must be one line of at most (\d+) characters$`), `nazwisko – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^mobile must be one line of at most (\d+) characters$`), `komórka – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^title must be one line of at most (\d+) characters$`), `stanowisko – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^department must be one line of at most (\d+) characters$`), `dział – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^company must be one line of at most (\d+) characters$`), `firma – najwyżej $1 znaków, w jednej linii`},
 	{regexp.MustCompile(`^password must have at least (\d+) characters$`), `hasło musi mieć co najmniej $1 znaków`},
 	{regexp.MustCompile(`^unknown role "(.*)" \(defined: \[(.*)\]\)$`), `nieznana rola "$1" – zdefiniowane: $2 (nowa rola: roles create)`},
 	{regexp.MustCompile(`^permission "(.*)" required$`), `brak uprawnienia "$1" – poproś administratora o odpowiednią rolę`},

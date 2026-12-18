@@ -55,7 +55,7 @@ func newUsersListCmd() *cobra.Command {
 				return explain(err)
 			}
 			w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(w, "LOGIN\tNAZWA\tROLE\tSTAN\tE-MAIL")
+			fmt.Fprintln(w, "LOGIN\tNAZWA\tSTANOWISKO\tROLE\tSTAN\tE-MAIL")
 			var undefined []string
 			for _, u := range res.GetUsers() {
 				roles := strings.Join(u.GetRoles(), ", ")
@@ -68,7 +68,8 @@ func newUsersListCmd() *cobra.Command {
 				if g := u.GetUndefinedRoleGroups(); len(g) > 0 {
 					undefined = append(undefined, u.GetUsername()+" ("+strings.Join(g, ", ")+")")
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", u.GetUsername(), u.GetDisplayName(), roles, userState(u), orDash(nonEmpty(u.GetEmail())))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", u.GetUsername(), u.GetDisplayName(), orDash(nonEmpty(u.GetTitle())),
+					roles, userState(u), orDash(nonEmpty(u.GetEmail())))
 			}
 			if err := w.Flush(); err != nil {
 				return err
@@ -121,6 +122,14 @@ func newUsersShowCmd() *cobra.Command {
 			u := res.GetUser()
 			fmt.Printf("Login:         %s\n", u.GetUsername())
 			fmt.Printf("Nazwa:         %s\n", u.GetDisplayName())
+			if !u.GetAccountZero() {
+				for _, f := range [][2]string{
+					{"Imię", u.GetGivenName()}, {"Nazwisko", u.GetSurname()}, {"Stanowisko", u.GetTitle()},
+					{"Dział", u.GetDepartment()}, {"Firma", u.GetCompany()}, {"Komórka", u.GetMobile()},
+				} {
+					fmt.Printf("%-15s%s\n", f[0]+":", orDash(nonEmpty(f[1])))
+				}
+			}
 			fmt.Printf("E-mail:        %s\n", orDash(nonEmpty(u.GetEmail())))
 			fmt.Printf("Stan:          %s\n", userState(u))
 			fmt.Printf("Role:          %s\n", roleLabel(u))
@@ -175,6 +184,7 @@ func newUsersShowCmd() *cobra.Command {
 func newUsersCreateCmd() *cobra.Command {
 	var name, email string
 	var roles []string
+	var req adminaxisv1.CreateUserRequest
 	cmd := &cobra.Command{
 		Use:   "create LOGIN",
 		Short: "Zakłada konto w wewnętrznej bazie (tryb 1)",
@@ -186,7 +196,10 @@ Konto bez roli jest tylko widoczne i nie może logować się do AdminAxis.
 Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
 role: roles list.
 
-Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AARegistrar`,
+Nazwa (--name) domyślnie to imię i nazwisko.
+
+Przykład: users create jan --given-name Jan --surname Kowalski --title Księgowy \
+  --department Księgowość --mobile "+48 600 100 200" --email jan@firma.pl --role AAUser`,
 		Args: exactArg("login nowego konta", "users create jan --name \"Jan Kowalski\""),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, _, userClient, err := loggedInClients()
@@ -197,9 +210,8 @@ Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AA
 			if err != nil {
 				return err
 			}
-			res, err := userClient.CreateUser(cmd.Context(), &adminaxisv1.CreateUserRequest{
-				Username: args[0], DisplayName: name, Email: email, Password: pw, Roles: roles,
-			})
+			req.Username, req.DisplayName, req.Email, req.Password, req.Roles = args[0], name, email, pw, roles
+			res, err := userClient.CreateUser(cmd.Context(), &req)
 			if err != nil {
 				return explain(err)
 			}
@@ -208,7 +220,13 @@ Przykład: users create jan --name "Jan Kowalski" --email jan@firma.pl --role AA
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&name, "name", "", "imię i nazwisko")
+	f.StringVar(&name, "name", "", "nazwa wyświetlana (domyślnie: imię i nazwisko)")
+	f.StringVar(&req.GivenName, "given-name", "", "imię")
+	f.StringVar(&req.Surname, "surname", "", "nazwisko")
+	f.StringVar(&req.Title, "title", "", "stanowisko")
+	f.StringVar(&req.Department, "department", "", "dział")
+	f.StringVar(&req.Company, "company", "", "firma")
+	f.StringVar(&req.Mobile, "mobile", "", "telefon komórkowy")
 	f.StringVar(&email, "email", "", "adres e-mail")
 	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AAAdmin (można podać kilka)")
 	return cmd

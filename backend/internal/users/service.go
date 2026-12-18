@@ -10,6 +10,7 @@ import (
 	"net/mail"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	connect "connectrpc.com/connect/v2"
@@ -26,6 +27,11 @@ import (
 
 // usernameRE matches valid usernames: they must also be valid LDAP uid values
 // and Kubernetes-friendly names later on.
+// maxFieldLen limits the descriptive fields of a new account.
+const maxFieldLen = 128
+
+var phoneRE = regexp.MustCompile(`^\+?[0-9 ()-]{3,32}$`)
+
 var usernameRE = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,31}$`)
 
 // Service implements UserService.
@@ -181,6 +187,17 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 			return nil, connect.NewError(connect.CodeInvalidArgument, "email is not a valid address")
 		}
 	}
+	for field, v := range map[string]string{
+		"display_name": req.GetDisplayName(), "given_name": req.GetGivenName(), "surname": req.GetSurname(),
+		"mobile": req.GetMobile(), "title": req.GetTitle(), "department": req.GetDepartment(), "company": req.GetCompany(),
+	} {
+		if len([]rune(v)) > maxFieldLen || strings.ContainsAny(v, "\r\n") {
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "%s must be one line of at most %d characters", field, maxFieldLen)
+		}
+	}
+	if req.GetMobile() != "" && !phoneRE.MatchString(strings.TrimSpace(req.GetMobile())) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "mobile may contain only digits, spaces, '+', '-' and parentheses")
+	}
 	if len([]rune(req.GetPassword())) < password.MinLength {
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "password must have at least %d characters", password.MinLength)
 	}
@@ -188,10 +205,20 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not hash password").WithCause(err)
 	}
+	display := strings.TrimSpace(req.GetDisplayName())
+	if display == "" {
+		display = strings.TrimSpace(strings.TrimSpace(req.GetGivenName()) + " " + strings.TrimSpace(req.GetSurname()))
+	}
 	u := directory.User{
 		Username:     req.GetUsername(),
-		DisplayName:  req.GetDisplayName(),
+		DisplayName:  display,
 		Email:        req.GetEmail(),
+		GivenName:    strings.TrimSpace(req.GetGivenName()),
+		Surname:      strings.TrimSpace(req.GetSurname()),
+		Mobile:       strings.TrimSpace(req.GetMobile()),
+		Title:        strings.TrimSpace(req.GetTitle()),
+		Department:   strings.TrimSpace(req.GetDepartment()),
+		Company:      strings.TrimSpace(req.GetCompany()),
 		PasswordHash: hash,
 		Groups:       names(grant),
 		CreatedAt:    s.now().UTC(),
@@ -281,6 +308,12 @@ func ToProto(u directory.User, access rbac.Access) *adminaxisv1.User {
 		Disabled:            u.Disabled,
 		Permissions:         access.Permissions(),
 		DirectoryId:         u.ID,
+		GivenName:           u.GivenName,
+		Surname:             u.Surname,
+		Mobile:              u.Mobile,
+		Title:               u.Title,
+		Department:          u.Department,
+		Company:             u.Company,
 	}
 	if !u.CreatedAt.IsZero() {
 		out.CreateTime = timestamppb.New(u.CreatedAt)

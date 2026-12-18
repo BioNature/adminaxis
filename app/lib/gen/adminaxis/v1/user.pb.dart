@@ -32,6 +32,12 @@ class User extends $pb.GeneratedMessage {
     $core.bool? disabled,
     $core.Iterable<$core.String>? permissions,
     $core.String? directoryId,
+    $core.String? givenName,
+    $core.String? surname,
+    $core.String? mobile,
+    $core.String? title,
+    $core.String? department,
+    $core.String? company,
   }) {
     final result = User._();
     if (username != null) result.username = username;
@@ -45,6 +51,12 @@ class User extends $pb.GeneratedMessage {
     if (disabled != null) result.disabled = disabled;
     if (permissions != null) result.permissions.addAll(permissions);
     if (directoryId != null) result.directoryId = directoryId;
+    if (givenName != null) result.givenName = givenName;
+    if (surname != null) result.surname = surname;
+    if (mobile != null) result.mobile = mobile;
+    if (title != null) result.title = title;
+    if (department != null) result.department = department;
+    if (company != null) result.company = company;
     return result;
   }
 
@@ -72,6 +84,12 @@ class User extends $pb.GeneratedMessage {
     ..aOB(8, _omitFieldNames ? '' : 'disabled')
     ..pPS(9, _omitFieldNames ? '' : 'permissions')
     ..aOS(10, _omitFieldNames ? '' : 'directoryId')
+    ..aOS(11, _omitFieldNames ? '' : 'givenName')
+    ..aOS(12, _omitFieldNames ? '' : 'surname')
+    ..aOS(13, _omitFieldNames ? '' : 'mobile')
+    ..aOS(14, _omitFieldNames ? '' : 'title')
+    ..aOS(15, _omitFieldNames ? '' : 'department')
+    ..aOS(16, _omitFieldNames ? '' : 'company')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -184,6 +202,66 @@ class User extends $pb.GeneratedMessage {
   $core.bool hasDirectoryId() => $_has(9);
   @$pb.TagNumber(10)
   void clearDirectoryId() => $_clearField(10);
+
+  /// Contact and organisation details from the user directory. Active
+  /// Directory: givenName, sn, mobile, title, department, company; OpenLDAP:
+  /// givenName, sn, mobile, title, ou (department), o (company). Empty when
+  /// not filled in.
+  @$pb.TagNumber(11)
+  $core.String get givenName => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set givenName($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasGivenName() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearGivenName() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get surname => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set surname($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasSurname() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearSurname() => $_clearField(12);
+
+  /// Mobile phone number.
+  @$pb.TagNumber(13)
+  $core.String get mobile => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set mobile($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasMobile() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearMobile() => $_clearField(13);
+
+  /// Job title, e.g. "Księgowa".
+  @$pb.TagNumber(14)
+  $core.String get title => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set title($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasTitle() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearTitle() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get department => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set department($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasDepartment() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearDepartment() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get company => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set company($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasCompany() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearCompany() => $_clearField(16);
 }
 
 class ListUsersRequest extends $pb.GeneratedMessage {
@@ -417,6 +495,12 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     $core.String? email,
     $core.String? password,
     $core.Iterable<$core.String>? roles,
+    $core.String? givenName,
+    $core.String? surname,
+    $core.String? mobile,
+    $core.String? title,
+    $core.String? department,
+    $core.String? company,
   }) {
     final result = CreateUserRequest._();
     if (username != null) result.username = username;
@@ -424,6 +508,12 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     if (email != null) result.email = email;
     if (password != null) result.password = password;
     if (roles != null) result.roles.addAll(roles);
+    if (givenName != null) result.givenName = givenName;
+    if (surname != null) result.surname = surname;
+    if (mobile != null) result.mobile = mobile;
+    if (title != null) result.title = title;
+    if (department != null) result.department = department;
+    if (company != null) result.company = company;
     return result;
   }
 
@@ -445,6 +535,12 @@ class CreateUserRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'email')
     ..aOS(4, _omitFieldNames ? '' : 'password')
     ..pPS(5, _omitFieldNames ? '' : 'roles')
+    ..aOS(6, _omitFieldNames ? '' : 'givenName')
+    ..aOS(7, _omitFieldNames ? '' : 'surname')
+    ..aOS(8, _omitFieldNames ? '' : 'mobile')
+    ..aOS(9, _omitFieldNames ? '' : 'title')
+    ..aOS(10, _omitFieldNames ? '' : 'department')
+    ..aOS(11, _omitFieldNames ? '' : 'company')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -511,6 +607,62 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   /// SuperAdmin; other roles only by someone who has all their permissions.
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get roles => $_getList(4);
+
+  /// Optional details, as in User. display_name defaults to "given_name
+  /// surname" when only those are set.
+  @$pb.TagNumber(6)
+  $core.String get givenName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set givenName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasGivenName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearGivenName() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get surname => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set surname($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSurname() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSurname() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get mobile => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set mobile($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMobile() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMobile() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get title => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set title($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasTitle() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearTitle() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get department => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set department($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasDepartment() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearDepartment() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get company => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set company($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasCompany() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearCompany() => $_clearField(11);
 }
 
 class CreateUserResponse extends $pb.GeneratedMessage {

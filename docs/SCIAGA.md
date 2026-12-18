@@ -1,6 +1,6 @@
 # AdminAxis – ściąga do testowania
 
-Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.8.5). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
+Polecenia do sprawdzenia, jak działa zainstalowana wersja (v0.9.0). Wszystko wpisujesz w VM, na swoim koncie (z grupy wheel). `sudo` jest potrzebne tylko tam, gdzie je widać.
 
 ## 0. Hasło konta 0 (admin)
 
@@ -61,10 +61,11 @@ directory-services status            # tryb 1, data wyboru, dostępne role
 ## 4. Konta i role
 
 ```
-users create jan --name "Jan Kowalski" --email jan@firma.pl --role AAAdmin
+users create jan --given-name Jan --surname Kowalski --title Kadrowy --department Kadry \
+  --company "Firma Sp. z o.o." --mobile "+48 600 100 200" --email jan@firma.pl --role AAAdmin
 users create ewa --name "Ewa Nowak"          # bez roli: widoczna, ale nie zaloguje się
 users list                                    # kolumny ROLE i STAN
-users show jan                                # role i uprawnienia jednej osoby
+users show jan                                # dane (imię, nazwisko, stanowisko, dział, firma, komórka, e-mail), role i uprawnienia
 users set-roles ewa AAAdmin                   # nadanie roli
 users set-roles ewa                           # odebranie wszystkich ról
 ```
