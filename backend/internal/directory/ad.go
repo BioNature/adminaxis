@@ -227,6 +227,9 @@ func (d *AD) groupsOf(conn *ldap.Conn, dn string) ([]string, error) {
 		int(d.cfg.Timeout.Seconds()), false,
 		"(&(objectClass=group)(sAMAccountName="+rolePrefix+"*)(member:"+inChain+":="+ldap.EscapeFilter(dn)+"))",
 		[]string{"sAMAccountName"}, nil))
+	if refusedByController(err) {
+		return d.groupsOfByMembers(conn, dn)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("ad: read groups: %w", err)
 	}
@@ -235,6 +238,112 @@ func (d *AD) groupsOf(conn *ldap.Conn, dn string) ([]string, error) {
 		out = append(out, e.GetAttributeValue("sAMAccountName"))
 	}
 	return normalizeGroups(out), nil
+}
+
+// groupsOfByMembers is groupsOf without the in-chain rule: it walks the
+// members of every role group.
+func (d *AD) groupsOfByMembers(conn *ldap.Conn, dn string) ([]string, error) {
+	groups, err := d.roleGroups(conn)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, g := range groups {
+		users, err := d.nestedMembers(conn, g.dn)
+		if err != nil {
+			return nil, fmt.Errorf("ad: read members of %s: %w", g.name, err)
+		}
+		if users[strings.ToLower(dn)] {
+			out = append(out, g.name)
+		}
+	}
+	return normalizeGroups(out), nil
+}
+
+// refusedByController reports the controller's "Other" answer (code 80):
+// Active Directory gives it, e.g. "SysErr ... problem 12 (Not enough
+// space)", when it has no resources for a search at the moment, most often
+// for the in-chain matching rule. search already tried again.
+func refusedByController(err error) bool { return ldap.IsErrorWithCode(err, ldap.LDAPResultOther) }
+
+// nestedMembers returns the DNs (lowercase) of the user accounts in group
+// dn, through nested groups too, read from the member attributes (the way
+// that does not need the in-chain matching rule).
+func (d *AD) nestedMembers(conn *ldap.Conn, dn string) (map[string]bool, error) {
+	users, seen := map[string]bool{}, map[string]bool{}
+	queue := []string{dn}
+	for len(queue) > 0 {
+		g := queue[0]
+		queue = queue[1:]
+		if seen[strings.ToLower(g)] {
+			continue
+		}
+		seen[strings.ToLower(g)] = true
+		members, err := d.groupMembers(conn, g)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range members {
+			res, err := search(conn, ldap.NewSearchRequest(m, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 0,
+				int(d.cfg.Timeout.Seconds()), false, "(objectClass=*)", []string{"objectClass"}, nil))
+			if ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+				continue // e.g. a member from another domain
+			}
+			if err != nil {
+				return nil, err
+			}
+			if len(res.Entries) == 0 {
+				continue
+			}
+			classes := res.Entries[0].GetAttributeValues("objectClass")
+			has := func(c string) bool {
+				return slices.ContainsFunc(classes, func(x string) bool { return strings.EqualFold(x, c) })
+			}
+			switch {
+			case has("group"):
+				queue = append(queue, m)
+			case has("user") && !has("computer"):
+				users[strings.ToLower(m)] = true
+			}
+		}
+	}
+	return users, nil
+}
+
+// groupMembers reads the member attribute of group dn; large groups come in
+// ranges ("member;range=0-1499").
+func (d *AD) groupMembers(conn *ldap.Conn, dn string) ([]string, error) {
+	var out []string
+	attr := "member"
+	for {
+		res, err := search(conn, ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 0,
+			int(d.cfg.Timeout.Seconds()), false, "(objectClass=*)", []string{attr}, nil))
+		if err != nil {
+			return nil, err
+		}
+		if len(res.Entries) == 0 {
+			return out, nil
+		}
+		next := ""
+		for _, a := range res.Entries[0].Attributes {
+			name := strings.ToLower(a.Name)
+			switch {
+			case name == "member":
+				out = append(out, a.Values...)
+			case strings.HasPrefix(name, "member;range="):
+				out = append(out, a.Values...)
+				if _, hi, _ := strings.Cut(strings.TrimPrefix(name, "member;range="), "-"); hi != "*" {
+					if n, err := strconv.Atoi(hi); err == nil {
+						next = fmt.Sprintf("member;range=%d-*", n+1)
+					}
+				}
+			}
+		}
+		if next == "" {
+			return out, nil
+		}
+		attr = next
+	}
 }
 
 func (d *AD) toUser(e *ldap.Entry, groups []string) User {
@@ -370,6 +479,16 @@ func (d *AD) ListUsers(context.Context) ([]User, error) {
 			int(d.cfg.Timeout.Seconds()), false,
 			"(&(objectCategory=person)(objectClass=user)(memberOf:"+inChain+":="+ldap.EscapeFilter(g.dn)+"))",
 			[]string{"dn"}, nil))
+		if refusedByController(err) {
+			users, err := d.nestedMembers(conn, g.dn)
+			if err != nil {
+				return nil, fmt.Errorf("ad: read members of %s: %w", g.name, err)
+			}
+			for k := range users {
+				member[k] = append(member[k], g.name)
+			}
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("ad: read members of %s: %w", g.name, err)
 		}
@@ -396,6 +515,10 @@ func (d *AD) RoleGroups(context.Context) ([]adGroup, error) {
 		return nil, err
 	}
 	defer conn.Close()
+	return d.roleGroups(conn)
+}
+
+func (d *AD) roleGroups(conn *ldap.Conn) ([]adGroup, error) {
 	res, err := search(conn, ldap.NewSearchRequest(d.cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0,
 		int(d.cfg.Timeout.Seconds()), false,
 		"(&(objectClass=group)(sAMAccountName="+rolePrefix+"*))", []string{"sAMAccountName"}, nil))
@@ -505,9 +628,18 @@ func connectReason(err error) string {
 // are cut it can fill up – AD then answers "Not enough space". Paging is
 // used only when the result is larger than the controller sends at once
 // (MaxPageSize, 1000 by default). A transient "Other" error is retried once.
+// searchRetry are the pauses before trying a search again after "Other".
+var searchRetry = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond, 800 * time.Millisecond}
+
 func search(conn *ldap.Conn, req *ldap.SearchRequest) (*ldap.SearchResult, error) {
 	res, err := conn.Search(req)
-	if ldap.IsErrorWithCode(err, ldap.LDAPResultOther) {
+	// "Other" (80) is often momentary on Active Directory: try again after
+	// a short pause.
+	for _, wait := range searchRetry {
+		if !ldap.IsErrorWithCode(err, ldap.LDAPResultOther) {
+			break
+		}
+		time.Sleep(wait)
 		res, err = conn.Search(req)
 	}
 	if ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) && req.SizeLimit == 0 {
