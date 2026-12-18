@@ -9,6 +9,7 @@ package adminaxisv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -61,11 +62,14 @@ type User struct {
 	// Mobile phone number.
 	Mobile string `protobuf:"bytes,13,opt,name=mobile,proto3" json:"mobile,omitempty"`
 	// Job title, e.g. "Księgowa".
-	Title         string `protobuf:"bytes,14,opt,name=title,proto3" json:"title,omitempty"`
-	Department    string `protobuf:"bytes,15,opt,name=department,proto3" json:"department,omitempty"`
-	Company       string `protobuf:"bytes,16,opt,name=company,proto3" json:"company,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Title      string `protobuf:"bytes,14,opt,name=title,proto3" json:"title,omitempty"`
+	Department string `protobuf:"bytes,15,opt,name=department,proto3" json:"department,omitempty"`
+	Company    string `protobuf:"bytes,16,opt,name=company,proto3" json:"company,omitempty"`
+	// Output only. The password is temporary (set by an administrator): the
+	// person must change it at the next login.
+	PasswordMustChange bool `protobuf:"varint,17,opt,name=password_must_change,json=passwordMustChange,proto3" json:"password_must_change,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *User) Reset() {
@@ -208,6 +212,13 @@ func (x *User) GetCompany() string {
 		return x.Company
 	}
 	return ""
+}
+
+func (x *User) GetPasswordMustChange() bool {
+	if x != nil {
+		return x.PasswordMustChange
+	}
+	return false
 }
 
 type ListUsersRequest struct {
@@ -400,12 +411,16 @@ type CreateUserRequest struct {
 	Roles []string `protobuf:"bytes,5,rep,name=roles,proto3" json:"roles,omitempty"`
 	// Optional details, as in User. display_name defaults to "given_name
 	// surname" when only those are set.
-	GivenName     string `protobuf:"bytes,6,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
-	Surname       string `protobuf:"bytes,7,opt,name=surname,proto3" json:"surname,omitempty"`
-	Mobile        string `protobuf:"bytes,8,opt,name=mobile,proto3" json:"mobile,omitempty"`
-	Title         string `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
-	Department    string `protobuf:"bytes,10,opt,name=department,proto3" json:"department,omitempty"`
-	Company       string `protobuf:"bytes,11,opt,name=company,proto3" json:"company,omitempty"`
+	GivenName  string `protobuf:"bytes,6,opt,name=given_name,json=givenName,proto3" json:"given_name,omitempty"`
+	Surname    string `protobuf:"bytes,7,opt,name=surname,proto3" json:"surname,omitempty"`
+	Mobile     string `protobuf:"bytes,8,opt,name=mobile,proto3" json:"mobile,omitempty"`
+	Title      string `protobuf:"bytes,9,opt,name=title,proto3" json:"title,omitempty"`
+	Department string `protobuf:"bytes,10,opt,name=department,proto3" json:"department,omitempty"`
+	Company    string `protobuf:"bytes,11,opt,name=company,proto3" json:"company,omitempty"`
+	// Active Directory: organizational unit inside the start branch, as a
+	// path from it, e.g. "Księgowość" or "Kadry/Płace" (see
+	// ListUserContainers). Empty: directly in the start branch.
+	Container     string `protobuf:"bytes,12,opt,name=container,proto3" json:"container,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -513,6 +528,13 @@ func (x *CreateUserRequest) GetDepartment() string {
 func (x *CreateUserRequest) GetCompany() string {
 	if x != nil {
 		return x.Company
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetContainer() string {
+	if x != nil {
+		return x.Container
 	}
 	return ""
 }
@@ -659,11 +681,646 @@ func (x *UpdateUserRolesResponse) GetUser() *User {
 	return nil
 }
 
+type UpdateUserRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	// New values of the fields listed in update_mask.
+	User *User `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`
+	// Fields to change: "display_name", "given_name", "surname", "email",
+	// "mobile", "title", "department", "company". An empty value clears the
+	// field (display_name cannot be cleared).
+	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,3,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserRequest) Reset() {
+	*x = UpdateUserRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserRequest) ProtoMessage() {}
+
+func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserRequest.ProtoReflect.Descriptor instead.
+func (*UpdateUserRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpdateUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *UpdateUserRequest) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *UpdateUserRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
+	if x != nil {
+		return x.UpdateMask
+	}
+	return nil
+}
+
+type UpdateUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserResponse) Reset() {
+	*x = UpdateUserResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserResponse) ProtoMessage() {}
+
+func (x *UpdateUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserResponse.ProtoReflect.Descriptor instead.
+func (*UpdateUserResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateUserResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type ResetUserPasswordRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	// The temporary password.
+	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetUserPasswordRequest) Reset() {
+	*x = ResetUserPasswordRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetUserPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetUserPasswordRequest) ProtoMessage() {}
+
+func (x *ResetUserPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetUserPasswordRequest.ProtoReflect.Descriptor instead.
+func (*ResetUserPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ResetUserPasswordRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *ResetUserPasswordRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type ResetUserPasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetUserPasswordResponse) Reset() {
+	*x = ResetUserPasswordResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetUserPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetUserPasswordResponse) ProtoMessage() {}
+
+func (x *ResetUserPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetUserPasswordResponse.ProtoReflect.Descriptor instead.
+func (*ResetUserPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{12}
+}
+
+type DisableUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableUserRequest) Reset() {
+	*x = DisableUserRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableUserRequest) ProtoMessage() {}
+
+func (x *DisableUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableUserRequest.ProtoReflect.Descriptor instead.
+func (*DisableUserRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DisableUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+type DisableUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableUserResponse) Reset() {
+	*x = DisableUserResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableUserResponse) ProtoMessage() {}
+
+func (x *DisableUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableUserResponse.ProtoReflect.Descriptor instead.
+func (*DisableUserResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DisableUserResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type EnableUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnableUserRequest) Reset() {
+	*x = EnableUserRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableUserRequest) ProtoMessage() {}
+
+func (x *EnableUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableUserRequest.ProtoReflect.Descriptor instead.
+func (*EnableUserRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *EnableUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+type EnableUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnableUserResponse) Reset() {
+	*x = EnableUserResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableUserResponse) ProtoMessage() {}
+
+func (x *EnableUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableUserResponse.ProtoReflect.Descriptor instead.
+func (*EnableUserResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *EnableUserResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type DeleteUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUserRequest) Reset() {
+	*x = DeleteUserRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUserRequest) ProtoMessage() {}
+
+func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
+func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DeleteUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+type DeleteUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUserResponse) Reset() {
+	*x = DeleteUserResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUserResponse) ProtoMessage() {}
+
+func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
+func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{18}
+}
+
+type GetPasswordPolicyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPasswordPolicyRequest) Reset() {
+	*x = GetPasswordPolicyRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPasswordPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPasswordPolicyRequest) ProtoMessage() {}
+
+func (x *GetPasswordPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPasswordPolicyRequest.ProtoReflect.Descriptor instead.
+func (*GetPasswordPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{19}
+}
+
+type GetPasswordPolicyResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Minimum number of characters (the larger of AdminAxis's and the
+	// domain's).
+	MinLength int32 `protobuf:"varint,1,opt,name=min_length,json=minLength,proto3" json:"min_length,omitempty"`
+	// Active Directory complexity rule: characters from three of: uppercase,
+	// lowercase, digits, other; and not containing the login or name.
+	Complexity bool `protobuf:"varint,2,opt,name=complexity,proto3" json:"complexity,omitempty"`
+	// How many previous passwords cannot be reused (domain policy; 0 if none).
+	History       int32 `protobuf:"varint,3,opt,name=history,proto3" json:"history,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPasswordPolicyResponse) Reset() {
+	*x = GetPasswordPolicyResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPasswordPolicyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPasswordPolicyResponse) ProtoMessage() {}
+
+func (x *GetPasswordPolicyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPasswordPolicyResponse.ProtoReflect.Descriptor instead.
+func (*GetPasswordPolicyResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetPasswordPolicyResponse) GetMinLength() int32 {
+	if x != nil {
+		return x.MinLength
+	}
+	return 0
+}
+
+func (x *GetPasswordPolicyResponse) GetComplexity() bool {
+	if x != nil {
+		return x.Complexity
+	}
+	return false
+}
+
+func (x *GetPasswordPolicyResponse) GetHistory() int32 {
+	if x != nil {
+		return x.History
+	}
+	return 0
+}
+
+type ListUserContainersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUserContainersRequest) Reset() {
+	*x = ListUserContainersRequest{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUserContainersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUserContainersRequest) ProtoMessage() {}
+
+func (x *ListUserContainersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUserContainersRequest.ProtoReflect.Descriptor instead.
+func (*ListUserContainersRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{21}
+}
+
+type ListUserContainersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Paths from the start branch, e.g. "Księgowość", "Kadry/Płace".
+	Containers    []string `protobuf:"bytes,1,rep,name=containers,proto3" json:"containers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUserContainersResponse) Reset() {
+	*x = ListUserContainersResponse{}
+	mi := &file_adminaxis_v1_user_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUserContainersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUserContainersResponse) ProtoMessage() {}
+
+func (x *ListUserContainersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_user_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUserContainersResponse.ProtoReflect.Descriptor instead.
+func (*ListUserContainersResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_user_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListUserContainersResponse) GetContainers() []string {
+	if x != nil {
+		return x.Containers
+	}
+	return nil
+}
+
 var File_adminaxis_v1_user_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x87\x04\n" +
+	"\x17adminaxis/v1/user.proto\x12\fadminaxis.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb9\x04\n" +
 	"\x04User\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -685,7 +1342,8 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"department\x18\x0f \x01(\tR\n" +
 	"department\x12\x18\n" +
-	"\acompany\x18\x10 \x01(\tR\acompany\"\x12\n" +
+	"\acompany\x18\x10 \x01(\tR\acompany\x120\n" +
+	"\x14password_must_change\x18\x11 \x01(\bR\x12passwordMustChange\"\x12\n" +
 	"\x10ListUsersRequest\"r\n" +
 	"\x11ListUsersResponse\x12(\n" +
 	"\x05users\x18\x01 \x03(\v2\x12.adminaxis.v1.UserR\x05users\x123\n" +
@@ -693,7 +1351,7 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"\x0eGetUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\"9\n" +
 	"\x0fGetUserResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\xbb\x02\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\xd9\x02\n" +
 	"\x11CreateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
@@ -709,20 +1367,65 @@ const file_adminaxis_v1_user_proto_rawDesc = "" +
 	"department\x18\n" +
 	" \x01(\tR\n" +
 	"department\x12\x18\n" +
-	"\acompany\x18\v \x01(\tR\acompany\"<\n" +
+	"\acompany\x18\v \x01(\tR\acompany\x12\x1c\n" +
+	"\tcontainer\x18\f \x01(\tR\tcontainer\"<\n" +
 	"\x12CreateUserResponse\x12&\n" +
 	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"J\n" +
 	"\x16UpdateUserRolesRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x14\n" +
 	"\x05roles\x18\x02 \x03(\tR\x05roles\"A\n" +
 	"\x17UpdateUserRolesResponse\x12&\n" +
-	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user2\xde\x02\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"\x94\x01\n" +
+	"\x11UpdateUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12&\n" +
+	"\x04user\x18\x02 \x01(\v2\x12.adminaxis.v1.UserR\x04user\x12;\n" +
+	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
+	"updateMask\"<\n" +
+	"\x12UpdateUserResponse\x12&\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"R\n" +
+	"\x18ResetUserPasswordRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x1b\n" +
+	"\x19ResetUserPasswordResponse\"0\n" +
+	"\x12DisableUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"=\n" +
+	"\x13DisableUserResponse\x12&\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"/\n" +
+	"\x11EnableUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"<\n" +
+	"\x12EnableUserResponse\x12&\n" +
+	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\"/\n" +
+	"\x11DeleteUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"\x14\n" +
+	"\x12DeleteUserResponse\"\x1a\n" +
+	"\x18GetPasswordPolicyRequest\"t\n" +
+	"\x19GetPasswordPolicyResponse\x12\x1d\n" +
+	"\n" +
+	"min_length\x18\x01 \x01(\x05R\tminLength\x12\x1e\n" +
+	"\n" +
+	"complexity\x18\x02 \x01(\bR\n" +
+	"complexity\x12\x18\n" +
+	"\ahistory\x18\x03 \x01(\x05R\ahistory\"\x1b\n" +
+	"\x19ListUserContainersRequest\"<\n" +
+	"\x1aListUserContainersResponse\x12\x1e\n" +
+	"\n" +
+	"containers\x18\x01 \x03(\tR\n" +
+	"containers2\xf9\x06\n" +
 	"\vUserService\x12Q\n" +
 	"\tListUsers\x12\x1e.adminaxis.v1.ListUsersRequest\x1a\x1f.adminaxis.v1.ListUsersResponse\"\x03\x90\x02\x01\x12K\n" +
 	"\aGetUser\x12\x1c.adminaxis.v1.GetUserRequest\x1a\x1d.adminaxis.v1.GetUserResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\n" +
 	"CreateUser\x12\x1f.adminaxis.v1.CreateUserRequest\x1a .adminaxis.v1.CreateUserResponse\x12^\n" +
-	"\x0fUpdateUserRoles\x12$.adminaxis.v1.UpdateUserRolesRequest\x1a%.adminaxis.v1.UpdateUserRolesResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
+	"\x0fUpdateUserRoles\x12$.adminaxis.v1.UpdateUserRolesRequest\x1a%.adminaxis.v1.UpdateUserRolesResponse\x12O\n" +
+	"\n" +
+	"UpdateUser\x12\x1f.adminaxis.v1.UpdateUserRequest\x1a .adminaxis.v1.UpdateUserResponse\x12d\n" +
+	"\x11ResetUserPassword\x12&.adminaxis.v1.ResetUserPasswordRequest\x1a'.adminaxis.v1.ResetUserPasswordResponse\x12R\n" +
+	"\vDisableUser\x12 .adminaxis.v1.DisableUserRequest\x1a!.adminaxis.v1.DisableUserResponse\x12O\n" +
+	"\n" +
+	"EnableUser\x12\x1f.adminaxis.v1.EnableUserRequest\x1a .adminaxis.v1.EnableUserResponse\x12O\n" +
+	"\n" +
+	"DeleteUser\x12\x1f.adminaxis.v1.DeleteUserRequest\x1a .adminaxis.v1.DeleteUserResponse\x12l\n" +
+	"\x12ListUserContainers\x12'.adminaxis.v1.ListUserContainersRequest\x1a(.adminaxis.v1.ListUserContainersResponse\"\x03\x90\x02\x01BEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
 
 var (
 	file_adminaxis_v1_user_proto_rawDescOnce sync.Once
@@ -736,38 +1439,70 @@ func file_adminaxis_v1_user_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_user_proto_rawDescData
 }
 
-var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_adminaxis_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_adminaxis_v1_user_proto_goTypes = []any{
-	(*User)(nil),                    // 0: adminaxis.v1.User
-	(*ListUsersRequest)(nil),        // 1: adminaxis.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),       // 2: adminaxis.v1.ListUsersResponse
-	(*GetUserRequest)(nil),          // 3: adminaxis.v1.GetUserRequest
-	(*GetUserResponse)(nil),         // 4: adminaxis.v1.GetUserResponse
-	(*CreateUserRequest)(nil),       // 5: adminaxis.v1.CreateUserRequest
-	(*CreateUserResponse)(nil),      // 6: adminaxis.v1.CreateUserResponse
-	(*UpdateUserRolesRequest)(nil),  // 7: adminaxis.v1.UpdateUserRolesRequest
-	(*UpdateUserRolesResponse)(nil), // 8: adminaxis.v1.UpdateUserRolesResponse
-	(*timestamppb.Timestamp)(nil),   // 9: google.protobuf.Timestamp
+	(*User)(nil),                       // 0: adminaxis.v1.User
+	(*ListUsersRequest)(nil),           // 1: adminaxis.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),          // 2: adminaxis.v1.ListUsersResponse
+	(*GetUserRequest)(nil),             // 3: adminaxis.v1.GetUserRequest
+	(*GetUserResponse)(nil),            // 4: adminaxis.v1.GetUserResponse
+	(*CreateUserRequest)(nil),          // 5: adminaxis.v1.CreateUserRequest
+	(*CreateUserResponse)(nil),         // 6: adminaxis.v1.CreateUserResponse
+	(*UpdateUserRolesRequest)(nil),     // 7: adminaxis.v1.UpdateUserRolesRequest
+	(*UpdateUserRolesResponse)(nil),    // 8: adminaxis.v1.UpdateUserRolesResponse
+	(*UpdateUserRequest)(nil),          // 9: adminaxis.v1.UpdateUserRequest
+	(*UpdateUserResponse)(nil),         // 10: adminaxis.v1.UpdateUserResponse
+	(*ResetUserPasswordRequest)(nil),   // 11: adminaxis.v1.ResetUserPasswordRequest
+	(*ResetUserPasswordResponse)(nil),  // 12: adminaxis.v1.ResetUserPasswordResponse
+	(*DisableUserRequest)(nil),         // 13: adminaxis.v1.DisableUserRequest
+	(*DisableUserResponse)(nil),        // 14: adminaxis.v1.DisableUserResponse
+	(*EnableUserRequest)(nil),          // 15: adminaxis.v1.EnableUserRequest
+	(*EnableUserResponse)(nil),         // 16: adminaxis.v1.EnableUserResponse
+	(*DeleteUserRequest)(nil),          // 17: adminaxis.v1.DeleteUserRequest
+	(*DeleteUserResponse)(nil),         // 18: adminaxis.v1.DeleteUserResponse
+	(*GetPasswordPolicyRequest)(nil),   // 19: adminaxis.v1.GetPasswordPolicyRequest
+	(*GetPasswordPolicyResponse)(nil),  // 20: adminaxis.v1.GetPasswordPolicyResponse
+	(*ListUserContainersRequest)(nil),  // 21: adminaxis.v1.ListUserContainersRequest
+	(*ListUserContainersResponse)(nil), // 22: adminaxis.v1.ListUserContainersResponse
+	(*timestamppb.Timestamp)(nil),      // 23: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),      // 24: google.protobuf.FieldMask
 }
 var file_adminaxis_v1_user_proto_depIdxs = []int32{
-	9, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
-	0, // 1: adminaxis.v1.ListUsersResponse.users:type_name -> adminaxis.v1.User
-	0, // 2: adminaxis.v1.GetUserResponse.user:type_name -> adminaxis.v1.User
-	0, // 3: adminaxis.v1.CreateUserResponse.user:type_name -> adminaxis.v1.User
-	0, // 4: adminaxis.v1.UpdateUserRolesResponse.user:type_name -> adminaxis.v1.User
-	1, // 5: adminaxis.v1.UserService.ListUsers:input_type -> adminaxis.v1.ListUsersRequest
-	3, // 6: adminaxis.v1.UserService.GetUser:input_type -> adminaxis.v1.GetUserRequest
-	5, // 7: adminaxis.v1.UserService.CreateUser:input_type -> adminaxis.v1.CreateUserRequest
-	7, // 8: adminaxis.v1.UserService.UpdateUserRoles:input_type -> adminaxis.v1.UpdateUserRolesRequest
-	2, // 9: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
-	4, // 10: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
-	6, // 11: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
-	8, // 12: adminaxis.v1.UserService.UpdateUserRoles:output_type -> adminaxis.v1.UpdateUserRolesResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	23, // 0: adminaxis.v1.User.create_time:type_name -> google.protobuf.Timestamp
+	0,  // 1: adminaxis.v1.ListUsersResponse.users:type_name -> adminaxis.v1.User
+	0,  // 2: adminaxis.v1.GetUserResponse.user:type_name -> adminaxis.v1.User
+	0,  // 3: adminaxis.v1.CreateUserResponse.user:type_name -> adminaxis.v1.User
+	0,  // 4: adminaxis.v1.UpdateUserRolesResponse.user:type_name -> adminaxis.v1.User
+	0,  // 5: adminaxis.v1.UpdateUserRequest.user:type_name -> adminaxis.v1.User
+	24, // 6: adminaxis.v1.UpdateUserRequest.update_mask:type_name -> google.protobuf.FieldMask
+	0,  // 7: adminaxis.v1.UpdateUserResponse.user:type_name -> adminaxis.v1.User
+	0,  // 8: adminaxis.v1.DisableUserResponse.user:type_name -> adminaxis.v1.User
+	0,  // 9: adminaxis.v1.EnableUserResponse.user:type_name -> adminaxis.v1.User
+	1,  // 10: adminaxis.v1.UserService.ListUsers:input_type -> adminaxis.v1.ListUsersRequest
+	3,  // 11: adminaxis.v1.UserService.GetUser:input_type -> adminaxis.v1.GetUserRequest
+	5,  // 12: adminaxis.v1.UserService.CreateUser:input_type -> adminaxis.v1.CreateUserRequest
+	7,  // 13: adminaxis.v1.UserService.UpdateUserRoles:input_type -> adminaxis.v1.UpdateUserRolesRequest
+	9,  // 14: adminaxis.v1.UserService.UpdateUser:input_type -> adminaxis.v1.UpdateUserRequest
+	11, // 15: adminaxis.v1.UserService.ResetUserPassword:input_type -> adminaxis.v1.ResetUserPasswordRequest
+	13, // 16: adminaxis.v1.UserService.DisableUser:input_type -> adminaxis.v1.DisableUserRequest
+	15, // 17: adminaxis.v1.UserService.EnableUser:input_type -> adminaxis.v1.EnableUserRequest
+	17, // 18: adminaxis.v1.UserService.DeleteUser:input_type -> adminaxis.v1.DeleteUserRequest
+	21, // 19: adminaxis.v1.UserService.ListUserContainers:input_type -> adminaxis.v1.ListUserContainersRequest
+	2,  // 20: adminaxis.v1.UserService.ListUsers:output_type -> adminaxis.v1.ListUsersResponse
+	4,  // 21: adminaxis.v1.UserService.GetUser:output_type -> adminaxis.v1.GetUserResponse
+	6,  // 22: adminaxis.v1.UserService.CreateUser:output_type -> adminaxis.v1.CreateUserResponse
+	8,  // 23: adminaxis.v1.UserService.UpdateUserRoles:output_type -> adminaxis.v1.UpdateUserRolesResponse
+	10, // 24: adminaxis.v1.UserService.UpdateUser:output_type -> adminaxis.v1.UpdateUserResponse
+	12, // 25: adminaxis.v1.UserService.ResetUserPassword:output_type -> adminaxis.v1.ResetUserPasswordResponse
+	14, // 26: adminaxis.v1.UserService.DisableUser:output_type -> adminaxis.v1.DisableUserResponse
+	16, // 27: adminaxis.v1.UserService.EnableUser:output_type -> adminaxis.v1.EnableUserResponse
+	18, // 28: adminaxis.v1.UserService.DeleteUser:output_type -> adminaxis.v1.DeleteUserResponse
+	22, // 29: adminaxis.v1.UserService.ListUserContainers:output_type -> adminaxis.v1.ListUserContainersResponse
+	20, // [20:30] is the sub-list for method output_type
+	10, // [10:20] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_user_proto_init() }
@@ -781,7 +1516,7 @@ func file_adminaxis_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_user_proto_rawDesc), len(file_adminaxis_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

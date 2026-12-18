@@ -38,11 +38,64 @@ abstract final class UserService {
     adminaxisv1user.CreateUserResponse.new,
   );
 
-  /// UpdateUserRoles replaces the AdminAxis roles of a user.
+  /// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
+  /// Directory: membership in the role groups of the start branch.
   static const updateUserRoles = connect.Spec(
     '/$name/UpdateUserRoles',
     connect.StreamType.unary,
     adminaxisv1user.UpdateUserRolesRequest.new,
     adminaxisv1user.UpdateUserRolesResponse.new,
+  );
+
+  /// UpdateUser changes the details named in update_mask.
+  static const updateUser = connect.Spec(
+    '/$name/UpdateUser',
+    connect.StreamType.unary,
+    adminaxisv1user.UpdateUserRequest.new,
+    adminaxisv1user.UpdateUserResponse.new,
+  );
+
+  /// ResetUserPassword sets a new temporary password: the person must change
+  /// it at the next login to AdminAxis.
+  static const resetUserPassword = connect.Spec(
+    '/$name/ResetUserPassword',
+    connect.StreamType.unary,
+    adminaxisv1user.ResetUserPasswordRequest.new,
+    adminaxisv1user.ResetUserPasswordResponse.new,
+  );
+
+  /// DisableUser blocks logging in without deleting the account.
+  static const disableUser = connect.Spec(
+    '/$name/DisableUser',
+    connect.StreamType.unary,
+    adminaxisv1user.DisableUserRequest.new,
+    adminaxisv1user.DisableUserResponse.new,
+  );
+
+  /// EnableUser lets a disabled account log in again; in Active Directory it
+  /// also unlocks an account locked after too many wrong passwords.
+  static const enableUser = connect.Spec(
+    '/$name/EnableUser',
+    connect.StreamType.unary,
+    adminaxisv1user.EnableUserRequest.new,
+    adminaxisv1user.EnableUserResponse.new,
+  );
+
+  /// DeleteUser removes an account. Only a disabled account can be deleted.
+  static const deleteUser = connect.Spec(
+    '/$name/DeleteUser',
+    connect.StreamType.unary,
+    adminaxisv1user.DeleteUserRequest.new,
+    adminaxisv1user.DeleteUserResponse.new,
+  );
+
+  /// ListUserContainers returns the organizational units inside the start
+  /// branch where accounts can be created (Active Directory only).
+  static const listUserContainers = connect.Spec(
+    '/$name/ListUserContainers',
+    connect.StreamType.unary,
+    adminaxisv1user.ListUserContainersRequest.new,
+    adminaxisv1user.ListUserContainersResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
   );
 }

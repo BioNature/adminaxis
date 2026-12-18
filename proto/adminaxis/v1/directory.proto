@@ -66,6 +66,10 @@ message DirectoryCheck {
   int32 user_count = 2;
   // Groups with the "AA" prefix in the start branch.
   repeated string role_groups = 3;
+  // The service account may create accounts in the start branch (Active
+  // Directory: delegated with scripts/ad-delegation.ps1). False means
+  // AdminAxis only reads the directory.
+  bool writable = 4;
 }
 
 message ConfigureDirectoryRequest {

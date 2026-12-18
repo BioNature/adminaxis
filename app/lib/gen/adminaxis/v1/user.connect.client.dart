@@ -64,7 +64,8 @@ extension type UserServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// UpdateUserRoles replaces the AdminAxis roles of a user.
+  /// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
+  /// Directory: membership in the role groups of the start branch.
   Future<adminaxisv1user.UpdateUserRolesResponse> updateUserRoles(
     adminaxisv1user.UpdateUserRolesRequest input, {
     connect.Headers? headers,
@@ -74,6 +75,117 @@ extension type UserServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.UserService.updateUserRoles,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// UpdateUser changes the details named in update_mask.
+  Future<adminaxisv1user.UpdateUserResponse> updateUser(
+    adminaxisv1user.UpdateUserRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.updateUser,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ResetUserPassword sets a new temporary password: the person must change
+  /// it at the next login to AdminAxis.
+  Future<adminaxisv1user.ResetUserPasswordResponse> resetUserPassword(
+    adminaxisv1user.ResetUserPasswordRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.resetUserPassword,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// DisableUser blocks logging in without deleting the account.
+  Future<adminaxisv1user.DisableUserResponse> disableUser(
+    adminaxisv1user.DisableUserRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.disableUser,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// EnableUser lets a disabled account log in again; in Active Directory it
+  /// also unlocks an account locked after too many wrong passwords.
+  Future<adminaxisv1user.EnableUserResponse> enableUser(
+    adminaxisv1user.EnableUserRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.enableUser,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// DeleteUser removes an account. Only a disabled account can be deleted.
+  Future<adminaxisv1user.DeleteUserResponse> deleteUser(
+    adminaxisv1user.DeleteUserRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.deleteUser,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ListUserContainers returns the organizational units inside the start
+  /// branch where accounts can be created (Active Directory only).
+  Future<adminaxisv1user.ListUserContainersResponse> listUserContainers(
+    adminaxisv1user.ListUserContainersRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.UserService.listUserContainers,
       input,
       signal: signal,
       headers: headers,

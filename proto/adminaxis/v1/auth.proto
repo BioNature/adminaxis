@@ -7,8 +7,8 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
 
-// AuthService handles sessions. Login is the only method callable without a
-// session.
+// AuthService handles sessions. Login, ChangePassword and GetPasswordPolicy
+// are callable without a session.
 //
 // Temporary session model (to be replaced together with the identity layer):
 // Login returns a random session token and also sets it as an HttpOnly
@@ -23,7 +23,25 @@ service AuthService {
   rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // ChangePassword changes a person's own password; the current one proves
+  // who it is, so no session is needed. Login answers failed_precondition
+  // "password_change_required" for a temporary password: the client asks
+  // for a new one, calls ChangePassword and logs in with it.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // GetPasswordPolicy describes what a new password must meet (AdminAxis
+  // minimum and, in Active Directory, the domain password policy).
+  rpc GetPasswordPolicy(GetPasswordPolicyRequest) returns (GetPasswordPolicyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
+
+message ChangePasswordRequest {
+  string username = 1;
+  string current_password = 2;
+  string new_password = 3;
+}
+
+message ChangePasswordResponse {}
 
 message LoginRequest {
   string username = 1;

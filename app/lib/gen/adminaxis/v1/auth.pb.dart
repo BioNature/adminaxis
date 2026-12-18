@@ -21,6 +21,132 @@ import 'user.pb.dart' as $1;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
+class ChangePasswordRequest extends $pb.GeneratedMessage {
+  factory ChangePasswordRequest({
+    $core.String? username,
+    $core.String? currentPassword,
+    $core.String? newPassword,
+  }) {
+    final result = ChangePasswordRequest._();
+    if (username != null) result.username = username;
+    if (currentPassword != null) result.currentPassword = currentPassword;
+    if (newPassword != null) result.newPassword = newPassword;
+    return result;
+  }
+
+  ChangePasswordRequest._();
+
+  factory ChangePasswordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangePasswordRequest()..mergeFromBuffer(data, registry);
+  factory ChangePasswordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangePasswordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChangePasswordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ChangePasswordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'username')
+    ..aOS(2, _omitFieldNames ? '' : 'currentPassword')
+    ..aOS(3, _omitFieldNames ? '' : 'newPassword')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangePasswordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangePasswordRequest copyWith(
+          void Function(ChangePasswordRequest) updates) =>
+      super.copyWith((message) => updates(message as ChangePasswordRequest))
+          as ChangePasswordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ChangePasswordRequest() / ChangePasswordRequest.new instead')
+  static ChangePasswordRequest create() => ChangePasswordRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChangePasswordRequest._();
+  @$core.override
+  ChangePasswordRequest createEmptyInstance() => ChangePasswordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChangePasswordRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChangePasswordRequest>(
+          ChangePasswordRequest.$_createMessage);
+  static ChangePasswordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get username => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set username($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsername() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsername() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get currentPassword => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set currentPassword($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCurrentPassword() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCurrentPassword() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get newPassword => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set newPassword($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNewPassword() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNewPassword() => $_clearField(3);
+}
+
+class ChangePasswordResponse extends $pb.GeneratedMessage {
+  factory ChangePasswordResponse() => ChangePasswordResponse._();
+
+  ChangePasswordResponse._();
+
+  factory ChangePasswordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangePasswordResponse()..mergeFromBuffer(data, registry);
+  factory ChangePasswordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChangePasswordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChangePasswordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: ChangePasswordResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangePasswordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChangePasswordResponse copyWith(
+          void Function(ChangePasswordResponse) updates) =>
+      super.copyWith((message) => updates(message as ChangePasswordResponse))
+          as ChangePasswordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ChangePasswordResponse() / ChangePasswordResponse.new instead')
+  static ChangePasswordResponse create() => ChangePasswordResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChangePasswordResponse._();
+  @$core.override
+  ChangePasswordResponse createEmptyInstance() => ChangePasswordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChangePasswordResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChangePasswordResponse>(
+          ChangePasswordResponse.$_createMessage);
+  static ChangePasswordResponse? _defaultInstance;
+}
+
 class LoginRequest extends $pb.GeneratedMessage {
   factory LoginRequest({
     $core.String? username,
@@ -378,8 +504,8 @@ class WhoAmIResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get permissions => $_getList(1);
 }
 
-/// AuthService handles sessions. Login is the only method callable without a
-/// session.
+/// AuthService handles sessions. Login, ChangePassword and GetPasswordPolicy
+/// are callable without a session.
 ///
 /// Temporary session model (to be replaced together with the identity layer):
 /// Login returns a random session token and also sets it as an HttpOnly
@@ -407,6 +533,22 @@ class AuthServiceApi {
           $pb.ClientContext? ctx, WhoAmIRequest request) =>
       _client.invoke<WhoAmIResponse>(
           ctx, 'AuthService', 'WhoAmI', request, WhoAmIResponse());
+
+  /// ChangePassword changes a person's own password; the current one proves
+  /// who it is, so no session is needed. Login answers failed_precondition
+  /// "password_change_required" for a temporary password: the client asks
+  /// for a new one, calls ChangePassword and logs in with it.
+  $async.Future<ChangePasswordResponse> changePassword(
+          $pb.ClientContext? ctx, ChangePasswordRequest request) =>
+      _client.invoke<ChangePasswordResponse>(ctx, 'AuthService',
+          'ChangePassword', request, ChangePasswordResponse());
+
+  /// GetPasswordPolicy describes what a new password must meet (AdminAxis
+  /// minimum and, in Active Directory, the domain password policy).
+  $async.Future<$1.GetPasswordPolicyResponse> getPasswordPolicy(
+          $pb.ClientContext? ctx, $1.GetPasswordPolicyRequest request) =>
+      _client.invoke<$1.GetPasswordPolicyResponse>(ctx, 'AuthService',
+          'GetPasswordPolicy', request, $1.GetPasswordPolicyResponse());
 }
 
 const $core.bool _omitFieldNames =

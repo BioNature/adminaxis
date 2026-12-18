@@ -67,7 +67,7 @@ func TestBuiltinRoles(t *testing.T) {
 		t.Fatalf("roles = %v", list.GetRoles())
 	}
 	perms, err := rc.ListPermissions(t.Context(), &adminaxisv1.ListPermissionsRequest{})
-	if err != nil || perms.GetModules()[0].GetId() != "users" || len(perms.GetModules()[0].GetPermissions()) != 5 {
+	if err != nil || perms.GetModules()[0].GetId() != "users" || len(perms.GetModules()[0].GetPermissions()) != 9 {
 		t.Fatalf("ListPermissions = %v, %v", perms, err)
 	}
 	if r, err := rc.GetRole(t.Context(), &adminaxisv1.GetRoleRequest{Name: "superadmin"}); err != nil || r.GetRole().GetName() != rbac.SuperAdmin {
@@ -115,10 +115,11 @@ func TestCustomRoleGrantsOnlyItsPermissions(t *testing.T) {
 	_, adminUsers := clients(ts, adminToken)
 	createRole(t, roleClient(ts, adminToken), "AARegistrar", rbac.UsersCreate, rbac.UsersView)
 
-	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: pw, Roles: []string{"AARegistrar"}})
+	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "jan", Password: "temp-" + pw, Roles: []string{"AARegistrar"}})
 	if err != nil || !slices.Equal(created.GetUser().GetRoles(), []string{"AARegistrar"}) {
 		t.Fatalf("CreateUser(jan) = %v, %v", created, err)
 	}
+	activate(t, ts, "jan", "temp-"+pw, pw)
 	authClient, _ := clients(ts, "")
 	res, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "jan", Password: pw})
 	if err != nil || !slices.Equal(res.GetPermissions(), []string{rbac.UsersView, rbac.UsersCreate}) {

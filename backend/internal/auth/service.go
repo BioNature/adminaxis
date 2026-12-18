@@ -11,7 +11,9 @@ import (
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/users"
 )
@@ -22,6 +24,7 @@ type Service struct {
 	dir      directory.Directory
 	roles    rbac.Store
 	state    DirectoryState
+	audit    audit.Log
 	log      *slog.Logger
 }
 
@@ -36,6 +39,12 @@ var _ adminaxisv1connect.AuthServiceHandler = (*Service)(nil)
 func NewService(sessions SessionStore, dir directory.Directory, roles rbac.Store, state DirectoryState, log *slog.Logger) *Service {
 	return &Service{sessions: sessions, dir: dir, roles: roles, state: state, log: log}
 }
+
+// WithAudit records password changes in the change log.
+func (s *Service) WithAudit(a audit.Log) *Service { s.audit = a; return s }
+
+// PasswordChangeRequired is Login's message for a temporary password.
+const PasswordChangeRequired = "password_change_required"
 
 // loginRefusal says why a user with a correct password still may not log in,
 // or returns nil. The password was right, so naming the reason leaks nothing.
@@ -77,7 +86,9 @@ func (s *Service) Login(ctx context.Context, req *adminaxisv1.LoginRequest) (*ad
 		return nil, connect.NewError(connect.CodePermissionDenied, "account locked")
 	case errors.Is(err, directory.ErrPasswordMustChange):
 		s.log.WarnContext(ctx, "login refused", "user", req.GetUsername(), "reason", "password must change")
-		return nil, connect.NewError(connect.CodePermissionDenied, "password must be changed in the user directory first")
+		// The password was right: the client asks for a new one
+		// (AuthService.ChangePassword) and logs in with it.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, PasswordChangeRequired)
 	case err != nil:
 		s.log.ErrorContext(ctx, "directory unavailable during login", "err", err)
 		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
@@ -147,4 +158,62 @@ func sessionCookie(token string, maxAge int) string {
 		SameSite: http.SameSiteStrictMode,
 	}
 	return c.String()
+}
+
+// ChangePassword changes a person's own password. The current password
+// proves who it is (it also works for a temporary password, which Login
+// refuses), so no session is needed.
+func (s *Service) ChangePassword(ctx context.Context, req *adminaxisv1.ChangePasswordRequest) (*adminaxisv1.ChangePasswordResponse, error) {
+	name, oldPw, newPw := req.GetUsername(), req.GetCurrentPassword(), req.GetNewPassword()
+	if name == "" || oldPw == "" || newPw == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "username, current and new password are required")
+	}
+	if newPw == oldPw {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "new password must differ from the current one")
+	}
+	m := directory.AsManager(s.dir)
+	policy := passwordPolicy(ctx, m)
+	if len([]rune(newPw)) < policy.MinLength {
+		return nil, connect.Errorf(connect.CodeInvalidArgument, "password must have at least %d characters", policy.MinLength)
+	}
+	err := m.ChangePassword(ctx, name, oldPw, newPw)
+	switch {
+	case err == nil:
+	case errors.Is(err, directory.ErrInvalidCredentials), errors.Is(err, directory.ErrNotFound):
+		s.log.WarnContext(ctx, "password change failed", "user", name)
+		return nil, errBadCredentials()
+	case errors.Is(err, directory.ErrAccountDisabled):
+		return nil, connect.NewError(connect.CodePermissionDenied, "account disabled")
+	case errors.Is(err, directory.ErrAccountLocked):
+		return nil, connect.NewError(connect.CodePermissionDenied, "account locked")
+	case errors.Is(err, directory.ErrPasswordPolicy):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "password does not meet the domain password policy")
+	case errors.Is(err, directory.ErrProtected), errors.Is(err, directory.ErrNotManaged):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this password cannot be changed in AdminAxis")
+	case errors.Is(err, directory.ErrWriteDenied):
+		s.log.ErrorContext(ctx, "password change refused by the directory", "user", name, "err", err)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the directory refused the change")
+	default:
+		s.log.ErrorContext(ctx, "password change failed", "user", name, "err", err)
+		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
+	}
+	s.log.InfoContext(ctx, "password changed by its owner", "user", name)
+	if s.audit != nil {
+		_ = s.audit.Record(ctx, audit.Entry{Actor: name, Action: "user.change_password", Target: name})
+	}
+	return &adminaxisv1.ChangePasswordResponse{}, nil
+}
+
+func passwordPolicy(ctx context.Context, m directory.Manager) directory.PasswordPolicy {
+	p, err := m.PasswordPolicy(ctx)
+	if err != nil {
+		p = directory.PasswordPolicy{}
+	}
+	p.MinLength = max(p.MinLength, password.MinLength)
+	return p
+}
+
+func (s *Service) GetPasswordPolicy(ctx context.Context, _ *adminaxisv1.GetPasswordPolicyRequest) (*adminaxisv1.GetPasswordPolicyResponse, error) {
+	p := passwordPolicy(ctx, directory.AsManager(s.dir))
+	return &adminaxisv1.GetPasswordPolicyResponse{MinLength: int32(p.MinLength), Complexity: p.Complexity, History: int32(p.History)}, nil
 }

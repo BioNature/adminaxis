@@ -60,7 +60,7 @@ func checkProto(c directory.Check, err error) *adminaxisv1.DirectoryCheck {
 	if err != nil {
 		return &adminaxisv1.DirectoryCheck{Error: err.Error()}
 	}
-	return &adminaxisv1.DirectoryCheck{UserCount: int32(c.Users), RoleGroups: c.RoleGroups}
+	return &adminaxisv1.DirectoryCheck{UserCount: int32(c.Users), RoleGroups: c.RoleGroups, Writable: c.Writable}
 }
 
 // adSettings validates the request and fills in defaults; empty password

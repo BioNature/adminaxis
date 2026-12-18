@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
@@ -81,12 +82,13 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			if !settings.Configured() {
 				log.Warn("user directory not configured yet: only account 0 can log in", "settings", dirConfig)
 			}
-			sessions, roles, closeDB, err := openDatabase(cmd.Context(), dbConfig, sessionTTL, log)
+			stores, closeDB, err := openDatabase(cmd.Context(), dbConfig, sessionTTL, log)
 			if err != nil {
 				return err
 			}
 			defer closeDB()
-			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, Sessions: sessions, Roles: roles, AdminUser: admin,
+			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, AdminUser: admin,
+				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit,
 				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
@@ -212,18 +214,26 @@ func seedDirectory(adminUser string, log *slog.Logger) (*directory.Memory, error
 // are kept in memory (development). After a reboot the database may start later than this
 // service, so it is waited for; if it stays down the service exits and
 // systemd starts it again.
-func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (auth.SessionStore, rbac.Store, func(), error) {
+// dbStores are the PostgreSQL stores; nil fields mean "in memory".
+type dbStores struct {
+	sessions auth.SessionStore
+	roles    rbac.Store
+	states   directory.StateStore
+	audit    audit.Log
+}
+
+func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (dbStores, func(), error) {
 	cfg, err := pgsys.LoadConfig(dbConfig)
 	if errors.Is(err, os.ErrNotExist) {
 		log.Warn("no database configuration, sessions and roles are kept in memory (development only)", "path", dbConfig)
-		return nil, nil, func() {}, nil
+		return dbStores{}, func() {}, nil
 	}
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
+		return dbStores{}, nil, fmt.Errorf("%w – napraw poleceniem: sudo adminaxis db repair", err)
 	}
 	pool, err := cfg.Open(ctx)
 	if err != nil {
-		return nil, nil, nil, err
+		return dbStores{}, nil, err
 	}
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
@@ -236,16 +246,17 @@ func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *
 		}
 		if errors.Is(err, db.ErrNewerSchema) || time.Now().After(deadline) {
 			pool.Close()
-			return nil, nil, nil, fmt.Errorf("baza danych: %w (sprawdź: sudo adminaxis db status)", err)
+			return dbStores{}, nil, fmt.Errorf("baza danych: %w (sprawdź: sudo adminaxis db status)", err)
 		}
 		log.Warn("database not reachable yet, retrying", "addr", cfg.Addr, "err", err)
 		select {
 		case <-ctx.Done():
 			pool.Close()
-			return nil, nil, nil, ctx.Err()
+			return dbStores{}, nil, ctx.Err()
 		case <-time.After(3 * time.Second):
 		}
 	}
 	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
-	return db.NewSessions(pool, ttl), db.NewRoles(pool), pool.Close, nil
+	return dbStores{sessions: db.NewSessions(pool, ttl), roles: db.NewRoles(pool),
+		states: db.NewAccountStates(pool), audit: db.NewAudit(pool)}, pool.Close, nil
 }

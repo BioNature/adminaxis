@@ -17,6 +17,7 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 import 'auth.pb.dart' as $2;
 import 'auth.pbjson.dart';
+import 'user.pb.dart' as $1;
 
 export 'auth.pb.dart';
 
@@ -27,6 +28,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $2.LogoutRequest request);
   $async.Future<$2.WhoAmIResponse> whoAmI(
       $pb.ServerContext ctx, $2.WhoAmIRequest request);
+  $async.Future<$2.ChangePasswordResponse> changePassword(
+      $pb.ServerContext ctx, $2.ChangePasswordRequest request);
+  $async.Future<$1.GetPasswordPolicyResponse> getPasswordPolicy(
+      $pb.ServerContext ctx, $1.GetPasswordPolicyRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -36,6 +41,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return $2.LogoutRequest();
       case 'WhoAmI':
         return $2.WhoAmIRequest();
+      case 'ChangePassword':
+        return $2.ChangePasswordRequest();
+      case 'GetPasswordPolicy':
+        return $1.GetPasswordPolicyRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -50,6 +59,10 @@ abstract class AuthServiceBase extends $pb.GeneratedService {
         return logout(ctx, request as $2.LogoutRequest);
       case 'WhoAmI':
         return whoAmI(ctx, request as $2.WhoAmIRequest);
+      case 'ChangePassword':
+        return changePassword(ctx, request as $2.ChangePasswordRequest);
+      case 'GetPasswordPolicy':
+        return getPasswordPolicy(ctx, request as $1.GetPasswordPolicyRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

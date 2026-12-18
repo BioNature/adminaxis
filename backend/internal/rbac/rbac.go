@@ -16,6 +16,10 @@ const (
 	UsersView     = "users.view"
 	UsersCreate   = "users.create"
 	UsersSetRoles = "users.set_roles"
+	UsersEdit     = "users.edit"
+	UsersPassword = "users.reset_password"
+	UsersDisable  = "users.disable"
+	UsersDelete   = "users.delete"
 	RolesView     = "roles.view"
 	RolesManage   = "roles.manage"
 	SystemView    = "system.view"
@@ -39,6 +43,10 @@ var Modules = []Module{
 	{ID: "users", Title: "Użytkownicy", Permissions: []Permission{
 		{UsersView, "Przeglądanie kont"},
 		{UsersCreate, "Zakładanie kont"},
+		{UsersEdit, "Zmiana danych osób (imię, nazwisko, e-mail, telefon, stanowisko…)"},
+		{UsersPassword, "Reset hasła (hasło tymczasowe)"},
+		{UsersDisable, "Wyłączanie, włączanie i odblokowywanie kont"},
+		{UsersDelete, "Usuwanie kont (wcześniej wyłączonych)"},
 		{UsersSetRoles, "Nadawanie i odbieranie ról"},
 		{RolesView, "Przeglądanie ról"},
 		{RolesManage, "Tworzenie, zmiana i usuwanie ról"},

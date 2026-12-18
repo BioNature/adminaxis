@@ -15,6 +15,8 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+import 'package:protobuf/well_known_types/google/protobuf/field_mask.pbjson.dart'
+    as $1;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $0;
 
@@ -51,6 +53,13 @@ const User$json = {
     {'1': 'title', '3': 14, '4': 1, '5': 9, '10': 'title'},
     {'1': 'department', '3': 15, '4': 1, '5': 9, '10': 'department'},
     {'1': 'company', '3': 16, '4': 1, '5': 9, '10': 'company'},
+    {
+      '1': 'password_must_change',
+      '3': 17,
+      '4': 1,
+      '5': 8,
+      '10': 'passwordMustChange'
+    },
   ],
 };
 
@@ -65,7 +74,8 @@ final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'b3J5X2lkGAogASgJUgtkaXJlY3RvcnlJZBIdCgpnaXZlbl9uYW1lGAsgASgJUglnaXZlbk5hbW'
     'USGAoHc3VybmFtZRgMIAEoCVIHc3VybmFtZRIWCgZtb2JpbGUYDSABKAlSBm1vYmlsZRIUCgV0'
     'aXRsZRgOIAEoCVIFdGl0bGUSHgoKZGVwYXJ0bWVudBgPIAEoCVIKZGVwYXJ0bWVudBIYCgdjb2'
-    '1wYW55GBAgASgJUgdjb21wYW55');
+    '1wYW55GBAgASgJUgdjb21wYW55EjAKFHBhc3N3b3JkX211c3RfY2hhbmdlGBEgASgIUhJwYXNz'
+    'd29yZE11c3RDaGFuZ2U=');
 
 @$core.Deprecated('Use listUsersRequestDescriptor instead')
 const ListUsersRequest$json = {
@@ -151,6 +161,7 @@ const CreateUserRequest$json = {
     {'1': 'title', '3': 9, '4': 1, '5': 9, '10': 'title'},
     {'1': 'department', '3': 10, '4': 1, '5': 9, '10': 'department'},
     {'1': 'company', '3': 11, '4': 1, '5': 9, '10': 'company'},
+    {'1': 'container', '3': 12, '4': 1, '5': 9, '10': 'container'},
   ],
 };
 
@@ -161,7 +172,8 @@ final $typed_data.Uint8List createUserRequestDescriptor = $convert.base64Decode(
     'c3dvcmQYBCABKAlSCHBhc3N3b3JkEhQKBXJvbGVzGAUgAygJUgVyb2xlcxIdCgpnaXZlbl9uYW'
     '1lGAYgASgJUglnaXZlbk5hbWUSGAoHc3VybmFtZRgHIAEoCVIHc3VybmFtZRIWCgZtb2JpbGUY'
     'CCABKAlSBm1vYmlsZRIUCgV0aXRsZRgJIAEoCVIFdGl0bGUSHgoKZGVwYXJ0bWVudBgKIAEoCV'
-    'IKZGVwYXJ0bWVudBIYCgdjb21wYW55GAsgASgJUgdjb21wYW55');
+    'IKZGVwYXJ0bWVudBIYCgdjb21wYW55GAsgASgJUgdjb21wYW55EhwKCWNvbnRhaW5lchgMIAEo'
+    'CVIJY29udGFpbmVy');
 
 @$core.Deprecated('Use createUserResponseDescriptor instead')
 const CreateUserResponse$json = {
@@ -219,6 +231,214 @@ final $typed_data.Uint8List updateUserRolesResponseDescriptor =
         'ChdVcGRhdGVVc2VyUm9sZXNSZXNwb25zZRImCgR1c2VyGAEgASgLMhIuYWRtaW5heGlzLnYxLl'
         'VzZXJSBHVzZXI=');
 
+@$core.Deprecated('Use updateUserRequestDescriptor instead')
+const UpdateUserRequest$json = {
+  '1': 'UpdateUserRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+    {
+      '1': 'user',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+    {
+      '1': 'update_mask',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.FieldMask',
+      '10': 'updateMask'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateUserRequestDescriptor = $convert.base64Decode(
+    'ChFVcGRhdGVVc2VyUmVxdWVzdBIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWUSJgoEdXNlch'
+    'gCIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUgR1c2VyEjsKC3VwZGF0ZV9tYXNrGAMgASgLMhou'
+    'Z29vZ2xlLnByb3RvYnVmLkZpZWxkTWFza1IKdXBkYXRlTWFzaw==');
+
+@$core.Deprecated('Use updateUserResponseDescriptor instead')
+const UpdateUserResponse$json = {
+  '1': 'UpdateUserResponse',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateUserResponseDescriptor = $convert.base64Decode(
+    'ChJVcGRhdGVVc2VyUmVzcG9uc2USJgoEdXNlchgBIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUg'
+    'R1c2Vy');
+
+@$core.Deprecated('Use resetUserPasswordRequestDescriptor instead')
+const ResetUserPasswordRequest$json = {
+  '1': 'ResetUserPasswordRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+    {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
+  ],
+};
+
+/// Descriptor for `ResetUserPasswordRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resetUserPasswordRequestDescriptor =
+    $convert.base64Decode(
+        'ChhSZXNldFVzZXJQYXNzd29yZFJlcXVlc3QSGgoIdXNlcm5hbWUYASABKAlSCHVzZXJuYW1lEh'
+        'oKCHBhc3N3b3JkGAIgASgJUghwYXNzd29yZA==');
+
+@$core.Deprecated('Use resetUserPasswordResponseDescriptor instead')
+const ResetUserPasswordResponse$json = {
+  '1': 'ResetUserPasswordResponse',
+};
+
+/// Descriptor for `ResetUserPasswordResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resetUserPasswordResponseDescriptor =
+    $convert.base64Decode('ChlSZXNldFVzZXJQYXNzd29yZFJlc3BvbnNl');
+
+@$core.Deprecated('Use disableUserRequestDescriptor instead')
+const DisableUserRequest$json = {
+  '1': 'DisableUserRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+  ],
+};
+
+/// Descriptor for `DisableUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disableUserRequestDescriptor =
+    $convert.base64Decode(
+        'ChJEaXNhYmxlVXNlclJlcXVlc3QSGgoIdXNlcm5hbWUYASABKAlSCHVzZXJuYW1l');
+
+@$core.Deprecated('Use disableUserResponseDescriptor instead')
+const DisableUserResponse$json = {
+  '1': 'DisableUserResponse',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `DisableUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List disableUserResponseDescriptor = $convert.base64Decode(
+    'ChNEaXNhYmxlVXNlclJlc3BvbnNlEiYKBHVzZXIYASABKAsyEi5hZG1pbmF4aXMudjEuVXNlcl'
+    'IEdXNlcg==');
+
+@$core.Deprecated('Use enableUserRequestDescriptor instead')
+const EnableUserRequest$json = {
+  '1': 'EnableUserRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+  ],
+};
+
+/// Descriptor for `EnableUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enableUserRequestDescriptor = $convert.base64Decode(
+    'ChFFbmFibGVVc2VyUmVxdWVzdBIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWU=');
+
+@$core.Deprecated('Use enableUserResponseDescriptor instead')
+const EnableUserResponse$json = {
+  '1': 'EnableUserResponse',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.User',
+      '10': 'user'
+    },
+  ],
+};
+
+/// Descriptor for `EnableUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enableUserResponseDescriptor = $convert.base64Decode(
+    'ChJFbmFibGVVc2VyUmVzcG9uc2USJgoEdXNlchgBIAEoCzISLmFkbWluYXhpcy52MS5Vc2VyUg'
+    'R1c2Vy');
+
+@$core.Deprecated('Use deleteUserRequestDescriptor instead')
+const DeleteUserRequest$json = {
+  '1': 'DeleteUserRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+  ],
+};
+
+/// Descriptor for `DeleteUserRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteUserRequestDescriptor = $convert.base64Decode(
+    'ChFEZWxldGVVc2VyUmVxdWVzdBIaCgh1c2VybmFtZRgBIAEoCVIIdXNlcm5hbWU=');
+
+@$core.Deprecated('Use deleteUserResponseDescriptor instead')
+const DeleteUserResponse$json = {
+  '1': 'DeleteUserResponse',
+};
+
+/// Descriptor for `DeleteUserResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteUserResponseDescriptor =
+    $convert.base64Decode('ChJEZWxldGVVc2VyUmVzcG9uc2U=');
+
+@$core.Deprecated('Use getPasswordPolicyRequestDescriptor instead')
+const GetPasswordPolicyRequest$json = {
+  '1': 'GetPasswordPolicyRequest',
+};
+
+/// Descriptor for `GetPasswordPolicyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getPasswordPolicyRequestDescriptor =
+    $convert.base64Decode('ChhHZXRQYXNzd29yZFBvbGljeVJlcXVlc3Q=');
+
+@$core.Deprecated('Use getPasswordPolicyResponseDescriptor instead')
+const GetPasswordPolicyResponse$json = {
+  '1': 'GetPasswordPolicyResponse',
+  '2': [
+    {'1': 'min_length', '3': 1, '4': 1, '5': 5, '10': 'minLength'},
+    {'1': 'complexity', '3': 2, '4': 1, '5': 8, '10': 'complexity'},
+    {'1': 'history', '3': 3, '4': 1, '5': 5, '10': 'history'},
+  ],
+};
+
+/// Descriptor for `GetPasswordPolicyResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getPasswordPolicyResponseDescriptor = $convert.base64Decode(
+    'ChlHZXRQYXNzd29yZFBvbGljeVJlc3BvbnNlEh0KCm1pbl9sZW5ndGgYASABKAVSCW1pbkxlbm'
+    'd0aBIeCgpjb21wbGV4aXR5GAIgASgIUgpjb21wbGV4aXR5EhgKB2hpc3RvcnkYAyABKAVSB2hp'
+    'c3Rvcnk=');
+
+@$core.Deprecated('Use listUserContainersRequestDescriptor instead')
+const ListUserContainersRequest$json = {
+  '1': 'ListUserContainersRequest',
+};
+
+/// Descriptor for `ListUserContainersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listUserContainersRequestDescriptor =
+    $convert.base64Decode('ChlMaXN0VXNlckNvbnRhaW5lcnNSZXF1ZXN0');
+
+@$core.Deprecated('Use listUserContainersResponseDescriptor instead')
+const ListUserContainersResponse$json = {
+  '1': 'ListUserContainersResponse',
+  '2': [
+    {'1': 'containers', '3': 1, '4': 3, '5': 9, '10': 'containers'},
+  ],
+};
+
+/// Descriptor for `ListUserContainersResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listUserContainersResponseDescriptor =
+    $convert.base64Decode(
+        'ChpMaXN0VXNlckNvbnRhaW5lcnNSZXNwb25zZRIeCgpjb250YWluZXJzGAEgAygJUgpjb250YW'
+        'luZXJz');
+
 const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
   '1': 'UserService',
   '2': [
@@ -244,6 +464,37 @@ const $core.Map<$core.String, $core.dynamic> UserServiceBase$json = {
       '2': '.adminaxis.v1.UpdateUserRolesRequest',
       '3': '.adminaxis.v1.UpdateUserRolesResponse'
     },
+    {
+      '1': 'UpdateUser',
+      '2': '.adminaxis.v1.UpdateUserRequest',
+      '3': '.adminaxis.v1.UpdateUserResponse'
+    },
+    {
+      '1': 'ResetUserPassword',
+      '2': '.adminaxis.v1.ResetUserPasswordRequest',
+      '3': '.adminaxis.v1.ResetUserPasswordResponse'
+    },
+    {
+      '1': 'DisableUser',
+      '2': '.adminaxis.v1.DisableUserRequest',
+      '3': '.adminaxis.v1.DisableUserResponse'
+    },
+    {
+      '1': 'EnableUser',
+      '2': '.adminaxis.v1.EnableUserRequest',
+      '3': '.adminaxis.v1.EnableUserResponse'
+    },
+    {
+      '1': 'DeleteUser',
+      '2': '.adminaxis.v1.DeleteUserRequest',
+      '3': '.adminaxis.v1.DeleteUserResponse'
+    },
+    {
+      '1': 'ListUserContainers',
+      '2': '.adminaxis.v1.ListUserContainersRequest',
+      '3': '.adminaxis.v1.ListUserContainersResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -260,6 +511,19 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.CreateUserResponse': CreateUserResponse$json,
   '.adminaxis.v1.UpdateUserRolesRequest': UpdateUserRolesRequest$json,
   '.adminaxis.v1.UpdateUserRolesResponse': UpdateUserRolesResponse$json,
+  '.adminaxis.v1.UpdateUserRequest': UpdateUserRequest$json,
+  '.google.protobuf.FieldMask': $1.FieldMask$json,
+  '.adminaxis.v1.UpdateUserResponse': UpdateUserResponse$json,
+  '.adminaxis.v1.ResetUserPasswordRequest': ResetUserPasswordRequest$json,
+  '.adminaxis.v1.ResetUserPasswordResponse': ResetUserPasswordResponse$json,
+  '.adminaxis.v1.DisableUserRequest': DisableUserRequest$json,
+  '.adminaxis.v1.DisableUserResponse': DisableUserResponse$json,
+  '.adminaxis.v1.EnableUserRequest': EnableUserRequest$json,
+  '.adminaxis.v1.EnableUserResponse': EnableUserResponse$json,
+  '.adminaxis.v1.DeleteUserRequest': DeleteUserRequest$json,
+  '.adminaxis.v1.DeleteUserResponse': DeleteUserResponse$json,
+  '.adminaxis.v1.ListUserContainersRequest': ListUserContainersRequest$json,
+  '.adminaxis.v1.ListUserContainersResponse': ListUserContainersResponse$json,
 };
 
 /// Descriptor for `UserService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -270,4 +534,14 @@ final $typed_data.Uint8List userServiceDescriptor = $convert.base64Decode(
     'NlIgOQAgESTwoKQ3JlYXRlVXNlchIfLmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVxdWVzdBog'
     'LmFkbWluYXhpcy52MS5DcmVhdGVVc2VyUmVzcG9uc2USXgoPVXBkYXRlVXNlclJvbGVzEiQuYW'
     'RtaW5heGlzLnYxLlVwZGF0ZVVzZXJSb2xlc1JlcXVlc3QaJS5hZG1pbmF4aXMudjEuVXBkYXRl'
-    'VXNlclJvbGVzUmVzcG9uc2U=');
+    'VXNlclJvbGVzUmVzcG9uc2USTwoKVXBkYXRlVXNlchIfLmFkbWluYXhpcy52MS5VcGRhdGVVc2'
+    'VyUmVxdWVzdBogLmFkbWluYXhpcy52MS5VcGRhdGVVc2VyUmVzcG9uc2USZAoRUmVzZXRVc2Vy'
+    'UGFzc3dvcmQSJi5hZG1pbmF4aXMudjEuUmVzZXRVc2VyUGFzc3dvcmRSZXF1ZXN0GicuYWRtaW'
+    '5heGlzLnYxLlJlc2V0VXNlclBhc3N3b3JkUmVzcG9uc2USUgoLRGlzYWJsZVVzZXISIC5hZG1p'
+    'bmF4aXMudjEuRGlzYWJsZVVzZXJSZXF1ZXN0GiEuYWRtaW5heGlzLnYxLkRpc2FibGVVc2VyUm'
+    'VzcG9uc2USTwoKRW5hYmxlVXNlchIfLmFkbWluYXhpcy52MS5FbmFibGVVc2VyUmVxdWVzdBog'
+    'LmFkbWluYXhpcy52MS5FbmFibGVVc2VyUmVzcG9uc2USTwoKRGVsZXRlVXNlchIfLmFkbWluYX'
+    'hpcy52MS5EZWxldGVVc2VyUmVxdWVzdBogLmFkbWluYXhpcy52MS5EZWxldGVVc2VyUmVzcG9u'
+    'c2USbAoSTGlzdFVzZXJDb250YWluZXJzEicuYWRtaW5heGlzLnYxLkxpc3RVc2VyQ29udGFpbm'
+    'Vyc1JlcXVlc3QaKC5hZG1pbmF4aXMudjEuTGlzdFVzZXJDb250YWluZXJzUmVzcG9uc2UiA5AC'
+    'AQ==');

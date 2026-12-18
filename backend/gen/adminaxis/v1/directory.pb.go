@@ -259,7 +259,11 @@ type DirectoryCheck struct {
 	// Accounts in the start branch.
 	UserCount int32 `protobuf:"varint,2,opt,name=user_count,json=userCount,proto3" json:"user_count,omitempty"`
 	// Groups with the "AA" prefix in the start branch.
-	RoleGroups    []string `protobuf:"bytes,3,rep,name=role_groups,json=roleGroups,proto3" json:"role_groups,omitempty"`
+	RoleGroups []string `protobuf:"bytes,3,rep,name=role_groups,json=roleGroups,proto3" json:"role_groups,omitempty"`
+	// The service account may create accounts in the start branch (Active
+	// Directory: delegated with scripts/ad-delegation.ps1). False means
+	// AdminAxis only reads the directory.
+	Writable      bool `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -313,6 +317,13 @@ func (x *DirectoryCheck) GetRoleGroups() []string {
 		return x.RoleGroups
 	}
 	return nil
+}
+
+func (x *DirectoryCheck) GetWritable() bool {
+	if x != nil {
+		return x.Writable
+	}
+	return false
 }
 
 type ConfigureDirectoryRequest struct {
@@ -605,13 +616,14 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\x10check_connection\x18\x01 \x01(\bR\x0fcheckConnection\"\x8f\x01\n" +
 	"\x1cGetDirectorySettingsResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
-	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"f\n" +
+	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"\x82\x01\n" +
 	"\x0eDirectoryCheck\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
 	"user_count\x18\x02 \x01(\x05R\tuserCount\x12\x1f\n" +
 	"\vrole_groups\x18\x03 \x03(\tR\n" +
-	"roleGroups\"\xb0\x01\n" +
+	"roleGroups\x12\x1a\n" +
+	"\bwritable\x18\x04 \x01(\bR\bwritable\"\xb0\x01\n" +
 	"\x19ConfigureDirectoryRequest\x12=\n" +
 	"\binternal\x18\x01 \x01(\v2\x1f.adminaxis.v1.InternalDirectoryH\x00R\binternal\x12J\n" +
 	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectoryB\b\n" +

@@ -45,7 +45,7 @@ type ADConfig struct {
 	RetryEvery time.Duration
 }
 
-// AD is a read-only Directory backed by Active Directory. People are found
+// AD is a Directory backed by Active Directory (changes: ad_write.go). People are found
 // by sAMAccountName in the start branch; their passwords are checked by
 // binding as them, so AD itself refuses disabled, locked and expired
 // accounts. Roles are groups with the "AA" prefix (matched by
@@ -83,7 +83,7 @@ const inChain = "1.2.840.113556.1.4.1941"
 const uacDisabled = 0x2
 
 var adUserAttrs = []string{"sAMAccountName", "displayName", "cn", "mail", "whenCreated", "objectGUID", "userAccountControl",
-	"givenName", "sn", "mobile", "title", "department", "company"}
+	"givenName", "sn", "mobile", "title", "department", "company", "pwdLastSet"}
 
 // dial connects to the controller. Once it could not be reached, requests
 // fail at once (people get an answer immediately instead of waiting for the
@@ -254,6 +254,8 @@ func (d *AD) toUser(e *ldap.Entry, groups []string) User {
 	if uac, err := strconv.ParseInt(e.GetAttributeValue("userAccountControl"), 10, 64); err == nil {
 		u.Disabled = uac&uacDisabled != 0
 	}
+	// pwdLastSet=0: the password is temporary ("must change at next logon").
+	u.MustChangePassword = e.GetAttributeValue("pwdLastSet") == "0"
 	return u
 }
 
@@ -420,6 +422,8 @@ func (d *AD) GroupNames(ctx context.Context) ([]string, error) {
 type Check struct {
 	Users      int
 	RoleGroups []string
+	// Writable: the service account may create accounts in the start branch.
+	Writable bool
 }
 
 // Test checks everything AdminAxis needs: the certificate, the service
@@ -462,11 +466,10 @@ func (d *AD) Test(ctx context.Context) (Check, error) {
 	if err != nil {
 		return Check{}, err
 	}
-	return Check{Users: len(entries), RoleGroups: groups}, nil
+	writable, _ := d.CanWrite(ctx)
+	return Check{Users: len(entries), RoleGroups: groups, Writable: writable}, nil
 }
 
-func (d *AD) CreateUser(context.Context, User) error            { return ErrReadOnly }
-func (d *AD) SetGroups(context.Context, string, []string) error { return ErrReadOnly }
 func (d *AD) RenameGroup(context.Context, string, string) error { return ErrReadOnly }
 func (d *AD) DeleteGroup(context.Context, string) error         { return ErrReadOnly }
 

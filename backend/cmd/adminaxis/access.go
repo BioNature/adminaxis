@@ -31,10 +31,16 @@ var commandAccess = map[string]string{
 	"exit":  "public",
 	"end":   "public",
 
-	"users list":      "perm:users.view",
-	"users show":      "perm:users.view",
-	"users create":    "perm:users.create",
-	"users set-roles": "perm:users.set_roles",
+	"users list":           "perm:users.view",
+	"users show":           "perm:users.view",
+	"users create":         "perm:users.create",
+	"users set-roles":      "perm:users.set_roles",
+	"users edit":           "perm:users.edit",
+	"users reset-password": "perm:users.reset_password",
+	"users disable":        "perm:users.disable",
+	"users enable":         "perm:users.disable",
+	"users remove":         "perm:users.delete",
+	"users ous":            "perm:users.create",
 
 	"roles list":        "perm:roles.view",
 	"roles show":        "perm:roles.view",
@@ -60,11 +66,16 @@ var commandAccess = map[string]string{
 // commandArgs says what a command's arguments are, for Tab: "users" (logins)
 // or "roles" (role names); "users roles…" means a login, then roles.
 var commandArgs = map[string]string{
-	"users show":      "users",
-	"users set-roles": "users roles…",
-	"roles show":      "roles",
-	"roles update":    "roles",
-	"roles delete":    "roles",
+	"users show":           "users",
+	"users set-roles":      "users roles…",
+	"users edit":           "users",
+	"users reset-password": "users",
+	"users disable":        "users",
+	"users enable":         "users",
+	"users remove":         "users",
+	"roles show":           "roles",
+	"roles update":         "roles",
+	"roles delete":         "roles",
 }
 
 // accessState is what the console knows about the person at the terminal.

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package adminaxis.v1;
 
+import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
@@ -19,8 +20,26 @@ service UserService {
   }
   // CreateUser adds a new user account.
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
-  // UpdateUserRoles replaces the AdminAxis roles of a user.
+  // UpdateUserRoles replaces the AdminAxis roles of a user. In Active
+  // Directory: membership in the role groups of the start branch.
   rpc UpdateUserRoles(UpdateUserRolesRequest) returns (UpdateUserRolesResponse);
+  // UpdateUser changes the details named in update_mask.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  // ResetUserPassword sets a new temporary password: the person must change
+  // it at the next login to AdminAxis.
+  rpc ResetUserPassword(ResetUserPasswordRequest) returns (ResetUserPasswordResponse);
+  // DisableUser blocks logging in without deleting the account.
+  rpc DisableUser(DisableUserRequest) returns (DisableUserResponse);
+  // EnableUser lets a disabled account log in again; in Active Directory it
+  // also unlocks an account locked after too many wrong passwords.
+  rpc EnableUser(EnableUserRequest) returns (EnableUserResponse);
+  // DeleteUser removes an account. Only a disabled account can be deleted.
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+  // ListUserContainers returns the organizational units inside the start
+  // branch where accounts can be created (Active Directory only).
+  rpc ListUserContainers(ListUserContainersRequest) returns (ListUserContainersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // User is a user account. It never carries a password or its hash.
@@ -64,6 +83,9 @@ message User {
   string title = 14;
   string department = 15;
   string company = 16;
+  // Output only. The password is temporary (set by an administrator): the
+  // person must change it at the next login.
+  bool password_must_change = 17;
 }
 
 message ListUsersRequest {}
@@ -100,6 +122,10 @@ message CreateUserRequest {
   string title = 9;
   string department = 10;
   string company = 11;
+  // Active Directory: organizational unit inside the start branch, as a
+  // path from it, e.g. "Księgowość" or "Kadry/Płace" (see
+  // ListUserContainers). Empty: directly in the start branch.
+  string container = 12;
 }
 
 message CreateUserResponse {
@@ -115,4 +141,68 @@ message UpdateUserRolesRequest {
 
 message UpdateUserRolesResponse {
   User user = 1;
+}
+
+message UpdateUserRequest {
+  string username = 1;
+  // New values of the fields listed in update_mask.
+  User user = 2;
+  // Fields to change: "display_name", "given_name", "surname", "email",
+  // "mobile", "title", "department", "company". An empty value clears the
+  // field (display_name cannot be cleared).
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}
+
+message ResetUserPasswordRequest {
+  string username = 1;
+  // The temporary password.
+  string password = 2;
+}
+
+message ResetUserPasswordResponse {}
+
+message DisableUserRequest {
+  string username = 1;
+}
+
+message DisableUserResponse {
+  User user = 1;
+}
+
+message EnableUserRequest {
+  string username = 1;
+}
+
+message EnableUserResponse {
+  User user = 1;
+}
+
+message DeleteUserRequest {
+  string username = 1;
+}
+
+message DeleteUserResponse {}
+
+message GetPasswordPolicyRequest {}
+
+message GetPasswordPolicyResponse {
+  // Minimum number of characters (the larger of AdminAxis's and the
+  // domain's).
+  int32 min_length = 1;
+  // Active Directory complexity rule: characters from three of: uppercase,
+  // lowercase, digits, other; and not containing the login or name.
+  bool complexity = 2;
+  // How many previous passwords cannot be reused (domain policy; 0 if none).
+  int32 history = 3;
+}
+
+message ListUserContainersRequest {}
+
+message ListUserContainersResponse {
+  // Paths from the start branch, e.g. "Księgowość", "Kadry/Płace".
+  repeated string containers = 1;
 }

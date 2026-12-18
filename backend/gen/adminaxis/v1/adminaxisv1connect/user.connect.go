@@ -33,6 +33,20 @@ const (
 	// UserServiceUpdateUserRolesProcedure is the procedure name of the UserService's UpdateUserRoles
 	// RPC.
 	UserServiceUpdateUserRolesProcedure = "/adminaxis.v1.UserService/UpdateUserRoles"
+	// UserServiceUpdateUserProcedure is the procedure name of the UserService's UpdateUser RPC.
+	UserServiceUpdateUserProcedure = "/adminaxis.v1.UserService/UpdateUser"
+	// UserServiceResetUserPasswordProcedure is the procedure name of the UserService's
+	// ResetUserPassword RPC.
+	UserServiceResetUserPasswordProcedure = "/adminaxis.v1.UserService/ResetUserPassword"
+	// UserServiceDisableUserProcedure is the procedure name of the UserService's DisableUser RPC.
+	UserServiceDisableUserProcedure = "/adminaxis.v1.UserService/DisableUser"
+	// UserServiceEnableUserProcedure is the procedure name of the UserService's EnableUser RPC.
+	UserServiceEnableUserProcedure = "/adminaxis.v1.UserService/EnableUser"
+	// UserServiceDeleteUserProcedure is the procedure name of the UserService's DeleteUser RPC.
+	UserServiceDeleteUserProcedure = "/adminaxis.v1.UserService/DeleteUser"
+	// UserServiceListUserContainersProcedure is the procedure name of the UserService's
+	// ListUserContainers RPC.
+	UserServiceListUserContainersProcedure = "/adminaxis.v1.UserService/ListUserContainers"
 )
 
 var (
@@ -66,6 +80,49 @@ var (
 			Procedure:  UserServiceUpdateUserRolesProcedure,
 		}
 	})
+	userServiceUpdateUserSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("UpdateUser"),
+			Procedure:  UserServiceUpdateUserProcedure,
+		}
+	})
+	userServiceResetUserPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("ResetUserPassword"),
+			Procedure:  UserServiceResetUserPasswordProcedure,
+		}
+	})
+	userServiceDisableUserSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("DisableUser"),
+			Procedure:  UserServiceDisableUserProcedure,
+		}
+	})
+	userServiceEnableUserSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("EnableUser"),
+			Procedure:  UserServiceEnableUserProcedure,
+		}
+	})
+	userServiceDeleteUserSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("DeleteUser"),
+			Procedure:  UserServiceDeleteUserProcedure,
+		}
+	})
+	userServiceListUserContainersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_adminaxis_v1_user_proto.Services().ByName("UserService").Methods().ByName("ListUserContainers"),
+			Procedure:        UserServiceListUserContainersProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // UserServiceClient is a client for the adminaxis.v1.UserService service.
@@ -76,8 +133,24 @@ type UserServiceClient interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
-	// UpdateUserRoles replaces the AdminAxis roles of a user.
+	// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
+	// Directory: membership in the role groups of the start branch.
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
+	// UpdateUser changes the details named in update_mask.
+	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
+	// ResetUserPassword sets a new temporary password: the person must change
+	// it at the next login to AdminAxis.
+	ResetUserPassword(context.Context, *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error)
+	// DisableUser blocks logging in without deleting the account.
+	DisableUser(context.Context, *v1.DisableUserRequest) (*v1.DisableUserResponse, error)
+	// EnableUser lets a disabled account log in again; in Active Directory it
+	// also unlocks an account locked after too many wrong passwords.
+	EnableUser(context.Context, *v1.EnableUserRequest) (*v1.EnableUserResponse, error)
+	// DeleteUser removes an account. Only a disabled account can be deleted.
+	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
+	// ListUserContainers returns the organizational units inside the start
+	// branch where accounts can be created (Active Directory only).
+	ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error)
 }
 
 // NewUserServiceClient constructs a client for the adminaxis.v1.UserService service. Multiple
@@ -94,8 +167,24 @@ type UserServiceHandler interface {
 	GetUser(context.Context, *v1.GetUserRequest) (*v1.GetUserResponse, error)
 	// CreateUser adds a new user account.
 	CreateUser(context.Context, *v1.CreateUserRequest) (*v1.CreateUserResponse, error)
-	// UpdateUserRoles replaces the AdminAxis roles of a user.
+	// UpdateUserRoles replaces the AdminAxis roles of a user. In Active
+	// Directory: membership in the role groups of the start branch.
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
+	// UpdateUser changes the details named in update_mask.
+	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
+	// ResetUserPassword sets a new temporary password: the person must change
+	// it at the next login to AdminAxis.
+	ResetUserPassword(context.Context, *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error)
+	// DisableUser blocks logging in without deleting the account.
+	DisableUser(context.Context, *v1.DisableUserRequest) (*v1.DisableUserResponse, error)
+	// EnableUser lets a disabled account log in again; in Active Directory it
+	// also unlocks an account locked after too many wrong passwords.
+	EnableUser(context.Context, *v1.EnableUserRequest) (*v1.EnableUserResponse, error)
+	// DeleteUser removes an account. Only a disabled account can be deleted.
+	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
+	// ListUserContainers returns the organizational units inside the start
+	// branch where accounts can be created (Active Directory only).
+	ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error)
 }
 
 // RegisterUserServiceHandler registers svc as the adminaxis.v1.UserService implementation on
@@ -107,6 +196,12 @@ func RegisterUserServiceHandler(server *connect.Server, svc UserServiceHandler) 
 		connect.Method{Spec: userServiceGetUserSpec(), Handler: adapter.getUser},
 		connect.Method{Spec: userServiceCreateUserSpec(), Handler: adapter.createUser},
 		connect.Method{Spec: userServiceUpdateUserRolesSpec(), Handler: adapter.updateUserRoles},
+		connect.Method{Spec: userServiceUpdateUserSpec(), Handler: adapter.updateUser},
+		connect.Method{Spec: userServiceResetUserPasswordSpec(), Handler: adapter.resetUserPassword},
+		connect.Method{Spec: userServiceDisableUserSpec(), Handler: adapter.disableUser},
+		connect.Method{Spec: userServiceEnableUserSpec(), Handler: adapter.enableUser},
+		connect.Method{Spec: userServiceDeleteUserSpec(), Handler: adapter.deleteUser},
+		connect.Method{Spec: userServiceListUserContainersSpec(), Handler: adapter.listUserContainers},
 	)
 }
 
@@ -127,6 +222,30 @@ func (UnimplementedUserServiceHandler) CreateUser(context.Context, *v1.CreateUse
 
 func (UnimplementedUserServiceHandler) UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.UpdateUserRoles is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.UpdateUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) ResetUserPassword(context.Context, *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.ResetUserPassword is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) DisableUser(context.Context, *v1.DisableUserRequest) (*v1.DisableUserResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.DisableUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) EnableUser(context.Context, *v1.EnableUserRequest) (*v1.EnableUserResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.EnableUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.DeleteUser is not implemented")
+}
+
+func (UnimplementedUserServiceHandler) ListUserContainers(context.Context, *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.UserService.ListUserContainers is not implemented")
 }
 
 type userServiceClient struct {
@@ -160,6 +279,54 @@ func (c *userServiceClient) CreateUser(ctx context.Context, req *v1.CreateUserRe
 func (c *userServiceClient) UpdateUserRoles(ctx context.Context, req *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error) {
 	var res v1.UpdateUserRolesResponse
 	if err := c.client.CallUnary(ctx, userServiceUpdateUserRolesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) UpdateUser(ctx context.Context, req *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error) {
+	var res v1.UpdateUserResponse
+	if err := c.client.CallUnary(ctx, userServiceUpdateUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) ResetUserPassword(ctx context.Context, req *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error) {
+	var res v1.ResetUserPasswordResponse
+	if err := c.client.CallUnary(ctx, userServiceResetUserPasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) DisableUser(ctx context.Context, req *v1.DisableUserRequest) (*v1.DisableUserResponse, error) {
+	var res v1.DisableUserResponse
+	if err := c.client.CallUnary(ctx, userServiceDisableUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) EnableUser(ctx context.Context, req *v1.EnableUserRequest) (*v1.EnableUserResponse, error) {
+	var res v1.EnableUserResponse
+	if err := c.client.CallUnary(ctx, userServiceEnableUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) DeleteUser(ctx context.Context, req *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error) {
+	var res v1.DeleteUserResponse
+	if err := c.client.CallUnary(ctx, userServiceDeleteUserSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *userServiceClient) ListUserContainers(ctx context.Context, req *v1.ListUserContainersRequest) (*v1.ListUserContainersResponse, error) {
+	var res v1.ListUserContainersResponse
+	if err := c.client.CallUnary(ctx, userServiceListUserContainersSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -209,6 +376,78 @@ func (h userServiceHandler) updateUserRoles(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.UpdateUserRoles(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) updateUser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateUserRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) resetUserPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ResetUserPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResetUserPassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) disableUser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DisableUserRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DisableUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) enableUser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EnableUserRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EnableUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) deleteUser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteUserRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteUser(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h userServiceHandler) listUserContainers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListUserContainersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListUserContainers(ctx, &req)
 	if err != nil {
 		return err
 	}

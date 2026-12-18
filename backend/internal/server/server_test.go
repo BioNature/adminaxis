@@ -90,6 +90,20 @@ func login(t *testing.T, ts *httptest.Server, user, pass string) string {
 	return res.GetSessionToken()
 }
 
+// activate changes the temporary password of a new account, as its owner
+// does at the first login.
+func activate(t *testing.T, ts *httptest.Server, user, temp, pw string) {
+	t.Helper()
+	authClient, _ := clients(ts, "")
+	_, err := authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: user, Password: temp})
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("Login(%s) with temporary password: %v; want failed_precondition", user, err)
+	}
+	if _, err := authClient.ChangePassword(t.Context(), &adminaxisv1.ChangePasswordRequest{Username: user, CurrentPassword: temp, NewPassword: pw}); err != nil {
+		t.Fatalf("ChangePassword(%s): %v", user, err)
+	}
+}
+
 func wantCode(t *testing.T, err error, want connect.Code) {
 	t.Helper()
 	if got := connect.CodeOf(err); got != want {
@@ -240,7 +254,7 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	_, adminUsers := clients(ts, login(t, ts, adminUser, adminPass))
 
 	created, err := adminUsers.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
-		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-password-123",
+		Username: "jan", DisplayName: "Jan Kowalski", Email: "jan@firma.lan", Password: "jan-temporary-1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +301,14 @@ func TestCreateUserAndPermissions(t *testing.T) {
 	if created.GetUser().GetRoles() != nil {
 		t.Errorf("jan roles = %v; want none", created.GetUser().GetRoles())
 	}
+	// The password set by an administrator is temporary: jan changes it first.
 	authClient, _ := clients(ts, "")
+	if !created.GetUser().GetPasswordMustChange() {
+		t.Error("new account: password_must_change = false")
+	}
+	_, err = authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "jan", Password: "jan-temporary-1"})
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	activate(t, ts, "jan", "jan-temporary-1", "jan-password-123")
 	_, err = authClient.Login(t.Context(), &adminaxisv1.LoginRequest{Username: "jan", Password: "jan-password-123"})
 	wantCode(t, err, connect.CodePermissionDenied)
 

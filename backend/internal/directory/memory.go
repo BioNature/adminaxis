@@ -40,6 +40,12 @@ func (m *Memory) Authenticate(_ context.Context, username, pw string) (User, err
 	if ok, err := password.Verify(pw, u.PasswordHash); err != nil || !ok {
 		return User{}, ErrInvalidCredentials
 	}
+	switch {
+	case u.Disabled:
+		return User{}, ErrAccountDisabled
+	case u.MustChangePassword:
+		return User{}, ErrPasswordMustChange
+	}
 	return withoutHash(u), nil
 }
 
@@ -75,6 +81,14 @@ func (m *Memory) CreateUser(_ context.Context, user User) error {
 	if _, ok := m.users[user.Username]; ok {
 		return ErrAlreadyExists
 	}
+	if user.PasswordHash == "" && user.Password != "" {
+		hash, err := password.Hash(user.Password)
+		if err != nil {
+			return err
+		}
+		user.PasswordHash = hash
+	}
+	user.Password, user.Container = "", ""
 	user.Groups = normalizeGroups(user.Groups)
 	m.users[user.Username] = user
 	return nil

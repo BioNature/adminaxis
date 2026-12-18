@@ -62,6 +62,16 @@ type User struct {
 	// Disabled accounts are visible but cannot log in.
 	Disabled  bool
 	CreatedAt time.Time
+	// MustChangePassword: the password is temporary (set by an
+	// administrator) and must be changed at the next login.
+	MustChangePassword bool
+
+	// Only when creating an account: the password in plain text (Active
+	// Directory sets it itself; the internal directory stores a hash) and,
+	// in Active Directory, the organizational unit inside the start branch
+	// as a path ("Kadry/Płace"; empty: the start branch).
+	Password  string
+	Container string
 }
 
 // Directory is a store of user accounts.

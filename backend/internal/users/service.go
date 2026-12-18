@@ -18,9 +18,9 @@ import (
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
-	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/principal"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 )
@@ -39,6 +39,7 @@ type Service struct {
 	dir      directory.Directory
 	roles    rbac.Store
 	settings *dirsettings.Store
+	audit    audit.Log
 	log      *slog.Logger
 	now      func() time.Time
 }
@@ -46,18 +47,25 @@ type Service struct {
 var _ adminaxisv1connect.UserServiceHandler = (*Service)(nil)
 
 // NewService returns a UserService backed by dir.
-func NewService(dir directory.Directory, roles rbac.Store, settings *dirsettings.Store, log *slog.Logger) *Service {
-	return &Service{dir: dir, roles: roles, settings: settings, log: log, now: time.Now}
+func NewService(dir directory.Directory, roles rbac.Store, settings *dirsettings.Store, log audit.Log, logger *slog.Logger) *Service {
+	if log == nil {
+		log = &audit.Memory{}
+	}
+	return &Service{dir: dir, roles: roles, settings: settings, audit: log, log: logger, now: time.Now}
 }
 
-// requireManagedHere refuses changes to accounts kept in an external
-// directory (modes 2 and 3 read people only, without copies).
+// requireManagedHere refuses changes when AdminAxis cannot change accounts
+// in the chosen directory: not chosen yet, or external OpenLDAP (later).
 func (s *Service) requireManagedHere() error {
-	if s.settings.Get().Mode != dirsettings.Internal {
+	switch s.settings.Get().Mode {
+	case dirsettings.Internal, dirsettings.ActiveDirectory:
+		return nil
+	case dirsettings.Unconfigured:
+		return connect.NewError(connect.CodeFailedPrecondition, "user directory not configured")
+	default:
 		return connect.NewError(connect.CodeFailedPrecondition,
 			"accounts are managed in the external directory, not in AdminAxis")
 	}
-	return nil
 }
 
 // roleDefinitions returns the defined roles, or an Unavailable error.
@@ -187,51 +195,48 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 			return nil, connect.NewError(connect.CodeInvalidArgument, "email is not a valid address")
 		}
 	}
-	for field, v := range map[string]string{
-		"display_name": req.GetDisplayName(), "given_name": req.GetGivenName(), "surname": req.GetSurname(),
-		"mobile": req.GetMobile(), "title": req.GetTitle(), "department": req.GetDepartment(), "company": req.GetCompany(),
-	} {
-		if len([]rune(v)) > maxFieldLen || strings.ContainsAny(v, "\r\n") {
-			return nil, connect.Errorf(connect.CodeInvalidArgument, "%s must be one line of at most %d characters", field, maxFieldLen)
-		}
+	if err := checkFields(map[string]string{
+		directory.FieldDisplayName: req.GetDisplayName(), directory.FieldGivenName: req.GetGivenName(), directory.FieldSurname: req.GetSurname(),
+		directory.FieldMobile: req.GetMobile(), directory.FieldTitle: req.GetTitle(), directory.FieldDepartment: req.GetDepartment(),
+		directory.FieldCompany: req.GetCompany(),
+	}); err != nil {
+		return nil, err
 	}
-	if req.GetMobile() != "" && !phoneRE.MatchString(strings.TrimSpace(req.GetMobile())) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "mobile may contain only digits, spaces, '+', '-' and parentheses")
+	if err := s.checkPassword(ctx, req.GetPassword()); err != nil {
+		return nil, err
 	}
-	if len([]rune(req.GetPassword())) < password.MinLength {
-		return nil, connect.Errorf(connect.CodeInvalidArgument, "password must have at least %d characters", password.MinLength)
+	ad := s.settings.Get().Mode == dirsettings.ActiveDirectory
+	if req.GetContainer() != "" && !ad {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "container is only for Active Directory")
 	}
-	hash, err := password.Hash(req.GetPassword())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, "could not hash password").WithCause(err)
+	if ad && len(req.GetUsername()) > 20 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "username in Active Directory has at most 20 characters")
 	}
 	display := strings.TrimSpace(req.GetDisplayName())
 	if display == "" {
 		display = strings.TrimSpace(strings.TrimSpace(req.GetGivenName()) + " " + strings.TrimSpace(req.GetSurname()))
 	}
 	u := directory.User{
-		Username:     req.GetUsername(),
-		DisplayName:  display,
-		Email:        req.GetEmail(),
-		GivenName:    strings.TrimSpace(req.GetGivenName()),
-		Surname:      strings.TrimSpace(req.GetSurname()),
-		Mobile:       strings.TrimSpace(req.GetMobile()),
-		Title:        strings.TrimSpace(req.GetTitle()),
-		Department:   strings.TrimSpace(req.GetDepartment()),
-		Company:      strings.TrimSpace(req.GetCompany()),
-		PasswordHash: hash,
-		Groups:       names(grant),
-		CreatedAt:    s.now().UTC(),
+		Username:    req.GetUsername(),
+		DisplayName: display,
+		Email:       req.GetEmail(),
+		GivenName:   strings.TrimSpace(req.GetGivenName()),
+		Surname:     strings.TrimSpace(req.GetSurname()),
+		Mobile:      strings.TrimSpace(req.GetMobile()),
+		Title:       strings.TrimSpace(req.GetTitle()),
+		Department:  strings.TrimSpace(req.GetDepartment()),
+		Company:     strings.TrimSpace(req.GetCompany()),
+		Password:    req.GetPassword(),
+		Container:   strings.Trim(strings.TrimSpace(req.GetContainer()), "/"),
+		Groups:      names(grant),
+		CreatedAt:   s.now().UTC(),
+		// Set by an administrator: changed by the person at the first login.
+		MustChangePassword: true,
 	}
-	err = s.dir.CreateUser(ctx, u)
-	if errors.Is(err, directory.ErrAlreadyExists) {
-		return nil, connect.Errorf(connect.CodeAlreadyExists, "user %q already exists", u.Username)
+	if err := s.dir.CreateUser(ctx, u); err != nil {
+		return nil, s.dirError(ctx, "create user", u.Username, err)
 	}
-	if err != nil {
-		s.log.ErrorContext(ctx, "create user failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
-	}
-	s.log.InfoContext(ctx, "user created", "user", u.Username, "roles", u.Groups, "by", caller(ctx))
+	s.record(ctx, "user.create", u.Username, "role: "+strings.Join(u.Groups, ", ")+containerNote(u.Container))
 	created, err := s.dir.GetUser(ctx, u.Username)
 	if err != nil {
 		created = u // created, but could not be read back: answer with what we sent
@@ -275,15 +280,14 @@ func (s *Service) UpdateUserRoles(ctx context.Context, req *adminaxisv1.UpdateUs
 	// "AA…" groups without a role definition are not AdminAxis's to remove.
 	groups := append(names(want), have.UndefinedGroups...)
 	if err := s.dir.SetGroups(ctx, u.Username, groups); err != nil {
-		s.log.ErrorContext(ctx, "set roles failed", "err", err)
-		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
+		return nil, s.dirError(ctx, "set roles", u.Username, err)
 	}
 	u, err = s.dir.GetUser(ctx, u.Username)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))
 	}
 	after := rbac.Resolve(false, u.Groups, defs)
-	s.log.InfoContext(ctx, "user roles changed", "user", u.Username, "roles", after.Roles, "by", caller(ctx))
+	s.record(ctx, "user.set_roles", u.Username, "role: "+strings.Join(after.Roles, ", "))
 	return &adminaxisv1.UpdateUserRolesResponse{User: ToProto(u, after)}, nil
 }
 
@@ -314,6 +318,7 @@ func ToProto(u directory.User, access rbac.Access) *adminaxisv1.User {
 		Title:               u.Title,
 		Department:          u.Department,
 		Company:             u.Company,
+		PasswordMustChange:  u.MustChangePassword,
 	}
 	if !u.CreatedAt.IsZero() {
 		out.CreateTime = timestamppb.New(u.CreatedAt)

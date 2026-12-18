@@ -19,9 +19,25 @@ import (
 type secretReader struct {
 	Interactive bool
 	Read        func(prompt string) (string, error)
+	// Line reads a visible answer (confirmations); nil means stdin.
+	Line func(prompt string) (string, error)
 }
 
 var secrets = secretReader{Interactive: term.IsTerminal(int(os.Stdin.Fd())), Read: readSecretStdin}
+
+// readLine asks a visible question, e.g. a confirmation.
+func readLine(prompt string) (string, error) {
+	if secrets.Line != nil {
+		return secrets.Line(prompt)
+	}
+	fmt.Fprint(os.Stderr, prompt)
+	line, err := stdin().ReadString('\n')
+	line = strings.TrimRight(line, "\r\n")
+	if line == "" && err != nil {
+		return "", errors.New("przerwano")
+	}
+	return line, nil
+}
 
 // stdin is shared, so that consecutive reads from a pipe do not lose data
 // buffered by an earlier reader.
@@ -55,8 +71,11 @@ func readPassword(username string) (string, error) {
 }
 
 // readNewPassword asks for a new password (twice when typed by a person)
-// and checks the minimum length.
-func readNewPassword(username string) (string, error) {
+// and checks the minimum length; minLen 0 means AdminAxis's minimum.
+func readNewPassword(username string) (string, error) { return readNewPasswordMin(username, 0) }
+
+func readNewPasswordMin(username string, minLen int) (string, error) {
+	minLen = max(minLen, password.MinLength)
 	var pw string
 	for {
 		a, err := secrets.Read("Nowe hasło dla " + username + ": ")
@@ -77,8 +96,8 @@ func readNewPassword(username string) (string, error) {
 		}
 		fmt.Fprintln(os.Stderr, "Hasła się różnią, spróbuj jeszcze raz.")
 	}
-	if n := len([]rune(pw)); n < password.MinLength {
-		return "", fmt.Errorf("hasło musi mieć co najmniej %d znaków (ma %d)", password.MinLength, n)
+	if n := len([]rune(pw)); n < minLen {
+		return "", fmt.Errorf("hasło musi mieć co najmniej %d znaków (ma %d)", minLen, n)
 	}
 	return pw, nil
 }

@@ -22,6 +22,102 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ChangePasswordRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Username        string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	CurrentPassword string                 `protobuf:"bytes,2,opt,name=current_password,json=currentPassword,proto3" json:"current_password,omitempty"`
+	NewPassword     string                 `protobuf:"bytes,3,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ChangePasswordRequest) Reset() {
+	*x = ChangePasswordRequest{}
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangePasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangePasswordRequest) ProtoMessage() {}
+
+func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangePasswordRequest.ProtoReflect.Descriptor instead.
+func (*ChangePasswordRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ChangePasswordRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *ChangePasswordRequest) GetCurrentPassword() string {
+	if x != nil {
+		return x.CurrentPassword
+	}
+	return ""
+}
+
+func (x *ChangePasswordRequest) GetNewPassword() string {
+	if x != nil {
+		return x.NewPassword
+	}
+	return ""
+}
+
+type ChangePasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangePasswordResponse) Reset() {
+	*x = ChangePasswordResponse{}
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangePasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangePasswordResponse) ProtoMessage() {}
+
+func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangePasswordResponse.ProtoReflect.Descriptor instead.
+func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{1}
+}
+
 type LoginRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
@@ -32,7 +128,7 @@ type LoginRequest struct {
 
 func (x *LoginRequest) Reset() {
 	*x = LoginRequest{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[0]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +140,7 @@ func (x *LoginRequest) String() string {
 func (*LoginRequest) ProtoMessage() {}
 
 func (x *LoginRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[0]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +153,7 @@ func (x *LoginRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginRequest.ProtoReflect.Descriptor instead.
 func (*LoginRequest) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{0}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *LoginRequest) GetUsername() string {
@@ -91,7 +187,7 @@ type LoginResponse struct {
 
 func (x *LoginResponse) Reset() {
 	*x = LoginResponse{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[1]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -103,7 +199,7 @@ func (x *LoginResponse) String() string {
 func (*LoginResponse) ProtoMessage() {}
 
 func (x *LoginResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[1]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -116,7 +212,7 @@ func (x *LoginResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoginResponse.ProtoReflect.Descriptor instead.
 func (*LoginResponse) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{1}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *LoginResponse) GetSessionToken() string {
@@ -155,7 +251,7 @@ type LogoutRequest struct {
 
 func (x *LogoutRequest) Reset() {
 	*x = LogoutRequest{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[2]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -167,7 +263,7 @@ func (x *LogoutRequest) String() string {
 func (*LogoutRequest) ProtoMessage() {}
 
 func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[2]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -180,7 +276,7 @@ func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutRequest.ProtoReflect.Descriptor instead.
 func (*LogoutRequest) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{2}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{4}
 }
 
 type LogoutResponse struct {
@@ -191,7 +287,7 @@ type LogoutResponse struct {
 
 func (x *LogoutResponse) Reset() {
 	*x = LogoutResponse{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[3]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -203,7 +299,7 @@ func (x *LogoutResponse) String() string {
 func (*LogoutResponse) ProtoMessage() {}
 
 func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[3]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -216,7 +312,7 @@ func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutResponse.ProtoReflect.Descriptor instead.
 func (*LogoutResponse) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{3}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{5}
 }
 
 type WhoAmIRequest struct {
@@ -227,7 +323,7 @@ type WhoAmIRequest struct {
 
 func (x *WhoAmIRequest) Reset() {
 	*x = WhoAmIRequest{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[4]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -239,7 +335,7 @@ func (x *WhoAmIRequest) String() string {
 func (*WhoAmIRequest) ProtoMessage() {}
 
 func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[4]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -252,7 +348,7 @@ func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIRequest.ProtoReflect.Descriptor instead.
 func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{6}
 }
 
 type WhoAmIResponse struct {
@@ -266,7 +362,7 @@ type WhoAmIResponse struct {
 
 func (x *WhoAmIResponse) Reset() {
 	*x = WhoAmIResponse{}
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[5]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +374,7 @@ func (x *WhoAmIResponse) String() string {
 func (*WhoAmIResponse) ProtoMessage() {}
 
 func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_adminaxis_v1_auth_proto_msgTypes[5]
+	mi := &file_adminaxis_v1_auth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +387,7 @@ func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIResponse.ProtoReflect.Descriptor instead.
 func (*WhoAmIResponse) Descriptor() ([]byte, []int) {
-	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{5}
+	return file_adminaxis_v1_auth_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WhoAmIResponse) GetUser() *User {
@@ -312,7 +408,12 @@ var File_adminaxis_v1_auth_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x17adminaxis/v1/auth.proto\x12\fadminaxis.v1\x1a\x17adminaxis/v1/user.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"F\n" +
+	"\x17adminaxis/v1/auth.proto\x12\fadminaxis.v1\x1a\x17adminaxis/v1/user.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x01\n" +
+	"\x15ChangePasswordRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12)\n" +
+	"\x10current_password\x18\x02 \x01(\tR\x0fcurrentPassword\x12!\n" +
+	"\fnew_password\x18\x03 \x01(\tR\vnewPassword\"\x18\n" +
+	"\x16ChangePasswordResponse\"F\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"\xbb\x01\n" +
@@ -327,11 +428,13 @@ const file_adminaxis_v1_auth_proto_rawDesc = "" +
 	"\rWhoAmIRequest\"Z\n" +
 	"\x0eWhoAmIResponse\x12&\n" +
 	"\x04user\x18\x01 \x01(\v2\x12.adminaxis.v1.UserR\x04user\x12 \n" +
-	"\vpermissions\x18\x02 \x03(\tR\vpermissions2\xde\x01\n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions2\xa6\x03\n" +
 	"\vAuthService\x12@\n" +
 	"\x05Login\x12\x1a.adminaxis.v1.LoginRequest\x1a\x1b.adminaxis.v1.LoginResponse\x12C\n" +
 	"\x06Logout\x12\x1b.adminaxis.v1.LogoutRequest\x1a\x1c.adminaxis.v1.LogoutResponse\x12H\n" +
-	"\x06WhoAmI\x12\x1b.adminaxis.v1.WhoAmIRequest\x1a\x1c.adminaxis.v1.WhoAmIResponse\"\x03\x90\x02\x01BEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
+	"\x06WhoAmI\x12\x1b.adminaxis.v1.WhoAmIRequest\x1a\x1c.adminaxis.v1.WhoAmIResponse\"\x03\x90\x02\x01\x12[\n" +
+	"\x0eChangePassword\x12#.adminaxis.v1.ChangePasswordRequest\x1a$.adminaxis.v1.ChangePasswordResponse\x12i\n" +
+	"\x11GetPasswordPolicy\x12&.adminaxis.v1.GetPasswordPolicyRequest\x1a'.adminaxis.v1.GetPasswordPolicyResponse\"\x03\x90\x02\x01BEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
 
 var (
 	file_adminaxis_v1_auth_proto_rawDescOnce sync.Once
@@ -345,32 +448,40 @@ func file_adminaxis_v1_auth_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_auth_proto_rawDescData
 }
 
-var file_adminaxis_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_adminaxis_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_adminaxis_v1_auth_proto_goTypes = []any{
-	(*LoginRequest)(nil),          // 0: adminaxis.v1.LoginRequest
-	(*LoginResponse)(nil),         // 1: adminaxis.v1.LoginResponse
-	(*LogoutRequest)(nil),         // 2: adminaxis.v1.LogoutRequest
-	(*LogoutResponse)(nil),        // 3: adminaxis.v1.LogoutResponse
-	(*WhoAmIRequest)(nil),         // 4: adminaxis.v1.WhoAmIRequest
-	(*WhoAmIResponse)(nil),        // 5: adminaxis.v1.WhoAmIResponse
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
-	(*User)(nil),                  // 7: adminaxis.v1.User
+	(*ChangePasswordRequest)(nil),     // 0: adminaxis.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),    // 1: adminaxis.v1.ChangePasswordResponse
+	(*LoginRequest)(nil),              // 2: adminaxis.v1.LoginRequest
+	(*LoginResponse)(nil),             // 3: adminaxis.v1.LoginResponse
+	(*LogoutRequest)(nil),             // 4: adminaxis.v1.LogoutRequest
+	(*LogoutResponse)(nil),            // 5: adminaxis.v1.LogoutResponse
+	(*WhoAmIRequest)(nil),             // 6: adminaxis.v1.WhoAmIRequest
+	(*WhoAmIResponse)(nil),            // 7: adminaxis.v1.WhoAmIResponse
+	(*timestamppb.Timestamp)(nil),     // 8: google.protobuf.Timestamp
+	(*User)(nil),                      // 9: adminaxis.v1.User
+	(*GetPasswordPolicyRequest)(nil),  // 10: adminaxis.v1.GetPasswordPolicyRequest
+	(*GetPasswordPolicyResponse)(nil), // 11: adminaxis.v1.GetPasswordPolicyResponse
 }
 var file_adminaxis_v1_auth_proto_depIdxs = []int32{
-	6, // 0: adminaxis.v1.LoginResponse.expire_time:type_name -> google.protobuf.Timestamp
-	7, // 1: adminaxis.v1.LoginResponse.user:type_name -> adminaxis.v1.User
-	7, // 2: adminaxis.v1.WhoAmIResponse.user:type_name -> adminaxis.v1.User
-	0, // 3: adminaxis.v1.AuthService.Login:input_type -> adminaxis.v1.LoginRequest
-	2, // 4: adminaxis.v1.AuthService.Logout:input_type -> adminaxis.v1.LogoutRequest
-	4, // 5: adminaxis.v1.AuthService.WhoAmI:input_type -> adminaxis.v1.WhoAmIRequest
-	1, // 6: adminaxis.v1.AuthService.Login:output_type -> adminaxis.v1.LoginResponse
-	3, // 7: adminaxis.v1.AuthService.Logout:output_type -> adminaxis.v1.LogoutResponse
-	5, // 8: adminaxis.v1.AuthService.WhoAmI:output_type -> adminaxis.v1.WhoAmIResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	8,  // 0: adminaxis.v1.LoginResponse.expire_time:type_name -> google.protobuf.Timestamp
+	9,  // 1: adminaxis.v1.LoginResponse.user:type_name -> adminaxis.v1.User
+	9,  // 2: adminaxis.v1.WhoAmIResponse.user:type_name -> adminaxis.v1.User
+	2,  // 3: adminaxis.v1.AuthService.Login:input_type -> adminaxis.v1.LoginRequest
+	4,  // 4: adminaxis.v1.AuthService.Logout:input_type -> adminaxis.v1.LogoutRequest
+	6,  // 5: adminaxis.v1.AuthService.WhoAmI:input_type -> adminaxis.v1.WhoAmIRequest
+	0,  // 6: adminaxis.v1.AuthService.ChangePassword:input_type -> adminaxis.v1.ChangePasswordRequest
+	10, // 7: adminaxis.v1.AuthService.GetPasswordPolicy:input_type -> adminaxis.v1.GetPasswordPolicyRequest
+	3,  // 8: adminaxis.v1.AuthService.Login:output_type -> adminaxis.v1.LoginResponse
+	5,  // 9: adminaxis.v1.AuthService.Logout:output_type -> adminaxis.v1.LogoutResponse
+	7,  // 10: adminaxis.v1.AuthService.WhoAmI:output_type -> adminaxis.v1.WhoAmIResponse
+	1,  // 11: adminaxis.v1.AuthService.ChangePassword:output_type -> adminaxis.v1.ChangePasswordResponse
+	11, // 12: adminaxis.v1.AuthService.GetPasswordPolicy:output_type -> adminaxis.v1.GetPasswordPolicyResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_auth_proto_init() }
@@ -385,7 +496,7 @@ func file_adminaxis_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_auth_proto_rawDesc), len(file_adminaxis_v1_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

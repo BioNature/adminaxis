@@ -172,7 +172,7 @@ adminaxis> exit
 
 ### Tryb 2 – Active Directory
 
-AdminAxis **tylko czyta** AD (nie zakłada kont, nie zmienia haseł ani grup) i łączy się wyłącznie przez **LDAPS** (port 636).
+AdminAxis łączy się z AD wyłącznie przez **LDAPS** (port 636). Domyślnie tylko **czyta** katalog; po nadaniu uprawnień skryptem `scripts/ad-delegation.ps1` (punkt 5 niżej) zarządza też kontami – ale tylko w gałęzi startowej.
 
 **Co przygotowuje administrator domeny:**
 
@@ -185,6 +185,11 @@ AdminAxis **tylko czyta** AD (nie zakłada kont, nie zmienia haseł ani grup) i 
    certutil -encode C:\firma-ca.cer C:\firma-ca.crt
    ```
    Plik `firma-ca.crt` skopiuj na serwer AdminAxis.
+5. **(Opcjonalnie) prawo do zarządzania kontami.** Żeby zakładać, zmieniać, wyłączać i usuwać konta oraz resetować hasła z AdminAxis, uruchom na kontrolerze (PowerShell jako administrator domeny) skrypt z repozytorium:
+   ```powershell
+   .d-delegation.ps1 -BaseDN "OU=Biuro,OU=Firma,DC=firma,DC=lan" -ServiceAccount svc-adminaxis
+   ```
+   Skrypt daje kontu serwisowemu prawa **tylko w gałęzi startowej** (zakładanie i usuwanie kont, zmiana ich danych i stanu, reset hasła, członkostwo w grupach gałęzi) i zakłada brakującą grupę `AAAdmin`. Konto serwisowe nadal nie należy do żadnej grupy administracyjnej. Konta chronione przez AD (administratorzy domeny) i tak są poza zasięgiem. Odebranie praw: ten sam skrypt z `-Remove`. Wynik widać w `directory-services status` („Zapis kont: tak”).
 
 **Podłączenie** (jako konto 0, w konsoli):
 
@@ -207,8 +212,8 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 - `admin` jest zawsze kontem 0 – konto `admin` z AD nie może się zalogować.
 - Rola działa, gdy jest **zdefiniowana** w AdminAxis (`roles create`) **i** w gałęzi startowej istnieje grupa o tej nazwie. `roles list` pokazuje rolę bez grupy jako „brak grupy w katalogu!”, a `directory-services status` – grupy `AA…` bez definicji roli.
 - Zmiana grup w AD dociera do zalogowanych osób w ciągu **najwyżej minuty**; odebranie ostatniej roli albo wyłączenie konta kończy sesję.
-- Konta wyłączone, zablokowane i z wymuszoną zmianą hasła dostają czytelny komunikat (np. „hasło trzeba najpierw zmienić w domenie”).
-- Konta i grupy zakłada się w AD – `users create` i `users set-roles` są w trybie 2 niedostępne.
+- Konta wyłączone i zablokowane dostają czytelny komunikat. Przy haśle tymczasowym (ustawionym przez administratora albo „zmień hasło przy następnym logowaniu” w AD) konsola od razu prosi o nowe hasło – zmiana trafia do domeny i podlega jej zasadom haseł.
+- Zarządzanie kontami (`users create/edit/reset-password/disable/enable/remove`, `users set-roles`) działa po uruchomieniu skryptu delegacji (punkt 5); bez niego AdminAxis tylko czyta i podpowiada, co zrobić.
 - **Gdy AD nie odpowiada** (kontroler wyłączony, awaria sieci):
   - nikt nie jest wylogowywany – sesje czekają, a po powrocie kontrolera (AdminAxis sprawdza go co 5 s) wszyscy pracują dalej bez ponownego logowania;
   - zalogowani przez najwyżej minutę pracują normalnie, potem dostają odpowiedź „katalog zewnętrzny (Active Directory) nie odpowiada” – od razu, bez czekania;
@@ -222,6 +227,23 @@ sudo k3s kubectl get nodes    # STATUS powinien być „Ready”
 ```
 
 Gotowe.
+
+### Zarządzanie kontami
+
+Działa w trybie 1 (wewnętrzny OpenLDAP) i w trybie 2 (AD, po skrypcie delegacji). Każde polecenie wymaga osobnego uprawnienia, które można dać własnej roli.
+
+| Polecenie | Co robi | Uprawnienie |
+|---|---|---|
+| `users create jan --given-name Jan --surname Kowalski [--ou Ludzie]` | zakłada konto; w AD w gałęzi startowej albo w jej jednostce (`users ous`) | `users.create` |
+| `users edit jan --title Księgowy --mobile "+48 600 100 200"` | zmienia podane pola (`""` czyści pole) | `users.edit` |
+| `users reset-password jan` | nadaje hasło tymczasowe | `users.reset_password` |
+| `users disable jan` / `users enable jan` | wyłącza / włącza (i odblokowuje) konto | `users.disable` |
+| `users remove jan` | usuwa **wcześniej wyłączone** konto, po ponownym wpisaniu loginu | `users.delete` |
+
+- Przed wpisaniem hasła konsola pokazuje **wymagania hasła** (w AD – zasady domeny: długość, złożoność, historia).
+- Hasło ustawione przez administratora (przy zakładaniu i resecie) jest **tymczasowe**: przy pierwszym logowaniu osoba ustawia własne.
+- Nikt nie zmieni konta 0 ani własnego konta (wyłączenie, usunięcie, reset); konta z rolą `AAAdmin` zmienia tylko SuperAdmin; nie można zmienić osoby, która ma uprawnienia, jakich zmieniający nie ma.
+- Każda zmiana trafia do dziennika zmian w bazie AdminAxis (kto, co, komu, kiedy) – w AD autorem zmian jest konto serwisowe, a dziennik zachowuje prawdziwą osobę.
 
 ### Role
 
@@ -419,4 +441,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** – v0.8.4 (**dostęp tylko dla grupy `adminaxis`**) | ✅ aktualizacja instalatorem: program `root:adminaxis 0750`; konto spoza grupy (także z `wheel`) dostaje komunikat „brak dostępu” z poleceniem `usermod`; dopisane konto w starej sesji – prośba o ponowne zalogowanie; członek grupy w nowej sesji i `sudo adminaxis` działają; usługa działa dalej |
 | VM KVM, **Rocky Linux 9.9** – v0.8.5 (**grupa daje program, logowanie narzędzia**) | ✅ członek grupy przed zalogowaniem widzi tylko `login`, `help`, `exit`; `ldap repair` bez logowania – odmowa; AAAdmin widzi `status`/`logs`, naprawy – odmowa; konto 0 widzi i uruchamia naprawy bez `sudo`; obejście przez bezpośrednie `sudo … --as-operator` z sesją AAAdmin albo bez sesji – odmowa; `sudo adminaxis ldap status` działa bez logowania |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.9.0 (**dane osób**) | ✅ z AD: imię, nazwisko, komórka, e-mail, stanowisko, dział, firma w `users show`, stanowisko w `users list`, puste pola jako „–”; tryb 1: `users create` z tymi polami (nazwa domyślnie „imię nazwisko”), zapis i odczyt z wewnętrznego OpenLDAP; zły numer komórki – czytelny błąd; konta sprzed v0.9 bez fałszywego nazwiska |
+| VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.10.0 (**zarządzanie kontami**) | ✅ skrypt delegacji na kontrolerze – `directory-services status`: „Zapis kont: tak”; w AD: założenie konta w jednostce `Ludzie` z rolą, słabe hasło i nieistniejąca OU – czytelne błędy, zmiana stanowiska/komórki/e-maila, pierwsze logowanie z wymuszoną zmianą hasła, reset hasła (stare nie działa), wyłączenie (logowanie odrzucone), włączenie, usunięcie tylko wyłączonego; konto serwisowe i Administrator spoza gałęzi niedostępne; własne konto i konto 0 chronione; tryb 1: to samo w wewnętrznym OpenLDAP (stan „wyłączone” i „hasło tymczasowe” w bazie AdminAxis) |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

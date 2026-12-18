@@ -5,9 +5,10 @@
 
 import "package:connectrpc/connect.dart" as connect;
 import "auth.pb.dart" as adminaxisv1auth;
+import "user.pb.dart" as adminaxisv1user;
 
-/// AuthService handles sessions. Login is the only method callable without a
-/// session.
+/// AuthService handles sessions. Login, ChangePassword and GetPasswordPolicy
+/// are callable without a session.
 /// Temporary session model (to be replaced together with the identity layer):
 /// Login returns a random session token and also sets it as an HttpOnly
 /// cookie. Clients send it back either as the cookie (web panel) or as
@@ -38,6 +39,27 @@ abstract final class AuthService {
     connect.StreamType.unary,
     adminaxisv1auth.WhoAmIRequest.new,
     adminaxisv1auth.WhoAmIResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// ChangePassword changes a person's own password; the current one proves
+  /// who it is, so no session is needed. Login answers failed_precondition
+  /// "password_change_required" for a temporary password: the client asks
+  /// for a new one, calls ChangePassword and logs in with it.
+  static const changePassword = connect.Spec(
+    '/$name/ChangePassword',
+    connect.StreamType.unary,
+    adminaxisv1auth.ChangePasswordRequest.new,
+    adminaxisv1auth.ChangePasswordResponse.new,
+  );
+
+  /// GetPasswordPolicy describes what a new password must meet (AdminAxis
+  /// minimum and, in Active Directory, the domain password policy).
+  static const getPasswordPolicy = connect.Spec(
+    '/$name/GetPasswordPolicy',
+    connect.StreamType.unary,
+    adminaxisv1user.GetPasswordPolicyRequest.new,
+    adminaxisv1user.GetPasswordPolicyResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
 }

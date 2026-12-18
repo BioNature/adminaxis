@@ -20,6 +20,31 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
 
 import 'user.pbjson.dart' as $1;
 
+@$core.Deprecated('Use changePasswordRequestDescriptor instead')
+const ChangePasswordRequest$json = {
+  '1': 'ChangePasswordRequest',
+  '2': [
+    {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
+    {'1': 'current_password', '3': 2, '4': 1, '5': 9, '10': 'currentPassword'},
+    {'1': 'new_password', '3': 3, '4': 1, '5': 9, '10': 'newPassword'},
+  ],
+};
+
+/// Descriptor for `ChangePasswordRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List changePasswordRequestDescriptor = $convert.base64Decode(
+    'ChVDaGFuZ2VQYXNzd29yZFJlcXVlc3QSGgoIdXNlcm5hbWUYASABKAlSCHVzZXJuYW1lEikKEG'
+    'N1cnJlbnRfcGFzc3dvcmQYAiABKAlSD2N1cnJlbnRQYXNzd29yZBIhCgxuZXdfcGFzc3dvcmQY'
+    'AyABKAlSC25ld1Bhc3N3b3Jk');
+
+@$core.Deprecated('Use changePasswordResponseDescriptor instead')
+const ChangePasswordResponse$json = {
+  '1': 'ChangePasswordResponse',
+};
+
+/// Descriptor for `ChangePasswordResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List changePasswordResponseDescriptor =
+    $convert.base64Decode('ChZDaGFuZ2VQYXNzd29yZFJlc3BvbnNl');
+
 @$core.Deprecated('Use loginRequestDescriptor instead')
 const LoginRequest$json = {
   '1': 'LoginRequest',
@@ -133,6 +158,17 @@ const $core.Map<$core.String, $core.dynamic> AuthServiceBase$json = {
       '3': '.adminaxis.v1.WhoAmIResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'ChangePassword',
+      '2': '.adminaxis.v1.ChangePasswordRequest',
+      '3': '.adminaxis.v1.ChangePasswordResponse'
+    },
+    {
+      '1': 'GetPasswordPolicy',
+      '2': '.adminaxis.v1.GetPasswordPolicyRequest',
+      '3': '.adminaxis.v1.GetPasswordPolicyResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -147,6 +183,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.LogoutResponse': LogoutResponse$json,
   '.adminaxis.v1.WhoAmIRequest': WhoAmIRequest$json,
   '.adminaxis.v1.WhoAmIResponse': WhoAmIResponse$json,
+  '.adminaxis.v1.ChangePasswordRequest': ChangePasswordRequest$json,
+  '.adminaxis.v1.ChangePasswordResponse': ChangePasswordResponse$json,
+  '.adminaxis.v1.GetPasswordPolicyRequest': $1.GetPasswordPolicyRequest$json,
+  '.adminaxis.v1.GetPasswordPolicyResponse': $1.GetPasswordPolicyResponse$json,
 };
 
 /// Descriptor for `AuthService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -154,4 +194,8 @@ final $typed_data.Uint8List authServiceDescriptor = $convert.base64Decode(
     'CgtBdXRoU2VydmljZRJACgVMb2dpbhIaLmFkbWluYXhpcy52MS5Mb2dpblJlcXVlc3QaGy5hZG'
     '1pbmF4aXMudjEuTG9naW5SZXNwb25zZRJDCgZMb2dvdXQSGy5hZG1pbmF4aXMudjEuTG9nb3V0'
     'UmVxdWVzdBocLmFkbWluYXhpcy52MS5Mb2dvdXRSZXNwb25zZRJICgZXaG9BbUkSGy5hZG1pbm'
-    'F4aXMudjEuV2hvQW1JUmVxdWVzdBocLmFkbWluYXhpcy52MS5XaG9BbUlSZXNwb25zZSIDkAIB');
+    'F4aXMudjEuV2hvQW1JUmVxdWVzdBocLmFkbWluYXhpcy52MS5XaG9BbUlSZXNwb25zZSIDkAIB'
+    'ElsKDkNoYW5nZVBhc3N3b3JkEiMuYWRtaW5heGlzLnYxLkNoYW5nZVBhc3N3b3JkUmVxdWVzdB'
+    'okLmFkbWluYXhpcy52MS5DaGFuZ2VQYXNzd29yZFJlc3BvbnNlEmkKEUdldFBhc3N3b3JkUG9s'
+    'aWN5EiYuYWRtaW5heGlzLnYxLkdldFBhc3N3b3JkUG9saWN5UmVxdWVzdBonLmFkbWluYXhpcy'
+    '52MS5HZXRQYXNzd29yZFBvbGljeVJlc3BvbnNlIgOQAgE=');

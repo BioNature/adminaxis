@@ -131,6 +131,11 @@ func printCheck(c *adminaxisv1.DirectoryCheck, defined []string) {
 		return
 	}
 	fmt.Printf("Połączenie:        OK, kont w gałęzi startowej: %d\n", c.GetUserCount())
+	if c.GetWritable() {
+		fmt.Println("Zapis kont:        tak (zakładanie, zmiany, hasła, wyłączanie)")
+	} else {
+		fmt.Println("Zapis kont:        NIE – tylko odczyt; nadaj uprawnienia skryptem scripts/ad-delegation.ps1 na kontrolerze")
+	}
 	var withRole, without []string
 	for _, g := range c.GetRoleGroups() {
 		if slices.ContainsFunc(defined, func(d string) bool { return strings.EqualFold(d, g) }) {

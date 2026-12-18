@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
+	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
@@ -36,11 +37,19 @@ const HealthPath = "/healthz"
 // valid session (AuthService.Logout and WhoAmI, reading directory settings).
 var Policy = auth.Policy{
 	adminaxisv1connect.AuthServiceLoginProcedure:                   auth.Public,
+	adminaxisv1connect.AuthServiceChangePasswordProcedure:          auth.Public,
+	adminaxisv1connect.AuthServiceGetPasswordPolicyProcedure:       auth.Public,
 	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure: auth.SuperAdminOnly,
 	adminaxisv1connect.UserServiceListUsersProcedure:               auth.Require(rbac.UsersView),
 	adminaxisv1connect.UserServiceGetUserProcedure:                 auth.Require(rbac.UsersView),
 	adminaxisv1connect.UserServiceCreateUserProcedure:              auth.Require(rbac.UsersCreate),
 	adminaxisv1connect.UserServiceUpdateUserRolesProcedure:         auth.Require(rbac.UsersSetRoles),
+	adminaxisv1connect.UserServiceUpdateUserProcedure:              auth.Require(rbac.UsersEdit),
+	adminaxisv1connect.UserServiceResetUserPasswordProcedure:       auth.Require(rbac.UsersPassword),
+	adminaxisv1connect.UserServiceDisableUserProcedure:             auth.Require(rbac.UsersDisable),
+	adminaxisv1connect.UserServiceEnableUserProcedure:              auth.Require(rbac.UsersDisable),
+	adminaxisv1connect.UserServiceDeleteUserProcedure:              auth.Require(rbac.UsersDelete),
+	adminaxisv1connect.UserServiceListUserContainersProcedure:      auth.Require(rbac.UsersCreate),
 	adminaxisv1connect.RoleServiceListPermissionsProcedure:         auth.Require(rbac.RolesView),
 	adminaxisv1connect.RoleServiceListRolesProcedure:               auth.Require(rbac.RolesView),
 	adminaxisv1connect.RoleServiceGetRoleProcedure:                 auth.Require(rbac.RolesView),
@@ -66,7 +75,12 @@ type Config struct {
 	// Sessions stores login sessions; nil means in memory (lost on restart).
 	Sessions auth.SessionStore
 	// Roles stores role definitions; nil means in memory (development).
-	Roles  rbac.Store
+	Roles rbac.Store
+	// AccountStates keeps disabled accounts and temporary passwords of the
+	// internal directory; nil means in memory.
+	AccountStates directory.StateStore
+	// Audit records who changed what; nil means in memory.
+	Audit  audit.Log
 	Logger *slog.Logger
 }
 
@@ -89,9 +103,20 @@ func NewHandler(cfg Config) http.Handler {
 	if admin == "" {
 		admin = "admin"
 	}
+	states := cfg.AccountStates
+	if states == nil {
+		states = &directory.MemoryStates{}
+	}
+	auditLog := cfg.Audit
+	if auditLog == nil {
+		auditLog = &audit.Memory{}
+	}
+	// The internal directory with account states (disabled, temporary
+	// password), as in Active Directory.
+	internal := directory.NewStateful(cfg.Directory, states, admin)
 	// The directory of the chosen mode; DirectoryService switches it.
 	settings := cfg.Settings.Get()
-	initial, err := dirsource.Open(cfg.Directory, admin, settings)
+	initial, err := dirsource.Open(internal, admin, settings)
 	switch {
 	case err != nil:
 		log.Error("external user directory cannot be used; account 0 still works", "err", err)
@@ -116,15 +141,15 @@ func NewHandler(cfg Config) http.Handler {
 		logInterceptor(log),
 		auth.NewInterceptor(sessions, dir, roles, cfg.Settings, Policy, log),
 	)
-	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, dir, roles, cfg.Settings, log))
-	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(dir, roles, cfg.Settings, log))
+	adminaxisv1connect.RegisterAuthServiceHandler(srv, auth.NewService(sessions, dir, roles, cfg.Settings, log).WithAudit(auditLog))
+	adminaxisv1connect.RegisterUserServiceHandler(srv, users.NewService(dir, roles, cfg.Settings, auditLog, log))
 	adminaxisv1connect.RegisterRoleServiceHandler(srv, rolesvc.NewService(roles, dir, cfg.Settings, log))
 	paths := sysstatus.DefaultPaths
 	if cfg.Services != nil {
 		paths = *cfg.Services
 	}
 	adminaxisv1connect.RegisterSystemServiceHandler(srv, systemsvc.NewService(paths, log))
-	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, cfg.Directory, admin, log))
+	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, internal, admin, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))

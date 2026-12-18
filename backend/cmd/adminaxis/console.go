@@ -80,11 +80,20 @@ func runConsole() error {
 				return "", errors.New("przerwano")
 			}
 			return pw, err
+		}, Line: func(prompt string) (string, error) {
+			toLine()
+			defer toNormal()
+			ans, err := line.Prompt(prompt)
+			if errors.Is(err, liner.ErrPromptAborted) || errors.Is(err, io.EOF) {
+				return "", errors.New("przerwano")
+			}
+			return ans, err
 		}}
 	} else {
 		// Piped input: liner buffers stdin, so passwords must come from the
 		// same buffer as the commands.
-		secrets = secretReader{Read: func(string) (string, error) { return line.Prompt("") }}
+		next := func(string) (string, error) { return line.Prompt("") }
+		secrets = secretReader{Read: next, Line: next}
 	}
 
 	con := &console{names: map[string]cachedNames{}}

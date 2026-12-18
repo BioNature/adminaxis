@@ -47,8 +47,14 @@ func doLogin(ctx context.Context, serverURL, caCert, username, pw string) error 
 	if err != nil {
 		return err
 	}
-	res, err := adminaxisv1connect.NewAuthServiceClient(c).Login(ctx,
-		&adminaxisv1.LoginRequest{Username: username, Password: pw})
+	ac := adminaxisv1connect.NewAuthServiceClient(c)
+	res, err := ac.Login(ctx, &adminaxisv1.LoginRequest{Username: username, Password: pw})
+	if isPasswordChangeRequired(err) {
+		if pw, err = changeTemporaryPassword(ctx, ac, username, pw); err != nil {
+			return err
+		}
+		res, err = ac.Login(ctx, &adminaxisv1.LoginRequest{Username: username, Password: pw})
+	}
 	if err != nil {
 		return explain(err)
 	}

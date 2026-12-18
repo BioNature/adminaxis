@@ -126,13 +126,15 @@ const DirectoryCheck$json = {
     {'1': 'error', '3': 1, '4': 1, '5': 9, '10': 'error'},
     {'1': 'user_count', '3': 2, '4': 1, '5': 5, '10': 'userCount'},
     {'1': 'role_groups', '3': 3, '4': 3, '5': 9, '10': 'roleGroups'},
+    {'1': 'writable', '3': 4, '4': 1, '5': 8, '10': 'writable'},
   ],
 };
 
 /// Descriptor for `DirectoryCheck`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List directoryCheckDescriptor = $convert.base64Decode(
     'Cg5EaXJlY3RvcnlDaGVjaxIUCgVlcnJvchgBIAEoCVIFZXJyb3ISHQoKdXNlcl9jb3VudBgCIA'
-    'EoBVIJdXNlckNvdW50Eh8KC3JvbGVfZ3JvdXBzGAMgAygJUgpyb2xlR3JvdXBz');
+    'EoBVIJdXNlckNvdW50Eh8KC3JvbGVfZ3JvdXBzGAMgAygJUgpyb2xlR3JvdXBzEhoKCHdyaXRh'
+    'YmxlGAQgASgIUgh3cml0YWJsZQ==');
 
 @$core.Deprecated('Use configureDirectoryRequestDescriptor instead')
 const ConfigureDirectoryRequest$json = {

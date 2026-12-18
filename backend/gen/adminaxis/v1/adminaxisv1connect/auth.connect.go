@@ -30,6 +30,11 @@ const (
 	AuthServiceLogoutProcedure = "/adminaxis.v1.AuthService/Logout"
 	// AuthServiceWhoAmIProcedure is the procedure name of the AuthService's WhoAmI RPC.
 	AuthServiceWhoAmIProcedure = "/adminaxis.v1.AuthService/WhoAmI"
+	// AuthServiceChangePasswordProcedure is the procedure name of the AuthService's ChangePassword RPC.
+	AuthServiceChangePasswordProcedure = "/adminaxis.v1.AuthService/ChangePassword"
+	// AuthServiceGetPasswordPolicyProcedure is the procedure name of the AuthService's
+	// GetPasswordPolicy RPC.
+	AuthServiceGetPasswordPolicyProcedure = "/adminaxis.v1.AuthService/GetPasswordPolicy"
 )
 
 var (
@@ -55,6 +60,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	authServiceChangePasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("ChangePassword"),
+			Procedure:  AuthServiceChangePasswordProcedure,
+		}
+	})
+	authServiceGetPasswordPolicySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_adminaxis_v1_auth_proto.Services().ByName("AuthService").Methods().ByName("GetPasswordPolicy"),
+			Procedure:        AuthServiceGetPasswordPolicyProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // AuthServiceClient is a client for the adminaxis.v1.AuthService service.
@@ -65,6 +85,14 @@ type AuthServiceClient interface {
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	// WhoAmI returns the user of the current session.
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error)
+	// ChangePassword changes a person's own password; the current one proves
+	// who it is, so no session is needed. Login answers failed_precondition
+	// "password_change_required" for a temporary password: the client asks
+	// for a new one, calls ChangePassword and logs in with it.
+	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
+	// GetPasswordPolicy describes what a new password must meet (AdminAxis
+	// minimum and, in Active Directory, the domain password policy).
+	GetPasswordPolicy(context.Context, *v1.GetPasswordPolicyRequest) (*v1.GetPasswordPolicyResponse, error)
 }
 
 // NewAuthServiceClient constructs a client for the adminaxis.v1.AuthService service. Multiple
@@ -81,6 +109,14 @@ type AuthServiceHandler interface {
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	// WhoAmI returns the user of the current session.
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error)
+	// ChangePassword changes a person's own password; the current one proves
+	// who it is, so no session is needed. Login answers failed_precondition
+	// "password_change_required" for a temporary password: the client asks
+	// for a new one, calls ChangePassword and logs in with it.
+	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
+	// GetPasswordPolicy describes what a new password must meet (AdminAxis
+	// minimum and, in Active Directory, the domain password policy).
+	GetPasswordPolicy(context.Context, *v1.GetPasswordPolicyRequest) (*v1.GetPasswordPolicyResponse, error)
 }
 
 // RegisterAuthServiceHandler registers svc as the adminaxis.v1.AuthService implementation on
@@ -91,6 +127,8 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceLoginSpec(), Handler: adapter.login},
 		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
 		connect.Method{Spec: authServiceWhoAmISpec(), Handler: adapter.whoAmI},
+		connect.Method{Spec: authServiceChangePasswordSpec(), Handler: adapter.changePassword},
+		connect.Method{Spec: authServiceGetPasswordPolicySpec(), Handler: adapter.getPasswordPolicy},
 	)
 }
 
@@ -107,6 +145,14 @@ func (UnimplementedAuthServiceHandler) Logout(context.Context, *v1.LogoutRequest
 
 func (UnimplementedAuthServiceHandler) WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.AuthService.WhoAmI is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.AuthService.ChangePassword is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) GetPasswordPolicy(context.Context, *v1.GetPasswordPolicyRequest) (*v1.GetPasswordPolicyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.AuthService.GetPasswordPolicy is not implemented")
 }
 
 type authServiceClient struct {
@@ -132,6 +178,22 @@ func (c *authServiceClient) Logout(ctx context.Context, req *v1.LogoutRequest) (
 func (c *authServiceClient) WhoAmI(ctx context.Context, req *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error) {
 	var res v1.WhoAmIResponse
 	if err := c.client.CallUnary(ctx, authServiceWhoAmISpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ChangePassword(ctx context.Context, req *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
+	var res v1.ChangePasswordResponse
+	if err := c.client.CallUnary(ctx, authServiceChangePasswordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) GetPasswordPolicy(ctx context.Context, req *v1.GetPasswordPolicyRequest) (*v1.GetPasswordPolicyResponse, error) {
+	var res v1.GetPasswordPolicyResponse
+	if err := c.client.CallUnary(ctx, authServiceGetPasswordPolicySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -169,6 +231,30 @@ func (h authServiceHandler) whoAmI(ctx context.Context, _ connect.Spec, stream c
 		return err
 	}
 	res, err := h.svc.WhoAmI(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) changePassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangePasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangePassword(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) getPasswordPolicy(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetPasswordPolicyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetPasswordPolicy(ctx, &req)
 	if err != nil {
 		return err
 	}

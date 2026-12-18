@@ -274,11 +274,13 @@ class DirectoryCheck extends $pb.GeneratedMessage {
     $core.String? error,
     $core.int? userCount,
     $core.Iterable<$core.String>? roleGroups,
+    $core.bool? writable,
   }) {
     final result = DirectoryCheck._();
     if (error != null) result.error = error;
     if (userCount != null) result.userCount = userCount;
     if (roleGroups != null) result.roleGroups.addAll(roleGroups);
+    if (writable != null) result.writable = writable;
     return result;
   }
 
@@ -298,6 +300,7 @@ class DirectoryCheck extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'error')
     ..aI(2, _omitFieldNames ? '' : 'userCount')
     ..pPS(3, _omitFieldNames ? '' : 'roleGroups')
+    ..aOB(4, _omitFieldNames ? '' : 'writable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -345,6 +348,18 @@ class DirectoryCheck extends $pb.GeneratedMessage {
   /// Groups with the "AA" prefix in the start branch.
   @$pb.TagNumber(3)
   $pb.PbList<$core.String> get roleGroups => $_getList(2);
+
+  /// The service account may create accounts in the start branch (Active
+  /// Directory: delegated with scripts/ad-delegation.ps1). False means
+  /// AdminAxis only reads the directory.
+  @$pb.TagNumber(4)
+  $core.bool get writable => $_getBF(3);
+  @$pb.TagNumber(4)
+  set writable($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWritable() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWritable() => $_clearField(4);
 }
 
 enum ConfigureDirectoryRequest_Source { internal, activeDirectory, notSet }

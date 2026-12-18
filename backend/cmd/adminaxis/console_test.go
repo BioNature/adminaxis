@@ -46,7 +46,7 @@ func TestCompleter(t *testing.T) {
 		{"", "", []string{"db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "roles ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
-		{"users ", "users ", []string{"create ", "list ", "set-roles ", "show "}},
+		{"users ", "users ", []string{"create ", "disable ", "edit ", "enable ", "list ", "ous ", "remove ", "reset-password ", "set-roles ", "show "}},
 		{"users l", "users ", []string{"list "}},
 		{"directory-services setup ", "directory-services setup ", []string{"ad ", "internal "}},
 		{"users create jan --r", "users create jan ", []string{"--role "}},

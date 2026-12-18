@@ -299,6 +299,13 @@ func (d *LDAP) CreateUser(_ context.Context, u User) error {
 }
 
 func (d *LDAP) addUser(conn *ldap.Conn, u User) error {
+	if u.PasswordHash == "" && u.Password != "" {
+		hash, err := hashPassword(u.Password)
+		if err != nil {
+			return err
+		}
+		u.PasswordHash = hash
+	}
 	if u.PasswordHash == "" {
 		return errors.New("ldap: user without password hash")
 	}

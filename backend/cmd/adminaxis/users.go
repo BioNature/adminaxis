@@ -16,7 +16,9 @@ func newUsersCmd() *cobra.Command {
 		Use:   "users",
 		Short: "Zarządzanie użytkownikami",
 	}
-	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersSetRolesCmd())
+	cmd.AddCommand(newUsersListCmd(), newUsersShowCmd(), newUsersCreateCmd(), newUsersEditCmd(),
+		newUsersResetPasswordCmd(), newUsersDisableCmd(true), newUsersDisableCmd(false), newUsersRemoveCmd(),
+		newUsersSetRolesCmd(), newUsersOUsCmd())
 	return cmd
 }
 
@@ -91,6 +93,8 @@ func userState(u *adminaxisv1.User) string {
 	switch {
 	case u.GetDisabled():
 		return "konto wyłączone"
+	case u.GetPasswordMustChange() && (len(u.GetRoles()) > 0):
+		return "może się logować (najpierw zmieni hasło tymczasowe)"
 	case u.GetAccountZero() || len(u.GetRoles()) > 0:
 		return "może się logować"
 	default:
@@ -187,10 +191,12 @@ func newUsersCreateCmd() *cobra.Command {
 	var req adminaxisv1.CreateUserRequest
 	cmd := &cobra.Command{
 		Use:   "create LOGIN",
-		Short: "Zakłada konto w wewnętrznej bazie (tryb 1)",
-		Long: `Zakłada nowe konto w wewnętrznej bazie użytkowników. Hasło jest pobierane
-z terminala (dwa razy, bez wyświetlania) albo z pierwszej linii standardowego
-wejścia.
+		Short: "Zakłada konto (w trybie AD – w domenie)",
+		Long: `Zakłada nowe konto: w trybie 1 w wewnętrznej bazie, w trybie Active
+Directory w domenie (w gałęzi startowej albo w jej jednostce: --ou, lista:
+users ous). Hasło jest pobierane z terminala (dwa razy, bez wyświetlania)
+albo z pierwszej linii standardowego wejścia. Jest tymczasowe: osoba zmieni
+je przy pierwszym logowaniu.
 
 Konto bez roli jest tylko widoczne i nie może logować się do AdminAxis.
 Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
@@ -202,11 +208,11 @@ Przykład: users create jan --given-name Jan --surname Kowalski --title Księgow
   --department Księgowość --mobile "+48 600 100 200" --email jan@firma.pl --role AAUser`,
 		Args: exactArg("login nowego konta", "users create jan --name \"Jan Kowalski\""),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			_, _, userClient, err := loggedInClients()
+			_, ac, userClient, err := loggedInClients()
 			if err != nil {
 				return err
 			}
-			pw, err := readNewPassword(args[0])
+			pw, err := readPolicyPassword(cmd.Context(), ac, args[0])
 			if err != nil {
 				return err
 			}
@@ -216,6 +222,7 @@ Przykład: users create jan --given-name Jan --surname Kowalski --title Księgow
 				return explain(err)
 			}
 			fmt.Printf("Utworzono konto %s, role: %s\n", res.GetUser().GetUsername(), roleLabel(res.GetUser()))
+			fmt.Println("Hasło jest tymczasowe – osoba ustawi własne przy pierwszym logowaniu.")
 			return nil
 		},
 	}
@@ -228,6 +235,7 @@ Przykład: users create jan --given-name Jan --surname Kowalski --title Księgow
 	f.StringVar(&req.Company, "company", "", "firma")
 	f.StringVar(&req.Mobile, "mobile", "", "telefon komórkowy")
 	f.StringVar(&email, "email", "", "adres e-mail")
+	f.StringVar(&req.Container, "ou", "", "jednostka (OU) w gałęzi startowej, np. Biuro/Księgowość (tryb AD; lista: users ous)")
 	f.StringSliceVar(&roles, "role", nil, "rola AdminAxis, np. AAAdmin (można podać kilka)")
 	return cmd
 }

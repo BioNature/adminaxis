@@ -149,8 +149,8 @@ func explain(err error) error {
 				return errors.New("konto jest wyłączone w katalogu użytkowników")
 			case ce.Message() == "account locked":
 				return errors.New("konto jest zablokowane po zbyt wielu błędnych hasłach – spróbuj później albo poproś administratora domeny o odblokowanie")
-			case strings.HasPrefix(ce.Message(), "password must be changed"):
-				return errors.New("hasło trzeba najpierw zmienić w domenie (np. logując się do Windows), potem zaloguj się ponownie")
+			case strings.HasPrefix(ce.Message(), "accounts with role AAAdmin can be changed only"):
+				return errors.New("konta z rolą AAAdmin zmienia tylko SuperAdmin (konto 0, admin)")
 			case ce.Message() == "account has no AdminAxis role":
 				return errors.New("to konto nie ma żadnej roli AdminAxis – nie może się logować (rolę nadaje administrator)")
 			case strings.Contains(ce.Message(), "reserved for SuperAdmin"):
@@ -172,6 +172,8 @@ func explain(err error) error {
 				return errors.New("baza użytkowników jest już skonfigurowana (sprawdź: directory-services status); zmiana trybu to osobna migracja")
 			case strings.Contains(ce.Message(), "managed in the external directory"):
 				return errors.New("konta są zarządzane w katalogu zewnętrznym (AD / OpenLDAP), nie w AdminAxis")
+			case ce.Message() == "password_change_required":
+				return errors.New("hasło jest tymczasowe – zaloguj się w konsoli (login) albo w panelu i ustaw własne")
 			case strings.Contains(ce.Message(), "its roles cannot be changed"):
 				return errors.New("konto 0 ma zawsze wszystkie uprawnienia – jego ról nie można zmieniać")
 			default:
@@ -249,6 +251,24 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^active directory: service account and its password are required$`), `podaj konto serwisowe (--bind-user) i jego hasło`},
 	{regexp.MustCompile(`^active directory: (.*)`), `Active Directory: $1`},
 	{regexp.MustCompile(`^username and password are required$`), `podaj login i hasło`},
+	{regexp.MustCompile(`^account "(.*)" is protected.*`), `konto "$1" jest chronione – AdminAxis nie zmienia konta 0, konta serwisowego ani uprzywilejowanych kont domeny (np. administratorów)`},
+	{regexp.MustCompile(`^account "(.*)" must be disabled before it is deleted$`), `konto "$1" jest włączone – najpierw: users disable $1`},
+	{regexp.MustCompile(`^password does not meet the domain password policy$`), `hasło nie spełnia zasad haseł domeny (długość, złożoność albo było już używane)`},
+	{regexp.MustCompile(`^current password is wrong$`), `obecne hasło jest nieprawidłowe`},
+	{regexp.MustCompile(`^no such organizational unit in the start branch$`), `nie ma takiej jednostki (OU) w gałęzi startowej (lista: users ous)`},
+	{regexp.MustCompile(`^group (.*) does not exist in the directory.*`), `w domenie nie ma grupy $1 – załóż ją w gałęzi startowej (skrypt ad-delegation.ps1 robi to za Ciebie)`},
+	{regexp.MustCompile(`^the service account may not make this change.*`), `konto serwisowe nie ma w domenie prawa do tej zmiany – uruchom na kontrolerze skrypt scripts/ad-delegation.ps1`},
+	{regexp.MustCompile(`^you cannot do this to your own account$`), `tego nie możesz zrobić własnemu kontu`},
+	{regexp.MustCompile(`^account 0 is not changed here.*`), `konta 0 nie zmienia się tutaj (hasło: sudo adminaxis ldap reset-admin-password na serwerze)`},
+	{regexp.MustCompile(`^(.*) has permissions you do not have; .*`), `$1 ma uprawnienia, których sam nie masz – nie możesz zmienić tego konta`},
+	{regexp.MustCompile(`^field "(.*)" cannot be changed.*`), `pola "$1" nie można zmienić`},
+	{regexp.MustCompile(`^display_name cannot be empty$`), `nazwa nie może być pusta`},
+	{regexp.MustCompile(`^username in Active Directory has at most 20 characters$`), `login w Active Directory może mieć najwyżej 20 znaków`},
+	{regexp.MustCompile(`^container is only for Active Directory$`), `--ou działa tylko w trybie Active Directory`},
+	{regexp.MustCompile(`^new password must differ from the current one$`), `nowe hasło musi różnić się od obecnego`},
+	{regexp.MustCompile(`^this password cannot be changed in AdminAxis$`), `tego hasła nie zmienia się w AdminAxis`},
+	{regexp.MustCompile(`^the directory refused the change$`), `katalog odmówił zmiany hasła`},
+	{regexp.MustCompile(`^user directory not configured$`), `baza użytkowników nie jest jeszcze skonfigurowana`},
 }
 
 func translate(msg string) string {
