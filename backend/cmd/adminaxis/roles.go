@@ -242,10 +242,16 @@ Przykład:
 				return explain(err)
 			}
 			fmt.Printf("Utworzono rolę %s, uprawnienia: %s\n", res.GetRole().GetName(), permissionSummary(res.GetRole()))
-			if res.GetRole().GetGroupState() == adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING {
-				fmt.Printf("Osoby są w katalogu zewnętrznym: administrator domeny tworzy w gałęzi startowej\ngrupę %s i dodaje do niej osoby (grupy zagnieżdżone też się liczą).\n", res.GetRole().GetName())
-			} else {
-				fmt.Printf("Nadaj ją osobie: users set-roles LOGIN %s\n", res.GetRole().GetName())
+			r := res.GetRole()
+			switch r.GetGroupState() {
+			case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_MISSING:
+				fmt.Printf("Osoby są w katalogu zewnętrznym: administrator domeny tworzy w gałęzi startowej\ngrupę %s i dodaje do niej osoby (grupy zagnieżdżone też się liczą).\n", r.GetName())
+			case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_EXISTS:
+				fmt.Printf("Grupa %s jest już w katalogu – jej członkowie mają tę rolę od razu (osób: %d).\nKolejne osoby dodaje do grupy administrator domeny.\n", r.GetName(), r.GetMemberCount())
+			case adminaxisv1.RoleGroupState_ROLE_GROUP_STATE_UNKNOWN:
+				fmt.Println("Katalog zewnętrzny nie odpowiada – nie wiadomo, czy grupa roli już istnieje.")
+			default:
+				fmt.Printf("Nadaj ją osobie: users set-roles LOGIN %s\n", r.GetName())
 			}
 			return nil
 		},

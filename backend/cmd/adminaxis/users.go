@@ -25,8 +25,6 @@ func roleLabel(u *adminaxisv1.User) string {
 	switch {
 	case u.GetAccountZero():
 		return "SuperAdmin (konto 0)"
-	case u.GetDisabled():
-		return "– (konto wyłączone)"
 	case len(u.GetRoles()) > 0:
 		return strings.Join(u.GetRoles(), ", ") + undefinedNote(u)
 	default:
@@ -121,11 +119,11 @@ func newUsersShowCmd() *cobra.Command {
 				return explain(err)
 			}
 			u := res.GetUser()
-			fmt.Printf("Login:        %s\n", u.GetUsername())
-			fmt.Printf("Nazwa:        %s\n", u.GetDisplayName())
-			fmt.Printf("E-mail:       %s\n", orDash(nonEmpty(u.GetEmail())))
-			fmt.Printf("Stan:         %s\n", userState(u))
-			fmt.Printf("Role:         %s\n", roleLabel(u))
+			fmt.Printf("Login:         %s\n", u.GetUsername())
+			fmt.Printf("Nazwa:         %s\n", u.GetDisplayName())
+			fmt.Printf("E-mail:        %s\n", orDash(nonEmpty(u.GetEmail())))
+			fmt.Printf("Stan:          %s\n", userState(u))
+			fmt.Printf("Role:          %s\n", roleLabel(u))
 			if g := u.GetUndefinedRoleGroups(); len(g) > 0 {
 				fmt.Printf("Grupy AA… bez definicji roli (nic nie dają): %s\n", strings.Join(g, ", "))
 			}
@@ -133,7 +131,7 @@ func newUsersShowCmd() *cobra.Command {
 				fmt.Printf("Id w katalogu: %s\n", u.GetDirectoryId())
 			}
 			if u.GetCreateTime() != nil {
-				fmt.Printf("Utworzono:    %s\n", u.GetCreateTime().AsTime().Local().Format("2006-01-02 15:04"))
+				fmt.Printf("Utworzono:     %s\n", u.GetCreateTime().AsTime().Local().Format("2006-01-02 15:04"))
 			}
 			// The titles are only for display; the permissions come from the server.
 			var modules []*adminaxisv1.Module
@@ -146,13 +144,13 @@ func newUsersShowCmd() *cobra.Command {
 			}
 			switch {
 			case u.GetAccountZero():
-				fmt.Println("Uprawnienia:  wszystkie oraz operacje zastrzeżone dla SuperAdmina")
+				fmt.Println("Uprawnienia:   wszystkie oraz operacje zastrzeżone dla SuperAdmina")
 				return nil
 			case len(has) == 0:
-				fmt.Println("Uprawnienia:  brak")
+				fmt.Println("Uprawnienia:   brak")
 				return nil
 			case modules == nil:
-				fmt.Printf("Uprawnienia:  %s\n", strings.Join(u.GetPermissions(), ", "))
+				fmt.Printf("Uprawnienia:   %s\n", strings.Join(u.GetPermissions(), ", "))
 				return nil
 			}
 			fmt.Println("Uprawnienia (suma uprawnień ról):")
