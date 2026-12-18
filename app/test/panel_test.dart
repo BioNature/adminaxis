@@ -1,5 +1,6 @@
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:adminaxis_panel/src/accounts_util.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart';
 
@@ -78,5 +79,32 @@ void main() {
       explainMessage('user directory already configured; changing the mode is a migration'),
       startsWith('Baza użytkowników jest już'),
     );
+  });
+
+  test('account management errors in Polish', () {
+    expect(explainMessage('user "jan.nowak" already exists'), 'Konto „jan.nowak” już istnieje – wybierz inny login.');
+    expect(explainMessage('account "jan.nowak" must be disabled before it is deleted'), contains('najpierw je wyłącz'));
+    expect(explainMessage('account "adm.kowalski" is protected: AdminAxis does not change account 0'), contains('chronione'));
+    expect(explainMessage('department must be one line of at most 128 characters'), contains('Dział'));
+  });
+
+  test('login proposed from the name', () {
+    expect(suggestLogin('Łukasz', 'Żółkiewski-Nowak'), 'lukasz.zolkiewski-nowak');
+    expect(suggestLogin(' Anna ', 'Nowak'), 'anna.nowak');
+    expect(suggestLogin('Krzysztof', 'Brzęczyszczykiewicz', activeDirectory: true), 'krzysztof.brzeczyszc');
+    expect(suggestLogin('', 'Kowalski'), 'kowalski');
+    expect(suggestLogin('3M', ''), 'm');
+  });
+
+  test('generated temporary password meets complexity', () {
+    for (var i = 0; i < 200; i++) {
+      final pw = generatePassword();
+      expect(pw.length, 16);
+      expect(RegExp('[A-Z]').hasMatch(pw), isTrue);
+      expect(RegExp('[a-z]').hasMatch(pw), isTrue);
+      expect(RegExp('[0-9]').hasMatch(pw), isTrue);
+      expect(RegExp(r'[^A-Za-z0-9]').hasMatch(pw), isTrue);
+      expect(RegExp('[0O1lI]').hasMatch(pw), isFalse);
+    }
   });
 }

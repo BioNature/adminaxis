@@ -98,6 +98,61 @@ String? _translate(String msg) {
 }
 
 final _messages = <(RegExp, String)>[
+  // Managing accounts (UserService).
+  (RegExp(r'^user "(.*)" already exists$'), r'Konto „$1” już istnieje – wybierz inny login.'),
+  (
+    RegExp(r'^username must start .*'),
+    'Login musi zaczynać się małą literą i zawierać tylko a-z, 0-9, „.”, „_” lub „-” (najwyżej 32 znaki).',
+  ),
+  (
+    RegExp(r'^username in Active Directory has at most 20 characters$'),
+    'Login w Active Directory może mieć najwyżej 20 znaków.',
+  ),
+  (RegExp(r'^username is required$'), 'Podaj login.'),
+  (RegExp(r'^email is not a valid address$'), 'Nieprawidłowy adres e-mail.'),
+  (RegExp(r'^display_name cannot be empty$'), 'Nazwa wyświetlana nie może być pusta.'),
+  (
+    RegExp(r'^account "(.*)" is protected.*'),
+    r'Konto „$1” jest chronione – AdminAxis nie zmienia konta 0, konta serwisowego ani uprzywilejowanych kont domeny (np. administratorów).',
+  ),
+  (
+    RegExp(r'^account "(.*)" must be disabled before it is deleted$'),
+    r'Konto „$1” jest włączone – najpierw je wyłącz.',
+  ),
+  (RegExp(r'^no such organizational unit in the start branch$'), 'Nie ma takiej jednostki (OU) w gałęzi startowej.'),
+  (
+    RegExp(r'^group (.*) does not exist in the directory.*'),
+    r'W domenie nie ma grupy $1 – trzeba ją założyć w gałęzi startowej (robi to skrypt ad-delegation.ps1).',
+  ),
+  (
+    RegExp(r'^department must be one line of at most (\d+) characters$'),
+    r'Dział – najwyżej $1 znaków, w jednej linii.',
+  ),
+  (RegExp(r'^company must be one line of at most (\d+) characters$'), r'Firma – najwyżej $1 znaków, w jednej linii.'),
+  (
+    RegExp(r'^display_name must be one line of at most (\d+) characters$'),
+    r'Nazwa wyświetlana – najwyżej $1 znaków, w jednej linii.',
+  ),
+  (RegExp(r'^email must be one line of at most (\d+) characters$'), r'E-mail – najwyżej $1 znaków.'),
+  (RegExp(r'^you cannot do this to your own account$'), 'Tego nie możesz zrobić własnemu kontu.'),
+  (RegExp(r'^account 0 is not changed here.*'), 'Konta 0 nie zmienia się w panelu.'),
+  (
+    RegExp(r'^accounts with role AAAdmin can be changed only by SuperAdmin.*'),
+    'Konta z rolą AAAdmin zmienia tylko konto 0 (admin).',
+  ),
+  (
+    RegExp(r'^(.*) has permissions you do not have; you cannot change this account$'),
+    r'$1 ma uprawnienia, których nie masz – nie możesz zmieniać tego konta.',
+  ),
+  (
+    RegExp(r'^role AAAdmin can be granted or taken away only by SuperAdmin.*'),
+    'Rolę AAAdmin nadaje i odbiera tylko konto 0 (admin).',
+  ),
+  (
+    RegExp(r'^you may not grant or take away role "(.*)": .*'),
+    r'Nie możesz nadać ani odebrać roli „$1” – ma uprawnienia, których nie masz.',
+  ),
+  (RegExp(r'^unknown role "(.*)".*'), r'Nie ma roli „$1”.'),
   // Connecting Active Directory (DirectoryService.ConfigureDirectory).
   (
     RegExp(r'^active directory test failed: certificate of (.*) was issued by "(.*)", which is not trusted.*'),

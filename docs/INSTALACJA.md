@@ -4,7 +4,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 
 **Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
-> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” oraz „Użytkownicy”: listę kont z nadawaniem ról i wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
+> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” oraz „Użytkownicy”: listę kont z zakładaniem, zmianą danych, hasłem tymczasowym, wyłączaniem i usuwaniem kont oraz nadawaniem ról, a także wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
 
 ---
 

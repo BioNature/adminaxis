@@ -471,3 +471,82 @@ class AaCheck extends StatelessWidget {
     );
   }
 }
+
+/// Choice from a list, drawn like a text field (label, 48 px box, slant cut
+/// on the right) with the options in a menu.
+class AaSelect<T> extends StatelessWidget {
+  const AaSelect({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.help,
+  });
+
+  final String label;
+  final T value;
+
+  /// Value and its text.
+  final List<(T, String)> options;
+  final ValueChanged<T>? onChanged;
+  final String? help;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final text = options.where((o) => o.$1 == value).map((o) => o.$2).firstOrNull ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: AaText.label(p)),
+        const SizedBox(height: 6),
+        PopupMenuButton<T>(
+          enabled: onChanged != null,
+          tooltip: '',
+          onSelected: onChanged,
+          position: PopupMenuPosition.under,
+          color: p.card,
+          itemBuilder: (_) => [
+            for (final o in options)
+              PopupMenuItem<T>(
+                value: o.$1,
+                child: Text(
+                  o.$2,
+                  style: AaText.value(p).copyWith(
+                    fontWeight: o.$1 == value ? FontWeight.w600 : FontWeight.w400,
+                    color: o.$1 == value ? p.acc : p.body,
+                  ),
+                ),
+              ),
+          ],
+          child: ClipPath(
+            clipper: const SlantClipper(cutRight: 13.4),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.only(left: 14, right: 28),
+              decoration: BoxDecoration(
+                color: p.field,
+                border: Border.all(color: AaPalette.fieldOutline),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: AaText.value(p).copyWith(color: p.ftext),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  LineIconView(LineIcon.chevronDown, size: 18, color: p.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (help != null) ...[const SizedBox(height: 6), Text(help!, style: AaText.label(p).copyWith(fontSize: 12))],
+      ],
+    );
+  }
+}

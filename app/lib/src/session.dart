@@ -9,6 +9,11 @@ class Perm {
   static const usersView = 'users.view';
   static const usersSetRoles = 'users.set_roles';
   static const rolesView = 'roles.view';
+  static const usersCreate = 'users.create';
+  static const usersEdit = 'users.edit';
+  static const usersResetPassword = 'users.reset_password';
+  static const usersDisable = 'users.disable';
+  static const usersDelete = 'users.delete';
 }
 
 /// The person logged in: their account and what they may do.

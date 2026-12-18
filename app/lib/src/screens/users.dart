@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../gen/adminaxis/v1/directory.pb.dart';
 import '../../gen/adminaxis/v1/role.pb.dart';
 import '../../gen/adminaxis/v1/user.pb.dart';
+import '../accounts_util.dart';
 import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -10,6 +11,7 @@ import '../widgets/brand.dart';
 import '../widgets/chrome.dart';
 import '../widgets/controls.dart';
 import '../widgets/icons.dart';
+import 'account_forms.dart';
 import 'directory.dart';
 
 /// "Użytkownicy": the accounts with their roles (users.view; roles are
@@ -64,7 +66,10 @@ class _UsersScreenState extends State<UsersScreen> {
     final configured = mode != null && mode != DirectoryMode.DIRECTORY_MODE_UNSPECIFIED;
     final tabs = <(String, Widget Function())>[
       if (configured && (_zero || widget.me.may(Perm.usersView)))
-        ('Konta', () => _AccountsTab(api: widget.api, me: widget.me, onSessionExpired: widget.onSessionExpired)),
+        (
+          'Konta',
+          () => _AccountsTab(api: widget.api, me: widget.me, mode: mode, onSessionExpired: widget.onSessionExpired),
+        ),
       if (_zero)
         (
           'Źródło kont',
@@ -139,7 +144,11 @@ class _UsersScreenState extends State<UsersScreen> {
 
 /// The list of accounts and, for the chosen one, its details and roles.
 class _AccountsTab extends StatefulWidget {
-  const _AccountsTab({required this.api, required this.me, required this.onSessionExpired});
+  const _AccountsTab({required this.api, required this.me, required this.mode, required this.onSessionExpired});
+
+  /// The directory mode: accounts can be changed here only in the internal
+  /// directory and in Active Directory.
+  final DirectoryMode mode;
 
   final Api api;
   final Me me;
@@ -155,6 +164,8 @@ class _AccountsTabState extends State<_AccountsTab> {
   bool _loading = true, _unavailable = false;
   String? _error;
   String? _selected; // username
+  bool _creating = false;
+  String? _notice; // after creating or deleting an account
   final _search = TextEditingController();
   final _detailKey = GlobalKey();
 
@@ -205,8 +216,57 @@ class _AccountsTabState extends State<_AccountsTab> {
     });
   }
 
+  bool get _managedHere =>
+      widget.mode == DirectoryMode.DIRECTORY_MODE_INTERNAL ||
+      widget.mode == DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY;
+
+  bool get _mayCreate => _managedHere && (widget.me.user.accountZero || widget.me.may(Perm.usersCreate));
+
+  void _created(User u, String note) {
+    setState(() {
+      _users = [..._users, u]
+        ..sort((a, b) {
+          if (a.accountZero != b.accountZero) return a.accountZero ? -1 : 1;
+          return a.username.compareTo(b.username);
+        });
+      _creating = false;
+      _selected = u.username;
+      _notice = note;
+    });
+  }
+
+  void _deleted(String username) {
+    setState(() {
+      _users = [
+        for (final x in _users)
+          if (x.username != username) x,
+      ];
+      _selected = null;
+      _notice = 'Usunięto konto $username.';
+    });
+  }
+
+  void _startCreating() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _creating = true;
+      _selected = null;
+      _notice = null;
+    });
+    _showDetail();
+  }
+
   void _select(String username) {
-    setState(() => _selected = username);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _selected = username;
+      _creating = false;
+      _notice = null;
+    });
+    _showDetail();
+  }
+
+  void _showDetail() {
     // Narrow screens show the details above the list: bring them into view.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _detailKey.currentContext;
@@ -257,6 +317,10 @@ class _AccountsTabState extends State<_AccountsTab> {
                 ),
               ),
               const SizedBox(width: 12),
+              if (_mayCreate) ...[
+                AaButton(label: 'Nowe konto', onPressed: _creating ? null : _startCreating),
+                const SizedBox(width: 8),
+              ],
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: AaIconButton(
@@ -270,6 +334,7 @@ class _AccountsTabState extends State<_AccountsTab> {
             ],
           ),
           const SizedBox(height: 16),
+          if (_notice != null) ...[SelectionArea(child: AaSuccess(_notice!)), const SizedBox(height: 12)],
           if (_unavailable) ...[
             const AaError('Katalog użytkowników nie odpowiada – na liście jest tylko konto 0. Sprawdź „Źródło kont”.'),
             const SizedBox(height: 12),
@@ -298,7 +363,17 @@ class _AccountsTabState extends State<_AccountsTab> {
       ),
     );
 
-    final detail = sel == null
+    final detail = _creating
+        ? NewUserPanel(
+            api: widget.api,
+            me: widget.me,
+            roles: _roles,
+            activeDirectory: widget.mode == DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY,
+            onSessionExpired: widget.onSessionExpired,
+            onCreated: _created,
+            onCancel: () => setState(() => _creating = false),
+          )
+        : sel == null
         ? null
         : _UserDetail(
             key: ValueKey(sel.username),
@@ -306,8 +381,10 @@ class _AccountsTabState extends State<_AccountsTab> {
             me: widget.me,
             user: sel,
             roles: _roles,
+            managedHere: _managedHere,
             onSessionExpired: widget.onSessionExpired,
             onUpdated: _updated,
+            onDeleted: _deleted,
             onClose: () => setState(() => _selected = null),
           );
 
@@ -481,8 +558,10 @@ class _UserDetail extends StatefulWidget {
     required this.me,
     required this.user,
     required this.roles,
+    required this.managedHere,
     required this.onSessionExpired,
     required this.onUpdated,
+    required this.onDeleted,
     required this.onClose,
   });
 
@@ -490,8 +569,10 @@ class _UserDetail extends StatefulWidget {
   final Me me;
   final User user;
   final List<Role>? roles;
+  final bool managedHere;
   final VoidCallback onSessionExpired;
   final ValueChanged<User> onUpdated;
+  final ValueChanged<String> onDeleted;
   final VoidCallback onClose;
 
   @override
@@ -502,6 +583,7 @@ class _UserDetailState extends State<_UserDetail> {
   late Set<String> _chosen = {...widget.user.roles};
   bool _saving = false;
   String? _error, _ok;
+  _Action _action = _Action.none;
 
   @override
   void didUpdateWidget(_UserDetail old) {
@@ -512,17 +594,6 @@ class _UserDetailState extends State<_UserDetail> {
   bool get _changed {
     final now = {...widget.user.roles};
     return now.length != _chosen.length || !now.containsAll(_chosen);
-  }
-
-  /// Why the caller may not give or take away role r (null: they may).
-  /// The same rule as the server's (rbac.Access.MayGrant).
-  String? _cannotGrant(Role r) {
-    if (widget.me.user.accountZero) return null;
-    if (r.name.toLowerCase() == 'aaadmin' || r.allPermissions) {
-      return 'nadaje i odbiera tylko konto 0 (admin)';
-    }
-    if (!r.permissions.every(widget.me.may)) return 'ma uprawnienia, których nie masz';
-    return null;
   }
 
   Future<void> _save() async {
@@ -567,6 +638,7 @@ class _UserDetailState extends State<_UserDetail> {
     ];
     final pills = _statePills(u, p);
     final mayEdit = widget.me.user.accountZero || widget.me.may(Perm.usersSetRoles);
+    final editing = _action == _Action.edit;
 
     return Panel(
       title: u.displayName.isEmpty ? u.username : u.displayName,
@@ -574,8 +646,24 @@ class _UserDetailState extends State<_UserDetail> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (pills.isNotEmpty) ...[Wrap(spacing: 6, runSpacing: 4, children: pills), const SizedBox(height: 14)],
-          for (final (k, v) in rows)
-            if (v.isNotEmpty) _Field(k, v),
+          if (editing)
+            EditUserForm(
+              api: widget.api,
+              user: u,
+              onSessionExpired: widget.onSessionExpired,
+              onSaved: (nu) {
+                setState(() {
+                  _action = _Action.none;
+                  _error = null;
+                  _ok = 'Zapisano dane.';
+                });
+                widget.onUpdated(nu);
+              },
+              onCancel: () => setState(() => _action = _Action.none),
+            )
+          else
+            for (final (k, v) in rows)
+              if (v.isNotEmpty) _Field(k, v),
           const SizedBox(height: 12),
           Text(
             'Role',
@@ -583,26 +671,195 @@ class _UserDetailState extends State<_UserDetail> {
           ),
           const SizedBox(height: 8),
           ..._roles(p, mayEdit),
+          ..._accountActions(p),
           if (_error != null) ...[const SizedBox(height: 12), AaError(_error!)],
-          if (_ok != null) ...[const SizedBox(height: 12), AaSuccess(_ok!)],
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              if (mayEdit && !u.accountZero && widget.roles != null)
-                AaButton(
-                  label: 'Zapisz role',
-                  busyLabel: 'Zapisywanie…',
-                  busy: _saving,
-                  onPressed: _changed && !_saving ? _save : null,
-                ),
-              AaButton(label: 'Zamknij', kind: AaButtonKind.secondary, onPressed: widget.onClose),
-            ],
-          ),
+          if (_ok != null) ...[const SizedBox(height: 12), SelectionArea(child: AaSuccess(_ok!))],
+          if (_action == _Action.none) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                if (mayEdit && !u.accountZero && widget.roles != null)
+                  AaButton(
+                    label: 'Zapisz role',
+                    busyLabel: 'Zapisywanie…',
+                    busy: _saving,
+                    onPressed: _changed && !_saving ? _save : null,
+                  ),
+                AaButton(label: 'Zamknij', kind: AaButtonKind.secondary, onPressed: widget.onClose),
+              ],
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  bool _may(String perm) => widget.me.user.accountZero || widget.me.may(perm);
+
+  /// Change data, temporary password, disable or enable, delete: what the
+  /// person logged in may do to this account (the server checks it again).
+  List<Widget> _accountActions(AaPalette p) {
+    final u = widget.user;
+    if (!widget.managedHere || u.accountZero) return const [];
+    final edit = _may(Perm.usersEdit), reset = _may(Perm.usersResetPassword);
+    final disable = _may(Perm.usersDisable), delete = _may(Perm.usersDelete);
+    if (!edit && !reset && !disable && !delete) return const [];
+    final whyData = cannotChange(widget.me, u, selfAllowed: true);
+    final why = cannotChange(widget.me, u);
+    final busy = _saving || _action != _Action.none;
+
+    void start(_Action a) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        _action = a;
+        _error = _ok = null;
+      });
+    }
+
+    final out = <Widget>[
+      const SizedBox(height: 20),
+      Text(
+        'Konto',
+        style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          if (edit)
+            AaButton(
+              label: 'Zmień dane',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: busy || whyData != null ? null : () => start(_Action.edit),
+            ),
+          if (reset)
+            AaButton(
+              label: 'Hasło tymczasowe',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: busy || why != null ? null : () => start(_Action.reset),
+            ),
+          if (disable)
+            AaButton(
+              label: u.disabled ? 'Włącz' : 'Wyłącz',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: busy || why != null ? null : () => u.disabled ? _setDisabled(false) : start(_Action.disable),
+            ),
+          if (delete)
+            AaButton(
+              label: 'Usuń',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: busy || why != null || !u.disabled ? null : () => start(_Action.delete),
+            ),
+        ],
+      ),
+    ];
+    final notes = [
+      if (why != null && (reset || disable || delete || (edit && whyData != null))) whyData ?? why,
+      if (why == null && delete && !u.disabled) 'usunąć można tylko wyłączone konto',
+    ];
+    if (notes.isNotEmpty) {
+      out.add(const SizedBox(height: 8));
+      out.add(Text(notes.join(' · '), style: AaText.label(p)));
+    }
+    switch (_action) {
+      case _Action.reset:
+        out.add(const SizedBox(height: 12));
+        out.add(
+          ResetPasswordForm(
+            api: widget.api,
+            user: u,
+            onSessionExpired: widget.onSessionExpired,
+            onDone: (note) {
+              setState(() {
+                _action = _Action.none;
+                _ok = note;
+              });
+              _refresh();
+            },
+            onCancel: () => setState(() => _action = _Action.none),
+          ),
+        );
+      case _Action.disable:
+        out.add(const SizedBox(height: 12));
+        out.add(
+          _Confirm(
+            text:
+                'Wyłączyć konto ${u.username}? Ta osoba nie zaloguje się ani do AdminAxis, ani do domeny. '
+                'Konto można potem włączyć z powrotem.',
+            label: 'Wyłącz konto',
+            busy: _saving,
+            onConfirm: () => _setDisabled(true),
+            onCancel: () => setState(() => _action = _Action.none),
+          ),
+        );
+      case _Action.delete:
+        out.add(const SizedBox(height: 12));
+        out.add(
+          _Confirm(
+            text: 'Usunąć konto ${u.username} z katalogu? Tego nie da się cofnąć.',
+            label: 'Usuń na stałe',
+            danger: true,
+            busy: _saving,
+            onConfirm: _delete,
+            onCancel: () => setState(() => _action = _Action.none),
+          ),
+        );
+      case _Action.none || _Action.edit:
+        break;
+    }
+    return out;
+  }
+
+  Future<void> _run(Future<void> Function() call) async {
+    setState(() {
+      _saving = true;
+      _error = _ok = null;
+    });
+    try {
+      await call();
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = explain(e);
+      });
+    }
+  }
+
+  Future<void> _setDisabled(bool disabled) => _run(() async {
+    final name = widget.user.username;
+    final u = disabled
+        ? (await widget.api.users.disableUser(DisableUserRequest(username: name))).user
+        : (await widget.api.users.enableUser(EnableUserRequest(username: name))).user;
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _action = _Action.none;
+      _ok = disabled ? 'Wyłączono konto.' : 'Włączono konto.';
+    });
+    widget.onUpdated(u);
+  });
+
+  Future<void> _delete() => _run(() async {
+    final name = widget.user.username;
+    await widget.api.users.deleteUser(DeleteUserRequest(username: name));
+    widget.onDeleted(name);
+  });
+
+  /// Reads the account again (e.g. "hasło tymczasowe" after a reset).
+  Future<void> _refresh() async {
+    try {
+      final res = await widget.api.users.getUser(GetUserRequest(username: widget.user.username));
+      if (mounted) widget.onUpdated(res.user);
+    } catch (_) {}
   }
 
   List<Widget> _roles(AaPalette p, bool mayEdit) {
@@ -631,7 +888,7 @@ class _UserDetailState extends State<_UserDetail> {
       }
     } else {
       for (final r in roles.where((r) => r.name != 'SuperAdmin')) {
-        final why = _cannotGrant(r);
+        final why = cannotGrant(widget.me, r);
         final has = _chosen.contains(r.name);
         final notes = [
           if (r.description.isNotEmpty) r.description,
@@ -701,4 +958,59 @@ class _Field extends StatelessWidget {
 String _date(DateTime d) {
   String two(int v) => v.toString().padLeft(2, '0');
   return '${two(d.day)}.${two(d.month)}.${d.year}';
+}
+
+enum _Action { none, edit, reset, disable, delete }
+
+/// A question before an operation: the text, the confirming button and
+/// "Anuluj".
+class _Confirm extends StatelessWidget {
+  const _Confirm({
+    required this.text,
+    required this.label,
+    required this.busy,
+    required this.onConfirm,
+    required this.onCancel,
+    this.danger = false,
+  });
+
+  final String text, label;
+  final bool busy, danger;
+  final VoidCallback onConfirm, onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final color = danger ? AaPalette.err : AaPalette.warning;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        border: Border(left: BorderSide(color: color, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text, style: AaText.body(p)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              AaButton(
+                label: label,
+
+                compact: true,
+                busy: busy,
+                busyLabel: 'Chwileczkę…',
+                onPressed: busy ? null : onConfirm,
+              ),
+              AaButton(label: 'Anuluj', kind: AaButtonKind.secondary, compact: true, onPressed: busy ? null : onCancel),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
