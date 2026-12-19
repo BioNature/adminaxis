@@ -43,4 +43,13 @@ abstract final class DirectoryService {
     adminaxisv1directory.UpdateLoginPatternRequest.new,
     adminaxisv1directory.UpdateLoginPatternResponse.new,
   );
+
+  /// UpdateEmailPattern sets whether e-mail addresses of new accounts are
+  /// made automatically (CreateUser without email). SuperAdmin only.
+  static const updateEmailPattern = connect.Spec(
+    '/$name/UpdateEmailPattern',
+    connect.StreamType.unary,
+    adminaxisv1directory.UpdateEmailPatternRequest.new,
+    adminaxisv1directory.UpdateEmailPatternResponse.new,
+  );
 }

@@ -23,10 +23,19 @@ class AaField extends StatelessWidget {
     this.maxLength,
     this.enabled = true,
     this.help,
+    this.hint,
+    this.error = false,
   });
 
   /// Short hint under the field, e.g. an example value.
   final String? help;
+
+  /// Grey text in the empty field: what is used when it stays empty (e.g.
+  /// a value AdminAxis fills in itself).
+  final String? hint;
+
+  /// The field must be filled in (or corrected): red outline.
+  final bool error;
 
   final String label;
   final TextEditingController controller;
@@ -56,12 +65,14 @@ class AaField extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AaPalette.fieldOutline, AaPalette.fieldOutline, p.field],
+                  colors: error
+                      ? const [AaPalette.err, AaPalette.err, AaPalette.err]
+                      : [AaPalette.fieldOutline, AaPalette.fieldOutline, p.field],
                   stops: const [0, 0.62, 1],
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(1, 1, 0, 1),
+                padding: error ? const EdgeInsets.fromLTRB(1.5, 1.5, 0, 1.5) : const EdgeInsets.fromLTRB(1, 1, 0, 1),
                 child: ClipPath(
                   clipper: const SlantClipper(cutRight: 13.4),
                   child: ColoredBox(
@@ -87,6 +98,12 @@ class AaField extends StatelessWidget {
                           decoration: InputDecoration(
                             isCollapsed: true,
                             border: InputBorder.none,
+                            hintText: hint,
+                            hintStyle: const TextStyle(
+                              fontFamily: bodyFont,
+                              fontSize: 15,
+                              color: AaPalette.placeholder,
+                            ),
                             contentPadding: const EdgeInsets.fromLTRB(13, 0, 28, 0),
                           ),
                         ),

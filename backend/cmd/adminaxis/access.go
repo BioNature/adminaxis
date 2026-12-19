@@ -58,6 +58,7 @@ var commandAccess = map[string]string{
 	"directory-services setup internal": "super",
 	"directory-services setup ad":       "super",
 	"directory-services login-pattern":  "super",
+	"directory-services email-pattern":  "super",
 
 	"ldap status":               "perm:system.view|root",
 	"ldap logs":                 "perm:system.view|root",

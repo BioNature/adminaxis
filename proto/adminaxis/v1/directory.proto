@@ -24,6 +24,9 @@ service DirectoryService {
   // name (UserService.ProposeUsername). SuperAdmin only. With validate_only
   // nothing is saved: the answer only shows examples.
   rpc UpdateLoginPattern(UpdateLoginPatternRequest) returns (UpdateLoginPatternResponse);
+  // UpdateEmailPattern sets whether e-mail addresses of new accounts are
+  // made automatically (CreateUser without email). SuperAdmin only.
+  rpc UpdateEmailPattern(UpdateEmailPatternRequest) returns (UpdateEmailPatternResponse);
 }
 
 // DirectoryMode is the source of user accounts. Account 0 always lives in
@@ -51,6 +54,8 @@ message DirectorySettings {
   ActiveDirectory active_directory = 4;
   // How logins of new accounts are made (the default until it is set).
   LoginPattern login_pattern = 5;
+  // How e-mail addresses of new accounts are made (none until it is set).
+  EmailPattern email_pattern = 6;
 }
 
 message GetDirectorySettingsRequest {
@@ -180,4 +185,29 @@ message UpdateLoginPatternRequest {
 message UpdateLoginPatternResponse {
   DirectorySettings settings = 1;
   repeated LoginExample examples = 2;
+}
+
+
+// EmailScheme is how an e-mail address is made for a new account.
+enum EmailScheme {
+  // Not made automatically: the address is typed in.
+  EMAIL_SCHEME_UNSPECIFIED = 0;
+  // login@domain, e.g. jan.kowalski@firma.pl.
+  EMAIL_SCHEME_LOGIN_AT_DOMAIN = 1;
+}
+
+// EmailPattern makes e-mail addresses of new accounts.
+message EmailPattern {
+  EmailScheme scheme = 1;
+  // The domain after "@", e.g. firma.pl. Empty when saving with a scheme:
+  // the Active Directory domain (from the start branch).
+  string domain = 2;
+}
+
+message UpdateEmailPatternRequest {
+  EmailPattern email_pattern = 1;
+}
+
+message UpdateEmailPatternResponse {
+  DirectorySettings settings = 1;
 }

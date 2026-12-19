@@ -67,4 +67,32 @@ func TestLoginPatternAndProposal(t *testing.T) {
 	activate(t, ts, "ewa", "ewa-temporary-12", "ewa-password-123")
 	_, err = directoryClient(ts, login(t, ts, "ewa", "ewa-password-123")).UpdateLoginPattern(t.Context(), &adminaxisv1.UpdateLoginPatternRequest{LoginPattern: pattern})
 	wantCode(t, err, connect.CodePermissionDenied)
+
+	// E-mail addresses made automatically: login@domain.
+	_, err = dirs.UpdateEmailPattern(t.Context(), &adminaxisv1.UpdateEmailPatternRequest{
+		EmailPattern: &adminaxisv1.EmailPattern{Scheme: adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN},
+	})
+	wantCode(t, err, connect.CodeInvalidArgument) // mode 1: no AD domain to take
+	_, err = dirs.UpdateEmailPattern(t.Context(), &adminaxisv1.UpdateEmailPatternRequest{
+		EmailPattern: &adminaxisv1.EmailPattern{Scheme: adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN, Domain: "not a domain"},
+	})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	ep, err := dirs.UpdateEmailPattern(t.Context(), &adminaxisv1.UpdateEmailPatternRequest{
+		EmailPattern: &adminaxisv1.EmailPattern{Scheme: adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN, Domain: "@Firma.PL"},
+	})
+	if err != nil || ep.GetSettings().GetEmailPattern().GetDomain() != "firma.pl" {
+		t.Fatalf("UpdateEmailPattern = %v, %v", ep, err)
+	}
+	ola, err := users.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{
+		Username: "ola.nowak", Password: "ola-temporary-12", GivenName: "Ola", Surname: "Nowak",
+	})
+	if err != nil || ola.GetUser().GetEmail() != "ola.nowak@firma.pl" || ola.GetUser().GetDisplayName() != "Ola Nowak" {
+		t.Fatalf("CreateUser without e-mail = %v, %v", ola, err)
+	}
+	if _, err := dirs.UpdateEmailPattern(t.Context(), &adminaxisv1.UpdateEmailPatternRequest{EmailPattern: &adminaxisv1.EmailPattern{}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = users.CreateUser(t.Context(), &adminaxisv1.CreateUserRequest{Username: "iza", Password: "iza-temporary-12", GivenName: "Iza", Surname: "Lis"})
+	wantCode(t, err, connect.CodeInvalidArgument)
 }
+

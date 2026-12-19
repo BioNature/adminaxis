@@ -99,6 +99,10 @@ String? _translate(String msg) {
 
 final _messages = <(RegExp, String)>[
   // Managing accounts (UserService).
+  (
+    RegExp(r'^e-mail domain is not a valid domain name.*'),
+    'Domena adresów e-mail musi być nazwą domeny, np. firma.pl.',
+  ),
   (RegExp(r'^given_name, surname and email are required$'), 'Imię, nazwisko i e-mail są obowiązkowe.'),
   (
     RegExp(r'^the name has no letters to make a login of$'),

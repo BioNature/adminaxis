@@ -608,7 +608,9 @@ class CreateUserRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDisplayName() => $_clearField(2);
 
-  /// Required, as are given_name and surname.
+  /// Required, as are given_name and surname – unless e-mail addresses are
+  /// made automatically (DirectorySettings.email_pattern): then empty means
+  /// the made one, e.g. login@domain.
   @$pb.TagNumber(3)
   $core.String get email => $_getSZ(2);
   @$pb.TagNumber(3)

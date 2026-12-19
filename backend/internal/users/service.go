@@ -201,10 +201,14 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			"username must start with a lowercase letter and contain only a-z, 0-9, '.', '_' or '-' (max 32 characters)")
 	}
-	if strings.TrimSpace(req.GetGivenName()) == "" || strings.TrimSpace(req.GetSurname()) == "" || strings.TrimSpace(req.GetEmail()) == "" {
+	email := strings.TrimSpace(req.GetEmail())
+	if email == "" {
+		email = s.settings.Get().Email(req.GetUsername()) // made automatically, when set
+	}
+	if strings.TrimSpace(req.GetGivenName()) == "" || strings.TrimSpace(req.GetSurname()) == "" || email == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "given_name, surname and email are required")
 	}
-	if _, err := mail.ParseAddress(strings.TrimSpace(req.GetEmail())); err != nil {
+	if _, err := mail.ParseAddress(email); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "email is not a valid address")
 	}
 	if err := checkFields(map[string]string{
@@ -231,7 +235,7 @@ func (s *Service) CreateUser(ctx context.Context, req *adminaxisv1.CreateUserReq
 	u := directory.User{
 		Username:    req.GetUsername(),
 		DisplayName: display,
-		Email:       strings.TrimSpace(req.GetEmail()),
+		Email:       email,
 		GivenName:   strings.TrimSpace(req.GetGivenName()),
 		Surname:     strings.TrimSpace(req.GetSurname()),
 		Mobile:      strings.TrimSpace(req.GetMobile()),

@@ -50,6 +50,20 @@ final $typed_data.Uint8List loginOrderDescriptor = $convert.base64Decode(
     'CgpMb2dpbk9yZGVyEhsKF0xPR0lOX09SREVSX1VOU1BFQ0lGSUVEEAASIAocTE9HSU5fT1JERV'
     'JfR0lWRU5fTkFNRV9GSVJTVBABEh0KGUxPR0lOX09SREVSX1NVUk5BTUVfRklSU1QQAg==');
 
+@$core.Deprecated('Use emailSchemeDescriptor instead')
+const EmailScheme$json = {
+  '1': 'EmailScheme',
+  '2': [
+    {'1': 'EMAIL_SCHEME_UNSPECIFIED', '2': 0},
+    {'1': 'EMAIL_SCHEME_LOGIN_AT_DOMAIN', '2': 1},
+  ],
+};
+
+/// Descriptor for `EmailScheme`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List emailSchemeDescriptor = $convert.base64Decode(
+    'CgtFbWFpbFNjaGVtZRIcChhFTUFJTF9TQ0hFTUVfVU5TUEVDSUZJRUQQABIgChxFTUFJTF9TQ0'
+    'hFTUVfTE9HSU5fQVRfRE9NQUlOEAE=');
+
 @$core.Deprecated('Use directorySettingsDescriptor instead')
 const DirectorySettings$json = {
   '1': 'DirectorySettings',
@@ -87,6 +101,14 @@ const DirectorySettings$json = {
       '6': '.adminaxis.v1.LoginPattern',
       '10': 'loginPattern'
     },
+    {
+      '1': 'email_pattern',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.EmailPattern',
+      '10': 'emailPattern'
+    },
   ],
 };
 
@@ -97,7 +119,8 @@ final $typed_data.Uint8List directorySettingsDescriptor = $convert.base64Decode(
     'VGltZXN0YW1wUg1jb25maWd1cmVUaW1lEicKD2F2YWlsYWJsZV9yb2xlcxgDIAMoCVIOYXZhaW'
     'xhYmxlUm9sZXMSSAoQYWN0aXZlX2RpcmVjdG9yeRgEIAEoCzIdLmFkbWluYXhpcy52MS5BY3Rp'
     'dmVEaXJlY3RvcnlSD2FjdGl2ZURpcmVjdG9yeRI/Cg1sb2dpbl9wYXR0ZXJuGAUgASgLMhouYW'
-    'RtaW5heGlzLnYxLkxvZ2luUGF0dGVyblIMbG9naW5QYXR0ZXJu');
+    'RtaW5heGlzLnYxLkxvZ2luUGF0dGVyblIMbG9naW5QYXR0ZXJuEj8KDWVtYWlsX3BhdHRlcm4Y'
+    'BiABKAsyGi5hZG1pbmF4aXMudjEuRW1haWxQYXR0ZXJuUgxlbWFpbFBhdHRlcm4=');
 
 @$core.Deprecated('Use getDirectorySettingsRequestDescriptor instead')
 const GetDirectorySettingsRequest$json = {
@@ -367,6 +390,69 @@ final $typed_data.Uint8List updateLoginPatternResponseDescriptor =
         'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3MSNgoIZXhhbXBsZXMYAiADKAsyGi5h'
         'ZG1pbmF4aXMudjEuTG9naW5FeGFtcGxlUghleGFtcGxlcw==');
 
+@$core.Deprecated('Use emailPatternDescriptor instead')
+const EmailPattern$json = {
+  '1': 'EmailPattern',
+  '2': [
+    {
+      '1': 'scheme',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.adminaxis.v1.EmailScheme',
+      '10': 'scheme'
+    },
+    {'1': 'domain', '3': 2, '4': 1, '5': 9, '10': 'domain'},
+  ],
+};
+
+/// Descriptor for `EmailPattern`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List emailPatternDescriptor = $convert.base64Decode(
+    'CgxFbWFpbFBhdHRlcm4SMQoGc2NoZW1lGAEgASgOMhkuYWRtaW5heGlzLnYxLkVtYWlsU2NoZW'
+    '1lUgZzY2hlbWUSFgoGZG9tYWluGAIgASgJUgZkb21haW4=');
+
+@$core.Deprecated('Use updateEmailPatternRequestDescriptor instead')
+const UpdateEmailPatternRequest$json = {
+  '1': 'UpdateEmailPatternRequest',
+  '2': [
+    {
+      '1': 'email_pattern',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.EmailPattern',
+      '10': 'emailPattern'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateEmailPatternRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateEmailPatternRequestDescriptor =
+    $convert.base64Decode(
+        'ChlVcGRhdGVFbWFpbFBhdHRlcm5SZXF1ZXN0Ej8KDWVtYWlsX3BhdHRlcm4YASABKAsyGi5hZG'
+        '1pbmF4aXMudjEuRW1haWxQYXR0ZXJuUgxlbWFpbFBhdHRlcm4=');
+
+@$core.Deprecated('Use updateEmailPatternResponseDescriptor instead')
+const UpdateEmailPatternResponse$json = {
+  '1': 'UpdateEmailPatternResponse',
+  '2': [
+    {
+      '1': 'settings',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.adminaxis.v1.DirectorySettings',
+      '10': 'settings'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateEmailPatternResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateEmailPatternResponseDescriptor =
+    $convert.base64Decode(
+        'ChpVcGRhdGVFbWFpbFBhdHRlcm5SZXNwb25zZRI7CghzZXR0aW5ncxgBIAEoCzIfLmFkbWluYX'
+        'hpcy52MS5EaXJlY3RvcnlTZXR0aW5nc1IIc2V0dGluZ3M=');
+
 const $core.Map<$core.String, $core.dynamic> DirectoryServiceBase$json = {
   '1': 'DirectoryService',
   '2': [
@@ -386,6 +472,11 @@ const $core.Map<$core.String, $core.dynamic> DirectoryServiceBase$json = {
       '2': '.adminaxis.v1.UpdateLoginPatternRequest',
       '3': '.adminaxis.v1.UpdateLoginPatternResponse'
     },
+    {
+      '1': 'UpdateEmailPattern',
+      '2': '.adminaxis.v1.UpdateEmailPatternRequest',
+      '3': '.adminaxis.v1.UpdateEmailPatternResponse'
+    },
   ],
 };
 
@@ -399,6 +490,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.adminaxis.v1.ActiveDirectory': ActiveDirectory$json,
   '.adminaxis.v1.LoginPattern': LoginPattern$json,
+  '.adminaxis.v1.EmailPattern': EmailPattern$json,
   '.adminaxis.v1.DirectoryCheck': DirectoryCheck$json,
   '.adminaxis.v1.ConfigureDirectoryRequest': ConfigureDirectoryRequest$json,
   '.adminaxis.v1.InternalDirectory': InternalDirectory$json,
@@ -406,6 +498,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.adminaxis.v1.UpdateLoginPatternRequest': UpdateLoginPatternRequest$json,
   '.adminaxis.v1.UpdateLoginPatternResponse': UpdateLoginPatternResponse$json,
   '.adminaxis.v1.LoginExample': LoginExample$json,
+  '.adminaxis.v1.UpdateEmailPatternRequest': UpdateEmailPatternRequest$json,
+  '.adminaxis.v1.UpdateEmailPatternResponse': UpdateEmailPatternResponse$json,
 };
 
 /// Descriptor for `DirectoryService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -416,4 +510,6 @@ final $typed_data.Uint8List directoryServiceDescriptor = $convert.base64Decode(
     'lzLnYxLkNvbmZpZ3VyZURpcmVjdG9yeVJlcXVlc3QaKC5hZG1pbmF4aXMudjEuQ29uZmlndXJl'
     'RGlyZWN0b3J5UmVzcG9uc2USZwoSVXBkYXRlTG9naW5QYXR0ZXJuEicuYWRtaW5heGlzLnYxLl'
     'VwZGF0ZUxvZ2luUGF0dGVyblJlcXVlc3QaKC5hZG1pbmF4aXMudjEuVXBkYXRlTG9naW5QYXR0'
-    'ZXJuUmVzcG9uc2U=');
+    'ZXJuUmVzcG9uc2USZwoSVXBkYXRlRW1haWxQYXR0ZXJuEicuYWRtaW5heGlzLnYxLlVwZGF0ZU'
+    'VtYWlsUGF0dGVyblJlcXVlc3QaKC5hZG1pbmF4aXMudjEuVXBkYXRlRW1haWxQYXR0ZXJuUmVz'
+    'cG9uc2U=');

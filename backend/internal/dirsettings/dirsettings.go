@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,6 +41,47 @@ type Settings struct {
 	// LoginPattern is how logins of new accounts are made; nil – the
 	// default (loginpattern.Default).
 	LoginPattern *loginpattern.Pattern `json:"login_pattern,omitempty"`
+	// EmailPattern makes e-mail addresses of new accounts; nil – they are
+	// typed in.
+	EmailPattern *EmailPattern `json:"email_pattern,omitempty"`
+}
+
+// EmailLoginAtDomain is the scheme login@domain.
+const EmailLoginAtDomain = "login@domain"
+
+// EmailPattern is how an e-mail address of a new account is made.
+type EmailPattern struct {
+	Scheme string `json:"scheme"`
+	Domain string `json:"domain"`
+}
+
+var domainRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+// ErrBadEmailDomain is returned for a domain that is not a DNS name.
+var ErrBadEmailDomain = errors.New("dirsettings: e-mail domain is not a valid domain name")
+
+// Email is the address made for login, or "" when addresses are not made.
+func (s Settings) Email(login string) string {
+	if s.EmailPattern == nil || s.EmailPattern.Scheme != EmailLoginAtDomain || s.EmailPattern.Domain == "" {
+		return ""
+	}
+	return login + "@" + s.EmailPattern.Domain
+}
+
+// ADDomain is the Active Directory domain from the start branch, e.g.
+// "firma.lan" for OU=Biuro,DC=firma,DC=lan ("" without an AD connection).
+func (s Settings) ADDomain() string {
+	if s.AD == nil {
+		return ""
+	}
+	var parts []string
+	for _, p := range strings.Split(s.AD.BaseDN, ",") {
+		p = strings.TrimSpace(p)
+		if len(p) > 3 && strings.EqualFold(p[:3], "DC=") {
+			parts = append(parts, strings.ToLower(p[3:]))
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 // Pattern returns the login pattern in force.
@@ -143,6 +186,9 @@ func (s *Store) Configure(next Settings, now time.Time) (Settings, error) {
 	if next.LoginPattern == nil {
 		next.LoginPattern = s.cur.LoginPattern // set separately (SetLoginPattern)
 	}
+	if next.EmailPattern == nil {
+		next.EmailPattern = s.cur.EmailPattern // set separately (SetEmailPattern)
+	}
 	return s.save(next)
 }
 
@@ -155,6 +201,27 @@ func (s *Store) SetLoginPattern(p loginpattern.Pattern) (Settings, error) {
 	defer s.mu.Unlock()
 	next := s.cur
 	next.LoginPattern = &p
+	return s.save(next)
+}
+
+// SetEmailPattern saves how e-mail addresses are made; nil turns it off.
+// An empty domain means the Active Directory domain.
+func (s *Store) SetEmailPattern(p *EmailPattern) (Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.cur
+	if p != nil {
+		q := *p
+		q.Domain = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(q.Domain), "@")))
+		if q.Domain == "" {
+			q.Domain = s.cur.ADDomain()
+		}
+		if !domainRE.MatchString(q.Domain) {
+			return s.cur, ErrBadEmailDomain
+		}
+		p = &q
+	}
+	next.EmailPattern = p
 	return s.save(next)
 }
 

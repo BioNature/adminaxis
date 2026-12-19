@@ -242,6 +242,7 @@ Działa w trybie 1 (wewnętrzny OpenLDAP) i w trybie 2 (AD, po skrypcie delegacj
 | `users create [LOGIN] --given-name Jan --surname Kowalski --email jan@firma.pl [--ou Ludzie]` | zakłada konto (imię, nazwisko i e-mail obowiązkowe; bez LOGIN – według wzorca loginów); w AD w gałęzi startowej albo w jej jednostce (`users ous`) | `users.create` |
 | `users suggest-login Jan Kowalski` | wolny login według wzorca (w AD sprawdzany w całej domenie; zajęty dostaje numer) | `users.create` |
 | `directory-services login-pattern [--order given\|surname] [--given-letters N] [--surname-letters N] [--separator .] [--digits 1\|2] [--first-number 1\|2] [--extend-given] [--test]` | pokazuje albo ustawia wzorzec loginów nowych kont (panel: Użytkownicy → Źródło kont) | SuperAdmin |
+| `directory-services email-pattern [--on [--domain firma.pl] \| --off]` | adresy e-mail nowych kont: automatycznie login@domena (domyślnie domena AD) albo wpisywane; przy włączonych `users create` nie wymaga `--email` | SuperAdmin |
 | `users edit jan --title Księgowy --mobile "+48 600 100 200"` | zmienia podane pola (`""` czyści pole) | `users.edit` |
 | `users reset-password jan` | nadaje hasło tymczasowe | `users.reset_password` |
 | `users disable jan` / `users enable jan` | wyłącza / włącza (i odblokowuje) konto | `users.disable` |

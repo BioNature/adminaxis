@@ -70,4 +70,23 @@ extension type DirectoryServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// UpdateEmailPattern sets whether e-mail addresses of new accounts are
+  /// made automatically (CreateUser without email). SuperAdmin only.
+  Future<adminaxisv1directory.UpdateEmailPatternResponse> updateEmailPattern(
+    adminaxisv1directory.UpdateEmailPatternRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.DirectoryService.updateEmailPattern,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

@@ -132,6 +132,55 @@ func (LoginOrder) EnumDescriptor() ([]byte, []int) {
 	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{1}
 }
 
+// EmailScheme is how an e-mail address is made for a new account.
+type EmailScheme int32
+
+const (
+	// Not made automatically: the address is typed in.
+	EmailScheme_EMAIL_SCHEME_UNSPECIFIED EmailScheme = 0
+	// login@domain, e.g. jan.kowalski@firma.pl.
+	EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN EmailScheme = 1
+)
+
+// Enum value maps for EmailScheme.
+var (
+	EmailScheme_name = map[int32]string{
+		0: "EMAIL_SCHEME_UNSPECIFIED",
+		1: "EMAIL_SCHEME_LOGIN_AT_DOMAIN",
+	}
+	EmailScheme_value = map[string]int32{
+		"EMAIL_SCHEME_UNSPECIFIED":     0,
+		"EMAIL_SCHEME_LOGIN_AT_DOMAIN": 1,
+	}
+)
+
+func (x EmailScheme) Enum() *EmailScheme {
+	p := new(EmailScheme)
+	*p = x
+	return p
+}
+
+func (x EmailScheme) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EmailScheme) Descriptor() protoreflect.EnumDescriptor {
+	return file_adminaxis_v1_directory_proto_enumTypes[2].Descriptor()
+}
+
+func (EmailScheme) Type() protoreflect.EnumType {
+	return &file_adminaxis_v1_directory_proto_enumTypes[2]
+}
+
+func (x EmailScheme) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EmailScheme.Descriptor instead.
+func (EmailScheme) EnumDescriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{2}
+}
+
 type DirectorySettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Mode  DirectoryMode          `protobuf:"varint,1,opt,name=mode,proto3,enum=adminaxis.v1.DirectoryMode" json:"mode,omitempty"`
@@ -144,7 +193,9 @@ type DirectorySettings struct {
 	// Mode 2: the connection, without the password.
 	ActiveDirectory *ActiveDirectory `protobuf:"bytes,4,opt,name=active_directory,json=activeDirectory,proto3" json:"active_directory,omitempty"`
 	// How logins of new accounts are made (the default until it is set).
-	LoginPattern  *LoginPattern `protobuf:"bytes,5,opt,name=login_pattern,json=loginPattern,proto3" json:"login_pattern,omitempty"`
+	LoginPattern *LoginPattern `protobuf:"bytes,5,opt,name=login_pattern,json=loginPattern,proto3" json:"login_pattern,omitempty"`
+	// How e-mail addresses of new accounts are made (none until it is set).
+	EmailPattern  *EmailPattern `protobuf:"bytes,6,opt,name=email_pattern,json=emailPattern,proto3" json:"email_pattern,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -210,6 +261,13 @@ func (x *DirectorySettings) GetActiveDirectory() *ActiveDirectory {
 func (x *DirectorySettings) GetLoginPattern() *LoginPattern {
 	if x != nil {
 		return x.LoginPattern
+	}
+	return nil
+}
+
+func (x *DirectorySettings) GetEmailPattern() *EmailPattern {
+	if x != nil {
+		return x.EmailPattern
 	}
 	return nil
 }
@@ -957,17 +1015,161 @@ func (x *UpdateLoginPatternResponse) GetExamples() []*LoginExample {
 	return nil
 }
 
+// EmailPattern makes e-mail addresses of new accounts.
+type EmailPattern struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Scheme EmailScheme            `protobuf:"varint,1,opt,name=scheme,proto3,enum=adminaxis.v1.EmailScheme" json:"scheme,omitempty"`
+	// The domain after "@", e.g. firma.pl. Empty when saving with a scheme:
+	// the Active Directory domain (from the start branch).
+	Domain        string `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmailPattern) Reset() {
+	*x = EmailPattern{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmailPattern) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmailPattern) ProtoMessage() {}
+
+func (x *EmailPattern) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmailPattern.ProtoReflect.Descriptor instead.
+func (*EmailPattern) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *EmailPattern) GetScheme() EmailScheme {
+	if x != nil {
+		return x.Scheme
+	}
+	return EmailScheme_EMAIL_SCHEME_UNSPECIFIED
+}
+
+func (x *EmailPattern) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+type UpdateEmailPatternRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EmailPattern  *EmailPattern          `protobuf:"bytes,1,opt,name=email_pattern,json=emailPattern,proto3" json:"email_pattern,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEmailPatternRequest) Reset() {
+	*x = UpdateEmailPatternRequest{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEmailPatternRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEmailPatternRequest) ProtoMessage() {}
+
+func (x *UpdateEmailPatternRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEmailPatternRequest.ProtoReflect.Descriptor instead.
+func (*UpdateEmailPatternRequest) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateEmailPatternRequest) GetEmailPattern() *EmailPattern {
+	if x != nil {
+		return x.EmailPattern
+	}
+	return nil
+}
+
+type UpdateEmailPatternResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *DirectorySettings     `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateEmailPatternResponse) Reset() {
+	*x = UpdateEmailPatternResponse{}
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateEmailPatternResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateEmailPatternResponse) ProtoMessage() {}
+
+func (x *UpdateEmailPatternResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_adminaxis_v1_directory_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateEmailPatternResponse.ProtoReflect.Descriptor instead.
+func (*UpdateEmailPatternResponse) Descriptor() ([]byte, []int) {
+	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UpdateEmailPatternResponse) GetSettings() *DirectorySettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 var File_adminaxis_v1_directory_proto protoreflect.FileDescriptor
 
 const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
+	"\x1cadminaxis/v1/directory.proto\x12\fadminaxis.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfc\x02\n" +
 	"\x11DirectorySettings\x12/\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1b.adminaxis.v1.DirectoryModeR\x04mode\x12A\n" +
 	"\x0econfigure_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\rconfigureTime\x12'\n" +
 	"\x0favailable_roles\x18\x03 \x03(\tR\x0eavailableRoles\x12H\n" +
 	"\x10active_directory\x18\x04 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryR\x0factiveDirectory\x12?\n" +
-	"\rlogin_pattern\x18\x05 \x01(\v2\x1a.adminaxis.v1.LoginPatternR\floginPattern\"H\n" +
+	"\rlogin_pattern\x18\x05 \x01(\v2\x1a.adminaxis.v1.LoginPatternR\floginPattern\x12?\n" +
+	"\remail_pattern\x18\x06 \x01(\v2\x1a.adminaxis.v1.EmailPatternR\femailPattern\"H\n" +
 	"\x1bGetDirectorySettingsRequest\x12)\n" +
 	"\x10check_connection\x18\x01 \x01(\bR\x0fcheckConnection\"\x8f\x01\n" +
 	"\x1cGetDirectorySettingsResponse\x12;\n" +
@@ -1016,7 +1218,14 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\rvalidate_only\x18\x02 \x01(\bR\fvalidateOnly\"\x91\x01\n" +
 	"\x1aUpdateLoginPatternResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x126\n" +
-	"\bexamples\x18\x02 \x03(\v2\x1a.adminaxis.v1.LoginExampleR\bexamples*\x93\x01\n" +
+	"\bexamples\x18\x02 \x03(\v2\x1a.adminaxis.v1.LoginExampleR\bexamples\"Y\n" +
+	"\fEmailPattern\x121\n" +
+	"\x06scheme\x18\x01 \x01(\x0e2\x19.adminaxis.v1.EmailSchemeR\x06scheme\x12\x16\n" +
+	"\x06domain\x18\x02 \x01(\tR\x06domain\"\\\n" +
+	"\x19UpdateEmailPatternRequest\x12?\n" +
+	"\remail_pattern\x18\x01 \x01(\v2\x1a.adminaxis.v1.EmailPatternR\femailPattern\"Y\n" +
+	"\x1aUpdateEmailPatternResponse\x12;\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings*\x93\x01\n" +
 	"\rDirectoryMode\x12\x1e\n" +
 	"\x1aDIRECTORY_MODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DIRECTORY_MODE_INTERNAL\x10\x01\x12#\n" +
@@ -1026,11 +1235,15 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"LoginOrder\x12\x1b\n" +
 	"\x17LOGIN_ORDER_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cLOGIN_ORDER_GIVEN_NAME_FIRST\x10\x01\x12\x1d\n" +
-	"\x19LOGIN_ORDER_SURNAME_FIRST\x10\x022\xd8\x02\n" +
+	"\x19LOGIN_ORDER_SURNAME_FIRST\x10\x02*M\n" +
+	"\vEmailScheme\x12\x1c\n" +
+	"\x18EMAIL_SCHEME_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cEMAIL_SCHEME_LOGIN_AT_DOMAIN\x10\x012\xc1\x03\n" +
 	"\x10DirectoryService\x12r\n" +
 	"\x14GetDirectorySettings\x12).adminaxis.v1.GetDirectorySettingsRequest\x1a*.adminaxis.v1.GetDirectorySettingsResponse\"\x03\x90\x02\x01\x12g\n" +
 	"\x12ConfigureDirectory\x12'.adminaxis.v1.ConfigureDirectoryRequest\x1a(.adminaxis.v1.ConfigureDirectoryResponse\x12g\n" +
-	"\x12UpdateLoginPattern\x12'.adminaxis.v1.UpdateLoginPatternRequest\x1a(.adminaxis.v1.UpdateLoginPatternResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
+	"\x12UpdateLoginPattern\x12'.adminaxis.v1.UpdateLoginPatternRequest\x1a(.adminaxis.v1.UpdateLoginPatternResponse\x12g\n" +
+	"\x12UpdateEmailPattern\x12'.adminaxis.v1.UpdateEmailPatternRequest\x1a(.adminaxis.v1.UpdateEmailPatternResponseBEZCgithub.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1b\x06proto3"
 
 var (
 	file_adminaxis_v1_directory_proto_rawDescOnce sync.Once
@@ -1044,52 +1257,62 @@ func file_adminaxis_v1_directory_proto_rawDescGZIP() []byte {
 	return file_adminaxis_v1_directory_proto_rawDescData
 }
 
-var file_adminaxis_v1_directory_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_adminaxis_v1_directory_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_adminaxis_v1_directory_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_adminaxis_v1_directory_proto_goTypes = []any{
 	(DirectoryMode)(0),                   // 0: adminaxis.v1.DirectoryMode
 	(LoginOrder)(0),                      // 1: adminaxis.v1.LoginOrder
-	(*DirectorySettings)(nil),            // 2: adminaxis.v1.DirectorySettings
-	(*GetDirectorySettingsRequest)(nil),  // 3: adminaxis.v1.GetDirectorySettingsRequest
-	(*GetDirectorySettingsResponse)(nil), // 4: adminaxis.v1.GetDirectorySettingsResponse
-	(*DirectoryCheck)(nil),               // 5: adminaxis.v1.DirectoryCheck
-	(*ConfigureDirectoryRequest)(nil),    // 6: adminaxis.v1.ConfigureDirectoryRequest
-	(*InternalDirectory)(nil),            // 7: adminaxis.v1.InternalDirectory
-	(*ActiveDirectory)(nil),              // 8: adminaxis.v1.ActiveDirectory
-	(*ConfigureDirectoryResponse)(nil),   // 9: adminaxis.v1.ConfigureDirectoryResponse
-	(*LoginPattern)(nil),                 // 10: adminaxis.v1.LoginPattern
-	(*LoginExample)(nil),                 // 11: adminaxis.v1.LoginExample
-	(*UpdateLoginPatternRequest)(nil),    // 12: adminaxis.v1.UpdateLoginPatternRequest
-	(*UpdateLoginPatternResponse)(nil),   // 13: adminaxis.v1.UpdateLoginPatternResponse
-	(*timestamppb.Timestamp)(nil),        // 14: google.protobuf.Timestamp
+	(EmailScheme)(0),                     // 2: adminaxis.v1.EmailScheme
+	(*DirectorySettings)(nil),            // 3: adminaxis.v1.DirectorySettings
+	(*GetDirectorySettingsRequest)(nil),  // 4: adminaxis.v1.GetDirectorySettingsRequest
+	(*GetDirectorySettingsResponse)(nil), // 5: adminaxis.v1.GetDirectorySettingsResponse
+	(*DirectoryCheck)(nil),               // 6: adminaxis.v1.DirectoryCheck
+	(*ConfigureDirectoryRequest)(nil),    // 7: adminaxis.v1.ConfigureDirectoryRequest
+	(*InternalDirectory)(nil),            // 8: adminaxis.v1.InternalDirectory
+	(*ActiveDirectory)(nil),              // 9: adminaxis.v1.ActiveDirectory
+	(*ConfigureDirectoryResponse)(nil),   // 10: adminaxis.v1.ConfigureDirectoryResponse
+	(*LoginPattern)(nil),                 // 11: adminaxis.v1.LoginPattern
+	(*LoginExample)(nil),                 // 12: adminaxis.v1.LoginExample
+	(*UpdateLoginPatternRequest)(nil),    // 13: adminaxis.v1.UpdateLoginPatternRequest
+	(*UpdateLoginPatternResponse)(nil),   // 14: adminaxis.v1.UpdateLoginPatternResponse
+	(*EmailPattern)(nil),                 // 15: adminaxis.v1.EmailPattern
+	(*UpdateEmailPatternRequest)(nil),    // 16: adminaxis.v1.UpdateEmailPatternRequest
+	(*UpdateEmailPatternResponse)(nil),   // 17: adminaxis.v1.UpdateEmailPatternResponse
+	(*timestamppb.Timestamp)(nil),        // 18: google.protobuf.Timestamp
 }
 var file_adminaxis_v1_directory_proto_depIdxs = []int32{
 	0,  // 0: adminaxis.v1.DirectorySettings.mode:type_name -> adminaxis.v1.DirectoryMode
-	14, // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
-	8,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
-	10, // 3: adminaxis.v1.DirectorySettings.login_pattern:type_name -> adminaxis.v1.LoginPattern
-	2,  // 4: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	5,  // 5: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	14, // 6: adminaxis.v1.DirectoryCheck.last_contact_time:type_name -> google.protobuf.Timestamp
-	7,  // 7: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
-	8,  // 8: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
-	2,  // 9: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	5,  // 10: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
-	1,  // 11: adminaxis.v1.LoginPattern.order:type_name -> adminaxis.v1.LoginOrder
-	10, // 12: adminaxis.v1.UpdateLoginPatternRequest.login_pattern:type_name -> adminaxis.v1.LoginPattern
-	2,  // 13: adminaxis.v1.UpdateLoginPatternResponse.settings:type_name -> adminaxis.v1.DirectorySettings
-	11, // 14: adminaxis.v1.UpdateLoginPatternResponse.examples:type_name -> adminaxis.v1.LoginExample
-	3,  // 15: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
-	6,  // 16: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
-	12, // 17: adminaxis.v1.DirectoryService.UpdateLoginPattern:input_type -> adminaxis.v1.UpdateLoginPatternRequest
-	4,  // 18: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
-	9,  // 19: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
-	13, // 20: adminaxis.v1.DirectoryService.UpdateLoginPattern:output_type -> adminaxis.v1.UpdateLoginPatternResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	18, // 1: adminaxis.v1.DirectorySettings.configure_time:type_name -> google.protobuf.Timestamp
+	9,  // 2: adminaxis.v1.DirectorySettings.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	11, // 3: adminaxis.v1.DirectorySettings.login_pattern:type_name -> adminaxis.v1.LoginPattern
+	15, // 4: adminaxis.v1.DirectorySettings.email_pattern:type_name -> adminaxis.v1.EmailPattern
+	3,  // 5: adminaxis.v1.GetDirectorySettingsResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	6,  // 6: adminaxis.v1.GetDirectorySettingsResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	18, // 7: adminaxis.v1.DirectoryCheck.last_contact_time:type_name -> google.protobuf.Timestamp
+	8,  // 8: adminaxis.v1.ConfigureDirectoryRequest.internal:type_name -> adminaxis.v1.InternalDirectory
+	9,  // 9: adminaxis.v1.ConfigureDirectoryRequest.active_directory:type_name -> adminaxis.v1.ActiveDirectory
+	3,  // 10: adminaxis.v1.ConfigureDirectoryResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	6,  // 11: adminaxis.v1.ConfigureDirectoryResponse.check:type_name -> adminaxis.v1.DirectoryCheck
+	1,  // 12: adminaxis.v1.LoginPattern.order:type_name -> adminaxis.v1.LoginOrder
+	11, // 13: adminaxis.v1.UpdateLoginPatternRequest.login_pattern:type_name -> adminaxis.v1.LoginPattern
+	3,  // 14: adminaxis.v1.UpdateLoginPatternResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	12, // 15: adminaxis.v1.UpdateLoginPatternResponse.examples:type_name -> adminaxis.v1.LoginExample
+	2,  // 16: adminaxis.v1.EmailPattern.scheme:type_name -> adminaxis.v1.EmailScheme
+	15, // 17: adminaxis.v1.UpdateEmailPatternRequest.email_pattern:type_name -> adminaxis.v1.EmailPattern
+	3,  // 18: adminaxis.v1.UpdateEmailPatternResponse.settings:type_name -> adminaxis.v1.DirectorySettings
+	4,  // 19: adminaxis.v1.DirectoryService.GetDirectorySettings:input_type -> adminaxis.v1.GetDirectorySettingsRequest
+	7,  // 20: adminaxis.v1.DirectoryService.ConfigureDirectory:input_type -> adminaxis.v1.ConfigureDirectoryRequest
+	13, // 21: adminaxis.v1.DirectoryService.UpdateLoginPattern:input_type -> adminaxis.v1.UpdateLoginPatternRequest
+	16, // 22: adminaxis.v1.DirectoryService.UpdateEmailPattern:input_type -> adminaxis.v1.UpdateEmailPatternRequest
+	5,  // 23: adminaxis.v1.DirectoryService.GetDirectorySettings:output_type -> adminaxis.v1.GetDirectorySettingsResponse
+	10, // 24: adminaxis.v1.DirectoryService.ConfigureDirectory:output_type -> adminaxis.v1.ConfigureDirectoryResponse
+	14, // 25: adminaxis.v1.DirectoryService.UpdateLoginPattern:output_type -> adminaxis.v1.UpdateLoginPatternResponse
+	17, // 26: adminaxis.v1.DirectoryService.UpdateEmailPattern:output_type -> adminaxis.v1.UpdateEmailPatternResponse
+	23, // [23:27] is the sub-list for method output_type
+	19, // [19:23] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_adminaxis_v1_directory_proto_init() }
@@ -1106,8 +1329,8 @@ func file_adminaxis_v1_directory_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_adminaxis_v1_directory_proto_rawDesc), len(file_adminaxis_v1_directory_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   12,
+			NumEnums:      3,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

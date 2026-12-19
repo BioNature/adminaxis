@@ -334,3 +334,202 @@ class _LoginPatternPanelState extends State<LoginPatternPanel> {
     );
   }
 }
+
+/// The Active Directory domain from the start branch, e.g. firma.lan (shown
+/// as the default e-mail domain; the server takes the same when the domain
+/// is left empty).
+String adDomain(DirectorySettings st) => [
+  for (final part in st.activeDirectory.baseDn.split(','))
+    if (part.trim().toUpperCase().startsWith('DC=')) part.trim().substring(3).toLowerCase(),
+].join('.');
+
+/// "Adresy e-mail nowych kont": not made, or login@domain.
+class EmailPatternEditor extends StatefulWidget {
+  const EmailPatternEditor({
+    super.key,
+    required this.initial,
+    required this.defaultDomain,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final EmailPattern initial;
+
+  /// The domain used when the field stays empty ('' when there is none).
+  final String defaultDomain;
+  final ValueChanged<EmailPattern> onChanged;
+  final bool enabled;
+
+  @override
+  State<EmailPatternEditor> createState() => _EmailPatternEditorState();
+}
+
+class _EmailPatternEditorState extends State<EmailPatternEditor> {
+  late EmailScheme _scheme = widget.initial.scheme;
+  late final _domain = TextEditingController(
+    text: widget.initial.domain == widget.defaultDomain ? '' : widget.initial.domain,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _domain.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _domain.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    setState(() {});
+    widget.onChanged(EmailPattern(scheme: _scheme, domain: _domain.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final on = _scheme == EmailScheme.EMAIL_SCHEME_LOGIN_AT_DOMAIN;
+    final domain = _domain.text.trim().isEmpty ? widget.defaultDomain : _domain.text.trim().replaceFirst('@', '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AaSelect<EmailScheme>(
+          label: 'Adresy e-mail nowych kont',
+          value: _scheme,
+          options: const [
+            (EmailScheme.EMAIL_SCHEME_UNSPECIFIED, 'wpisywane ręcznie'),
+            (EmailScheme.EMAIL_SCHEME_LOGIN_AT_DOMAIN, 'tworzone automatycznie: login@domena'),
+          ],
+          onChanged: widget.enabled
+              ? (v) {
+                  _scheme = v;
+                  _changed();
+                }
+              : null,
+        ),
+        if (on) ...[
+          const SizedBox(height: 14),
+          AaField(
+            label: 'Domena',
+            controller: _domain,
+            enabled: widget.enabled,
+            hint: widget.defaultDomain.isEmpty ? null : widget.defaultDomain,
+            help: widget.defaultDomain.isEmpty
+                ? 'np. firma.pl'
+                : 'puste pole – domena Active Directory (${widget.defaultDomain}); np. firma.pl',
+          ),
+          const SizedBox(height: 8),
+          Text(domain.isEmpty ? '' : 'Przykład: jan.kowalski@$domain', style: AaText.body(p)),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Adresy e-mail" in Źródło kont (SuperAdmin).
+class EmailPatternPanel extends StatefulWidget {
+  const EmailPatternPanel({
+    super.key,
+    required this.api,
+    required this.settings,
+    required this.onSessionExpired,
+    required this.onSaved,
+  });
+
+  final Api api;
+  final DirectorySettings settings;
+  final VoidCallback onSessionExpired;
+  final ValueChanged<DirectorySettings> onSaved;
+
+  @override
+  State<EmailPatternPanel> createState() => _EmailPatternPanelState();
+}
+
+class _EmailPatternPanelState extends State<EmailPatternPanel> {
+  bool _editing = false, _saving = false;
+  late EmailPattern _draft = widget.settings.emailPattern;
+  String? _error, _ok;
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = _ok = null;
+    });
+    try {
+      final res = await widget.api.directory.updateEmailPattern(UpdateEmailPatternRequest(emailPattern: _draft));
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _editing = false;
+        _ok = 'Zapisano.';
+      });
+      widget.onSaved(res.settings);
+    } catch (e) {
+      if (isUnauthenticated(e)) return widget.onSessionExpired();
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = explain(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final cur = widget.settings.emailPattern;
+    final on = cur.scheme == EmailScheme.EMAIL_SCHEME_LOGIN_AT_DOMAIN;
+    return Panel(
+      title: 'Adresy e-mail',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!_editing) ...[
+            Text(
+              on ? 'Tworzone automatycznie: login@${cur.domain}' : 'Wpisywane ręcznie przy zakładaniu konta.',
+              style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
+            ),
+            if (_ok != null) ...[const SizedBox(height: 12), AaSuccess(_ok!)],
+            const SizedBox(height: 14),
+            AaButton(
+              label: 'Zmień',
+              kind: AaButtonKind.secondary,
+              onPressed: () => setState(() {
+                _draft = cur;
+                _editing = true;
+                _ok = null;
+              }),
+            ),
+          ] else ...[
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: EmailPatternEditor(
+                initial: cur,
+                defaultDomain: adDomain(widget.settings),
+                enabled: !_saving,
+                onChanged: (v) => setState(() => _draft = v),
+              ),
+            ),
+            if (_error != null) ...[const SizedBox(height: 12), AaError(_error!)],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                AaButton(label: 'Zapisz', busyLabel: 'Zapisywanie…', busy: _saving, onPressed: _saving ? null : _save),
+                AaButton(
+                  label: 'Anuluj',
+                  kind: AaButtonKind.secondary,
+                  onPressed: _saving ? null : () => setState(() => _editing = false),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

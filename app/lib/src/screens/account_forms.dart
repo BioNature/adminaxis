@@ -88,16 +88,34 @@ class _Details {
 
   /// required: the new-account form, where the name and e-mail must be
   /// filled in (marked with "*").
-  List<Widget> widgets({String? displayHelp, bool required = false}) => [
+  ///
+  /// errors: fields to outline in red (given_name, surname, email);
+  /// displayHint and emailHint: grey text of what is used when the field
+  /// stays empty.
+  List<Widget> widgets({
+    String? displayHelp,
+    bool required = false,
+    Set<String> errors = const {},
+    String? displayHint,
+    String? emailHint,
+    String? emailHelp,
+  }) => [
     _Pair(
-      AaField(label: required ? 'Imię *' : 'Imię', controller: given),
-      AaField(label: required ? 'Nazwisko *' : 'Nazwisko', controller: surname),
+      AaField(label: required ? 'Imię *' : 'Imię', controller: given, error: errors.contains('given_name')),
+      AaField(label: required ? 'Nazwisko *' : 'Nazwisko', controller: surname, error: errors.contains('surname')),
     ),
     const SizedBox(height: 14),
-    AaField(label: 'Nazwa wyświetlana', controller: display, help: displayHelp),
+    AaField(label: 'Nazwa wyświetlana', controller: display, help: displayHelp, hint: displayHint),
     const SizedBox(height: 14),
     _Pair(
-      AaField(label: required ? 'E-mail *' : 'E-mail', controller: email, keyboardType: TextInputType.emailAddress),
+      AaField(
+        label: required ? 'E-mail *' : 'E-mail',
+        controller: email,
+        keyboardType: TextInputType.emailAddress,
+        hint: emailHint,
+        help: emailHelp,
+        error: errors.contains('email'),
+      ),
       AaField(label: 'Komórka', controller: mobile, keyboardType: TextInputType.phone),
     ),
     const SizedBox(height: 14),
@@ -135,14 +153,34 @@ class _TempPassword {
     return null;
   }
 
-  List<Widget> widgets(BuildContext context, GetPasswordPolicyResponse? policy, VoidCallback changed) {
+  /// The empty password fields ("password", "password2").
+  Set<String> get missing => {if (first.text.isEmpty) 'password', if (second.text.isEmpty) 'password2'};
+
+  List<Widget> widgets(
+    BuildContext context,
+    GetPasswordPolicyResponse? policy,
+    VoidCallback changed, {
+    Set<String> errors = const {},
+  }) {
     final p = AaTheme.of(context);
     return [
       PasswordRules(policy: policy, withMinAge: false),
       const SizedBox(height: 14),
       _Pair(
-        AaField(label: 'Hasło tymczasowe *', controller: first, obscure: true, autofillHints: const []),
-        AaField(label: 'Powtórz hasło *', controller: second, obscure: true, autofillHints: const []),
+        AaField(
+          label: 'Hasło tymczasowe *',
+          controller: first,
+          obscure: true,
+          autofillHints: const [],
+          error: errors.contains('password'),
+        ),
+        AaField(
+          label: 'Powtórz hasło *',
+          controller: second,
+          obscure: true,
+          autofillHints: const [],
+          error: errors.contains('password2'),
+        ),
       ),
       const SizedBox(height: 10),
       Wrap(
@@ -209,6 +247,7 @@ class NewUserPanel extends StatefulWidget {
     required this.me,
     required this.roles,
     required this.activeDirectory,
+    this.emailDomain,
     required this.onSessionExpired,
     required this.onCreated,
     required this.onCancel,
@@ -218,6 +257,9 @@ class NewUserPanel extends StatefulWidget {
   final Me me;
   final List<Role>? roles;
   final bool activeDirectory;
+
+  /// E-mail addresses are made as login@emailDomain (null: typed in).
+  final String? emailDomain;
   final VoidCallback onSessionExpired;
 
   /// The new account and what to tell the person who created it.
@@ -244,12 +286,29 @@ class _NewUserPanelState extends State<NewUserPanel> {
   };
   bool _busy = false;
   String? _error;
+  bool _showErrors = false; // after "Utwórz konto" with required fields empty
+
+  /// Required fields left empty.
+  Set<String> get _missing => {
+    if (_d.given.text.trim().isEmpty) 'given_name',
+    if (_d.surname.text.trim().isEmpty) 'surname',
+    if (_d.email.text.trim().isEmpty && widget.emailDomain == null) 'email',
+    if (_login.text.trim().isEmpty) 'login',
+    ..._pw.missing,
+  };
 
   @override
   void initState() {
     super.initState();
     for (final c in [_d.given, _d.surname]) {
       c.addListener(_proposeLogin);
+    }
+    // The grey display name and e-mail follow the name and login; red
+    // outlines go away as fields are filled in.
+    for (final c in [_d.given, _d.surname, _d.email, _login, _pw.first, _pw.second]) {
+      c.addListener(() {
+        if (mounted) setState(() {});
+      });
     }
     _login.addListener(() {
       if (!_settingLogin) _loginTyped = true;
@@ -300,15 +359,12 @@ class _NewUserPanelState extends State<NewUserPanel> {
   }
 
   Future<void> _create() async {
-    final missing = [
-      if (_d.given.text.trim().isEmpty) 'imię',
-      if (_d.surname.text.trim().isEmpty) 'nazwisko',
-      if (_d.email.text.trim().isEmpty) 'e-mail',
-      if (_login.text.trim().isEmpty) 'login',
-    ];
-    final problem = missing.isNotEmpty ? 'Uzupełnij pola obowiązkowe: ${missing.join(', ')}.' : _pw.problem(_policy);
+    final problem = _missing.isNotEmpty ? 'Wypełnij pola obowiązkowe.' : _pw.problem(_policy);
     if (problem != null) {
-      setState(() => _error = problem);
+      setState(() {
+        _showErrors = true;
+        _error = problem;
+      });
       return;
     }
     setState(() {
@@ -350,6 +406,7 @@ class _NewUserPanelState extends State<NewUserPanel> {
   Widget _loginField() => AaField(
     label: 'Login *',
     controller: _login,
+    error: _showErrors && _missing.contains('login'),
     help: [
       ?_loginNote,
       'podpowiadany według wzorca loginów (Źródło kont); można zmienić',
@@ -368,7 +425,17 @@ class _NewUserPanelState extends State<NewUserPanel> {
         children: [
           const FormHeading('Osoba'),
           ...(() {
-            final w = _d.widgets(displayHelp: 'puste pole – imię i nazwisko', required: true);
+            final name = '${_d.given.text.trim()} ${_d.surname.text.trim()}'.trim();
+            final domain = widget.emailDomain;
+            final login = _login.text.trim();
+            final w = _d.widgets(
+              required: true,
+              errors: _showErrors ? _missing : const {},
+              displayHint: name.isEmpty ? null : name,
+              displayHelp: 'wypełnia się z imienia i nazwiska; można wpisać inną',
+              emailHint: domain == null ? null : '${login.isEmpty ? 'login' : login}@$domain',
+              emailHelp: domain == null ? null : 'puste pole – adres automatyczny; można wpisać inny',
+            );
             return [w.first, const SizedBox(height: 14), _loginField(), ...w.skip(1)];
           })(),
           if (widget.activeDirectory) ...[
@@ -383,7 +450,7 @@ class _NewUserPanelState extends State<NewUserPanel> {
           ],
           const SizedBox(height: 8),
           const FormHeading('Hasło tymczasowe'),
-          ..._pw.widgets(context, _policy, () => setState(() {})),
+          ..._pw.widgets(context, _policy, () => setState(() {}), errors: _showErrors ? _missing : const {}),
           const SizedBox(height: 8),
           const FormHeading('Role'),
           if (roles == null)
@@ -557,11 +624,17 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
   final _pw = _TempPassword();
   GetPasswordPolicyResponse? _policy;
   bool _busy = false;
+  bool _showErrors = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    for (final c in [_pw.first, _pw.second]) {
+      c.addListener(() {
+        if (mounted && _showErrors) setState(() {});
+      });
+    }
     widget.api.auth.getPasswordPolicy(GetPasswordPolicyRequest()).then((p) {
       if (mounted) setState(() => _policy = p);
     }, onError: (_) {});
@@ -574,9 +647,12 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
   }
 
   Future<void> _reset() async {
-    final problem = _pw.problem(_policy);
+    final problem = _pw.missing.isNotEmpty ? 'Wypełnij pola obowiązkowe.' : _pw.problem(_policy);
     if (problem != null) {
-      setState(() => _error = problem);
+      setState(() {
+        _showErrors = true;
+        _error = problem;
+      });
       return;
     }
     setState(() {
@@ -607,7 +683,7 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const FormHeading('Nowe hasło tymczasowe'),
-      ..._pw.widgets(context, _policy, () => setState(() {})),
+      ..._pw.widgets(context, _policy, () => setState(() {}), errors: _showErrors ? _pw.missing : const {}),
       if (_error != null) ...[const SizedBox(height: 14), AaError(_error!)],
       const SizedBox(height: 18),
       Wrap(

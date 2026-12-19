@@ -75,5 +75,28 @@ class LoginOrder extends $pb.ProtobufEnum {
   const LoginOrder._(super.value, super.name);
 }
 
+/// EmailScheme is how an e-mail address is made for a new account.
+class EmailScheme extends $pb.ProtobufEnum {
+  /// Not made automatically: the address is typed in.
+  static const EmailScheme EMAIL_SCHEME_UNSPECIFIED =
+      EmailScheme._(0, _omitEnumNames ? '' : 'EMAIL_SCHEME_UNSPECIFIED');
+
+  /// login@domain, e.g. jan.kowalski@firma.pl.
+  static const EmailScheme EMAIL_SCHEME_LOGIN_AT_DOMAIN =
+      EmailScheme._(1, _omitEnumNames ? '' : 'EMAIL_SCHEME_LOGIN_AT_DOMAIN');
+
+  static const $core.List<EmailScheme> values = <EmailScheme>[
+    EMAIL_SCHEME_UNSPECIFIED,
+    EMAIL_SCHEME_LOGIN_AT_DOMAIN,
+  ];
+
+  static final $core.List<EmailScheme?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static EmailScheme? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const EmailScheme._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

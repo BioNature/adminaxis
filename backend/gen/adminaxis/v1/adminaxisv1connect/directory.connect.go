@@ -33,6 +33,9 @@ const (
 	// DirectoryServiceUpdateLoginPatternProcedure is the procedure name of the DirectoryService's
 	// UpdateLoginPattern RPC.
 	DirectoryServiceUpdateLoginPatternProcedure = "/adminaxis.v1.DirectoryService/UpdateLoginPattern"
+	// DirectoryServiceUpdateEmailPatternProcedure is the procedure name of the DirectoryService's
+	// UpdateEmailPattern RPC.
+	DirectoryServiceUpdateEmailPatternProcedure = "/adminaxis.v1.DirectoryService/UpdateEmailPattern"
 )
 
 var (
@@ -58,6 +61,13 @@ var (
 			Procedure:  DirectoryServiceUpdateLoginPatternProcedure,
 		}
 	})
+	directoryServiceUpdateEmailPatternSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_adminaxis_v1_directory_proto.Services().ByName("DirectoryService").Methods().ByName("UpdateEmailPattern"),
+			Procedure:  DirectoryServiceUpdateEmailPatternProcedure,
+		}
+	})
 )
 
 // DirectoryServiceClient is a client for the adminaxis.v1.DirectoryService service.
@@ -74,6 +84,9 @@ type DirectoryServiceClient interface {
 	// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
 	// nothing is saved: the answer only shows examples.
 	UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error)
+	// UpdateEmailPattern sets whether e-mail addresses of new accounts are
+	// made automatically (CreateUser without email). SuperAdmin only.
+	UpdateEmailPattern(context.Context, *v1.UpdateEmailPatternRequest) (*v1.UpdateEmailPatternResponse, error)
 }
 
 // NewDirectoryServiceClient constructs a client for the adminaxis.v1.DirectoryService service.
@@ -96,6 +109,9 @@ type DirectoryServiceHandler interface {
 	// name (UserService.ProposeUsername). SuperAdmin only. With validate_only
 	// nothing is saved: the answer only shows examples.
 	UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error)
+	// UpdateEmailPattern sets whether e-mail addresses of new accounts are
+	// made automatically (CreateUser without email). SuperAdmin only.
+	UpdateEmailPattern(context.Context, *v1.UpdateEmailPatternRequest) (*v1.UpdateEmailPatternResponse, error)
 }
 
 // RegisterDirectoryServiceHandler registers svc as the adminaxis.v1.DirectoryService implementation
@@ -106,6 +122,7 @@ func RegisterDirectoryServiceHandler(server *connect.Server, svc DirectoryServic
 		connect.Method{Spec: directoryServiceGetDirectorySettingsSpec(), Handler: adapter.getDirectorySettings},
 		connect.Method{Spec: directoryServiceConfigureDirectorySpec(), Handler: adapter.configureDirectory},
 		connect.Method{Spec: directoryServiceUpdateLoginPatternSpec(), Handler: adapter.updateLoginPattern},
+		connect.Method{Spec: directoryServiceUpdateEmailPatternSpec(), Handler: adapter.updateEmailPattern},
 	)
 }
 
@@ -122,6 +139,10 @@ func (UnimplementedDirectoryServiceHandler) ConfigureDirectory(context.Context, 
 
 func (UnimplementedDirectoryServiceHandler) UpdateLoginPattern(context.Context, *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.DirectoryService.UpdateLoginPattern is not implemented")
+}
+
+func (UnimplementedDirectoryServiceHandler) UpdateEmailPattern(context.Context, *v1.UpdateEmailPatternRequest) (*v1.UpdateEmailPatternResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "adminaxis.v1.DirectoryService.UpdateEmailPattern is not implemented")
 }
 
 type directoryServiceClient struct {
@@ -147,6 +168,14 @@ func (c *directoryServiceClient) ConfigureDirectory(ctx context.Context, req *v1
 func (c *directoryServiceClient) UpdateLoginPattern(ctx context.Context, req *v1.UpdateLoginPatternRequest) (*v1.UpdateLoginPatternResponse, error) {
 	var res v1.UpdateLoginPatternResponse
 	if err := c.client.CallUnary(ctx, directoryServiceUpdateLoginPatternSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *directoryServiceClient) UpdateEmailPattern(ctx context.Context, req *v1.UpdateEmailPatternRequest) (*v1.UpdateEmailPatternResponse, error) {
+	var res v1.UpdateEmailPatternResponse
+	if err := c.client.CallUnary(ctx, directoryServiceUpdateEmailPatternSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -184,6 +213,18 @@ func (h directoryServiceHandler) updateLoginPattern(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.UpdateLoginPattern(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h directoryServiceHandler) updateEmailPattern(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateEmailPatternRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateEmailPattern(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -43,6 +43,7 @@ var Policy = auth.Policy{
 	adminaxisv1connect.AuthServiceGetPasswordPolicyProcedure:             auth.Public,
 	adminaxisv1connect.DirectoryServiceConfigureDirectoryProcedure:       auth.SuperAdminOnly,
 	adminaxisv1connect.DirectoryServiceUpdateLoginPatternProcedure:       auth.SuperAdminOnly,
+	adminaxisv1connect.DirectoryServiceUpdateEmailPatternProcedure:       auth.SuperAdminOnly,
 	adminaxisv1connect.UserServiceListUsersProcedure:                     auth.Require(rbac.UsersView),
 	adminaxisv1connect.UserServiceGetUserProcedure:                       auth.Require(rbac.UsersView),
 	adminaxisv1connect.UserServiceCreateUserProcedure:                    auth.Require(rbac.UsersCreate),

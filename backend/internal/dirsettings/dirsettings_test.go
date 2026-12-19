@@ -59,3 +59,33 @@ func TestExternalSettingsCanChange(t *testing.T) {
 		t.Fatalf("reloaded = %+v", again.Get())
 	}
 }
+
+func TestEmailPattern(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "directory.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Configure(Settings{Mode: ActiveDirectory, AD: &ADConfig{BaseDN: "OU=Biuro, OU=Firma,DC=Firma,DC=lan"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Get().Email("jan"); got != "" {
+		t.Fatalf("without a pattern: %q", got)
+	}
+	st, err := s.SetEmailPattern(&EmailPattern{Scheme: EmailLoginAtDomain})
+	if err != nil || st.Email("jan.kowalski") != "jan.kowalski@firma.lan" {
+		t.Fatalf("AD domain: %v %v", st.Email("jan.kowalski"), err)
+	}
+	// A new connection keeps the pattern.
+	if _, err := s.Configure(Settings{Mode: ActiveDirectory, AD: &ADConfig{BaseDN: "DC=firma,DC=lan"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if s.Get().Email("ewa") != "ewa@firma.lan" {
+		t.Fatalf("after reconfigure: %q", s.Get().Email("ewa"))
+	}
+	if _, err := s.SetEmailPattern(&EmailPattern{Scheme: EmailLoginAtDomain, Domain: "firma"}); !errors.Is(err, ErrBadEmailDomain) {
+		t.Fatalf("one-label domain: %v", err)
+	}
+	if st, _ := s.SetEmailPattern(nil); st.Email("ewa") != "" {
+		t.Fatal("turned off, still makes addresses")
+	}
+}

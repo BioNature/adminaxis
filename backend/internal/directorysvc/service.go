@@ -199,6 +199,10 @@ func (s *Service) toProto(ctx context.Context, st dirsettings.Settings) (*admina
 		out.ConfigureTime = timestamppb.New(st.ConfiguredAt)
 	}
 	out.LoginPattern = PatternProto(st.Pattern())
+	out.EmailPattern = &adminaxisv1.EmailPattern{}
+	if e := st.EmailPattern; e != nil && e.Scheme == dirsettings.EmailLoginAtDomain {
+		out.EmailPattern = &adminaxisv1.EmailPattern{Scheme: adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN, Domain: e.Domain}
+	}
 	if st.AD != nil {
 		out.ActiveDirectory = &adminaxisv1.ActiveDirectory{
 			Address: st.AD.Addr, ServerName: st.AD.ServerName, BaseDn: st.AD.BaseDN,
@@ -269,4 +273,29 @@ func (s *Service) UpdateLoginPattern(ctx context.Context, req *adminaxisv1.Updat
 		res.Examples = append(res.Examples, &adminaxisv1.LoginExample{GivenName: n[0], Surname: n[1], Usernames: c})
 	}
 	return res, nil
+}
+
+func (s *Service) UpdateEmailPattern(ctx context.Context, req *adminaxisv1.UpdateEmailPatternRequest) (*adminaxisv1.UpdateEmailPatternResponse, error) {
+	var p *dirsettings.EmailPattern
+	switch req.GetEmailPattern().GetScheme() {
+	case adminaxisv1.EmailScheme_EMAIL_SCHEME_UNSPECIFIED:
+	case adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN:
+		p = &dirsettings.EmailPattern{Scheme: dirsettings.EmailLoginAtDomain, Domain: req.GetEmailPattern().GetDomain()}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "unknown e-mail scheme")
+	}
+	st, err := s.store.SetEmailPattern(p)
+	switch {
+	case errors.Is(err, dirsettings.ErrBadEmailDomain):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "e-mail domain is not a valid domain name, e.g. firma.pl")
+	case err != nil:
+		s.log.ErrorContext(ctx, "save e-mail pattern failed", "err", err)
+		return nil, connect.NewError(connect.CodeInternal, "could not save the e-mail pattern")
+	}
+	s.log.InfoContext(ctx, "e-mail pattern changed", "pattern", fmt.Sprintf("%+v", st.EmailPattern))
+	out, err := s.toProto(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	return &adminaxisv1.UpdateEmailPatternResponse{Settings: out}, nil
 }

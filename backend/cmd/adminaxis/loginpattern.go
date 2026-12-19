@@ -170,3 +170,62 @@ Przykład: users suggest-login Jan Kowalski`,
 		},
 	}
 }
+
+// describeEmail is the e-mail pattern in words.
+func describeEmail(p *adminaxisv1.EmailPattern) string {
+	if p.GetScheme() == adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN {
+		return "automatycznie: login@" + p.GetDomain()
+	}
+	return "wpisywane przy zakładaniu konta"
+}
+
+func newEmailPatternCmd() *cobra.Command {
+	var domain string
+	var on, off bool
+	cmd := &cobra.Command{
+		Use:   "email-pattern",
+		Short: "Pokazuje lub ustawia automatyczne adresy e-mail nowych kont",
+		Long: `Adresy e-mail nowych kont mogą powstawać automatycznie według schematu
+login@domena (na razie jedyny). Wtedy users create bez --email (i panel:
+Nowe konto, puste pole E-mail) dostaje adres sam. Bez opcji pokazuje obecne
+ustawienie; zmiana – tylko SuperAdmin.
+
+Przykłady:
+  directory-services email-pattern --on                    login@domena AD (np. firma.lan)
+  directory-services email-pattern --on --domain firma.pl  login@firma.pl
+  directory-services email-pattern --off                   adresy wpisywane ręcznie`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			dc, err := directoryClient()
+			if err != nil {
+				return err
+			}
+			if !on && !off {
+				st, err := dc.GetDirectorySettings(cmd.Context(), &adminaxisv1.GetDirectorySettingsRequest{})
+				if err != nil {
+					return explain(err)
+				}
+				fmt.Printf("Adresy e-mail: %s\n", describeEmail(st.GetSettings().GetEmailPattern()))
+				return nil
+			}
+			if on && off {
+				return fmt.Errorf("podaj --on albo --off, nie oba")
+			}
+			p := &adminaxisv1.EmailPattern{}
+			if on {
+				p = &adminaxisv1.EmailPattern{Scheme: adminaxisv1.EmailScheme_EMAIL_SCHEME_LOGIN_AT_DOMAIN, Domain: domain}
+			}
+			res, err := dc.UpdateEmailPattern(cmd.Context(), &adminaxisv1.UpdateEmailPatternRequest{EmailPattern: p})
+			if err != nil {
+				return explain(err)
+			}
+			fmt.Printf("Adresy e-mail: %s\n", describeEmail(res.GetSettings().GetEmailPattern()))
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.BoolVar(&on, "on", false, "włącz adresy login@domena")
+	f.BoolVar(&off, "off", false, "wyłącz – adresy wpisywane ręcznie")
+	f.StringVar(&domain, "domain", "", "domena po @, np. firma.pl (domyślnie: domena Active Directory)")
+	return cmd
+}

@@ -403,7 +403,9 @@ type CreateUserRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Username    string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	// Required, as are given_name and surname.
+	// Required, as are given_name and surname – unless e-mail addresses are
+	// made automatically (DirectorySettings.email_pattern): then empty means
+	// the made one, e.g. login@domain.
 	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// Initial password, at least 12 characters.
 	Password string `protobuf:"bytes,4,opt,name=password,proto3" json:"password,omitempty"`

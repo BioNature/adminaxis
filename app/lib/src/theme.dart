@@ -41,6 +41,9 @@ class AaPalette {
 
   static const Color err = Color(0xFFE11D48);
   static const Color fieldOutline = Color(0xFF64748B);
+
+  /// Grey text in an empty field (a value filled in automatically).
+  static const Color placeholder = Color(0xFF94A3B8);
   static const Color primary = Color(0xFF2563EB);
   static const Color primaryHover = Color(0xFF1D4ED8);
   static const Color warning = Color(0xFFD97706);

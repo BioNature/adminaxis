@@ -203,7 +203,8 @@ i hasło). Konto z --no-role jest tylko widoczne i nie może się logować.
 Rola AAAdmin daje wszystkie uprawnienia (nadaje ją tylko SuperAdmin); inne
 role: roles list.
 
-Imię, nazwisko i e-mail są obowiązkowe. Bez LOGIN login powstaje z imienia
+Imię, nazwisko i e-mail są obowiązkowe; e-mail można pominąć, gdy adresy
+powstają automatycznie (directory-services email-pattern). Bez LOGIN login powstaje z imienia
 i nazwiska według wzorca (directory-services login-pattern); zajęty
 dostaje numer. Nazwa (--name) domyślnie to imię i nazwisko.
 
@@ -215,8 +216,8 @@ Przykład: users create --given-name Jan --surname Kowalski --email jan@firma.pl
 			if err != nil {
 				return err
 			}
-			if req.GetGivenName() == "" || req.GetSurname() == "" || email == "" {
-				return fmt.Errorf("podaj imię (--given-name), nazwisko (--surname) i e-mail (--email) – są obowiązkowe")
+			if req.GetGivenName() == "" || req.GetSurname() == "" {
+				return fmt.Errorf("podaj imię (--given-name) i nazwisko (--surname) – są obowiązkowe")
 			}
 			login := ""
 			if len(args) == 1 {

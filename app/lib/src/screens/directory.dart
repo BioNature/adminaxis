@@ -94,6 +94,7 @@ class _DirectorySectionState extends State<DirectorySection> {
         api: widget.api,
         saved: editing ? st.activeDirectory : null,
         pattern: st.loginPattern,
+        emailPattern: st.emailPattern,
         availableRoles: st.availableRoles,
         onSessionExpired: widget.onSessionExpired,
         onSaved: _saved,
@@ -118,6 +119,8 @@ class _DirectorySectionState extends State<DirectorySection> {
             ),
             const SizedBox(height: 24),
             _patternPanel(st),
+            const SizedBox(height: 24),
+            _emailPanel(st),
           ],
         ),
         DirectoryMode.DIRECTORY_MODE_INTERNAL => Column(
@@ -131,6 +134,8 @@ class _DirectorySectionState extends State<DirectorySection> {
             ),
             const SizedBox(height: 24),
             _patternPanel(st),
+            const SizedBox(height: 24),
+            _emailPanel(st),
           ],
         ),
         _ => Panel(
@@ -142,6 +147,14 @@ class _DirectorySectionState extends State<DirectorySection> {
 
     return body;
   }
+
+  Widget _emailPanel(DirectorySettings st) => EmailPatternPanel(
+    key: ValueKey(st.emailPattern.writeToJson()),
+    api: widget.api,
+    settings: st,
+    onSessionExpired: widget.onSessionExpired,
+    onSaved: _patternSaved,
+  );
 
   Widget _patternPanel(DirectorySettings st) => LoginPatternPanel(
     key: ValueKey(st.loginPattern.writeToJson()),
@@ -512,6 +525,7 @@ class _AdForm extends StatefulWidget {
     required this.api,
     required this.saved,
     required this.pattern,
+    required this.emailPattern,
     required this.availableRoles,
     required this.onSessionExpired,
     required this.onSaved,
@@ -522,6 +536,9 @@ class _AdForm extends StatefulWidget {
 
   /// The login pattern in force (set together with the first connection).
   final LoginPattern pattern;
+
+  /// How e-mail addresses are made (set together with the first connection).
+  final EmailPattern emailPattern;
 
   /// The saved connection when changing it; null the first time.
   final ActiveDirectory? saved;
@@ -546,6 +563,7 @@ class _AdFormState extends State<_AdForm> {
   String? _error;
   bool _testing = false, _saving = false;
   late LoginPattern _pattern = normalizedPattern(widget.pattern);
+  late EmailPattern _email = widget.emailPattern;
 
   bool get _editing => widget.saved != null;
 
@@ -632,6 +650,14 @@ class _AdFormState extends State<_AdForm> {
           res.settings = up.settings;
         } catch (e) {
           // The connection is saved; the pattern can be set in Źródło kont.
+          if (isUnauthenticated(e)) return widget.onSessionExpired();
+        }
+      }
+      if (!_editing && _email.writeToJson() != widget.emailPattern.writeToJson()) {
+        try {
+          final up = await widget.api.directory.updateEmailPattern(UpdateEmailPatternRequest(emailPattern: _email));
+          res.settings = up.settings;
+        } catch (e) {
           if (isUnauthenticated(e)) return widget.onSessionExpired();
         }
       }
@@ -752,6 +778,20 @@ class _AdFormState extends State<_AdForm> {
                 initial: widget.pattern,
                 enabled: !_saving,
                 onChanged: (v) => _pattern = v,
+              ),
+            ),
+            const SizedBox(height: 20),
+            step('6', 'Adresy e-mail nowych kont'),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: EmailPatternEditor(
+                initial: widget.emailPattern,
+                defaultDomain: [
+                  for (final part in _baseDn.text.split(','))
+                    if (part.trim().toUpperCase().startsWith('DC=')) part.trim().substring(3).toLowerCase(),
+                ].join('.'),
+                enabled: !_saving,
+                onChanged: (v) => _email = v,
               ),
             ),
           ],

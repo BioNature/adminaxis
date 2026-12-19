@@ -30,6 +30,7 @@ class DirectorySettings extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? availableRoles,
     ActiveDirectory? activeDirectory,
     LoginPattern? loginPattern,
+    EmailPattern? emailPattern,
   }) {
     final result = DirectorySettings._();
     if (mode != null) result.mode = mode;
@@ -37,6 +38,7 @@ class DirectorySettings extends $pb.GeneratedMessage {
     if (availableRoles != null) result.availableRoles.addAll(availableRoles);
     if (activeDirectory != null) result.activeDirectory = activeDirectory;
     if (loginPattern != null) result.loginPattern = loginPattern;
+    if (emailPattern != null) result.emailPattern = emailPattern;
     return result;
   }
 
@@ -62,6 +64,8 @@ class DirectorySettings extends $pb.GeneratedMessage {
         subBuilder: ActiveDirectory.$_createMessage)
     ..aOM<LoginPattern>(5, _omitFieldNames ? '' : 'loginPattern',
         subBuilder: LoginPattern.$_createMessage)
+    ..aOM<EmailPattern>(6, _omitFieldNames ? '' : 'emailPattern',
+        subBuilder: EmailPattern.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -136,6 +140,18 @@ class DirectorySettings extends $pb.GeneratedMessage {
   void clearLoginPattern() => $_clearField(5);
   @$pb.TagNumber(5)
   LoginPattern ensureLoginPattern() => $_ensure(4);
+
+  /// How e-mail addresses of new accounts are made (none until it is set).
+  @$pb.TagNumber(6)
+  EmailPattern get emailPattern => $_getN(5);
+  @$pb.TagNumber(6)
+  set emailPattern(EmailPattern value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasEmailPattern() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearEmailPattern() => $_clearField(6);
+  @$pb.TagNumber(6)
+  EmailPattern ensureEmailPattern() => $_ensure(5);
 }
 
 class GetDirectorySettingsRequest extends $pb.GeneratedMessage {
@@ -1136,6 +1152,208 @@ class UpdateLoginPatternResponse extends $pb.GeneratedMessage {
   $pb.PbList<LoginExample> get examples => $_getList(1);
 }
 
+/// EmailPattern makes e-mail addresses of new accounts.
+class EmailPattern extends $pb.GeneratedMessage {
+  factory EmailPattern({
+    EmailScheme? scheme,
+    $core.String? domain,
+  }) {
+    final result = EmailPattern._();
+    if (scheme != null) result.scheme = scheme;
+    if (domain != null) result.domain = domain;
+    return result;
+  }
+
+  EmailPattern._();
+
+  factory EmailPattern.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EmailPattern()..mergeFromBuffer(data, registry);
+  factory EmailPattern.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EmailPattern()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EmailPattern',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: EmailPattern.$_createMessage)
+    ..aE<EmailScheme>(1, _omitFieldNames ? '' : 'scheme',
+        enumValues: EmailScheme.values)
+    ..aOS(2, _omitFieldNames ? '' : 'domain')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EmailPattern clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EmailPattern copyWith(void Function(EmailPattern) updates) =>
+      super.copyWith((message) => updates(message as EmailPattern))
+          as EmailPattern;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EmailPattern() / EmailPattern.new instead')
+  static EmailPattern create() => EmailPattern._();
+  static $pb.GeneratedMessage $_createMessage() => EmailPattern._();
+  @$core.override
+  EmailPattern createEmptyInstance() => EmailPattern._();
+  @$core.pragma('dart2js:noInline')
+  static EmailPattern getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EmailPattern>(
+          EmailPattern.$_createMessage);
+  static EmailPattern? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  EmailScheme get scheme => $_getN(0);
+  @$pb.TagNumber(1)
+  set scheme(EmailScheme value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasScheme() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearScheme() => $_clearField(1);
+
+  /// The domain after "@", e.g. firma.pl. Empty when saving with a scheme:
+  /// the Active Directory domain (from the start branch).
+  @$pb.TagNumber(2)
+  $core.String get domain => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set domain($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDomain() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDomain() => $_clearField(2);
+}
+
+class UpdateEmailPatternRequest extends $pb.GeneratedMessage {
+  factory UpdateEmailPatternRequest({
+    EmailPattern? emailPattern,
+  }) {
+    final result = UpdateEmailPatternRequest._();
+    if (emailPattern != null) result.emailPattern = emailPattern;
+    return result;
+  }
+
+  UpdateEmailPatternRequest._();
+
+  factory UpdateEmailPatternRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateEmailPatternRequest()..mergeFromBuffer(data, registry);
+  factory UpdateEmailPatternRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateEmailPatternRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateEmailPatternRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateEmailPatternRequest.$_createMessage)
+    ..aOM<EmailPattern>(1, _omitFieldNames ? '' : 'emailPattern',
+        subBuilder: EmailPattern.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateEmailPatternRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateEmailPatternRequest copyWith(
+          void Function(UpdateEmailPatternRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateEmailPatternRequest))
+          as UpdateEmailPatternRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateEmailPatternRequest() / UpdateEmailPatternRequest.new instead')
+  static UpdateEmailPatternRequest create() => UpdateEmailPatternRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateEmailPatternRequest._();
+  @$core.override
+  UpdateEmailPatternRequest createEmptyInstance() =>
+      UpdateEmailPatternRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateEmailPatternRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateEmailPatternRequest>(
+          UpdateEmailPatternRequest.$_createMessage);
+  static UpdateEmailPatternRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  EmailPattern get emailPattern => $_getN(0);
+  @$pb.TagNumber(1)
+  set emailPattern(EmailPattern value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEmailPattern() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEmailPattern() => $_clearField(1);
+  @$pb.TagNumber(1)
+  EmailPattern ensureEmailPattern() => $_ensure(0);
+}
+
+class UpdateEmailPatternResponse extends $pb.GeneratedMessage {
+  factory UpdateEmailPatternResponse({
+    DirectorySettings? settings,
+  }) {
+    final result = UpdateEmailPatternResponse._();
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  UpdateEmailPatternResponse._();
+
+  factory UpdateEmailPatternResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateEmailPatternResponse()..mergeFromBuffer(data, registry);
+  factory UpdateEmailPatternResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateEmailPatternResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateEmailPatternResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'adminaxis.v1'),
+      createEmptyInstance: UpdateEmailPatternResponse.$_createMessage)
+    ..aOM<DirectorySettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: DirectorySettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateEmailPatternResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateEmailPatternResponse copyWith(
+          void Function(UpdateEmailPatternResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as UpdateEmailPatternResponse))
+          as UpdateEmailPatternResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateEmailPatternResponse() / UpdateEmailPatternResponse.new instead')
+  static UpdateEmailPatternResponse create() => UpdateEmailPatternResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateEmailPatternResponse._();
+  @$core.override
+  UpdateEmailPatternResponse createEmptyInstance() =>
+      UpdateEmailPatternResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateEmailPatternResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateEmailPatternResponse>(
+          UpdateEmailPatternResponse.$_createMessage);
+  static UpdateEmailPatternResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DirectorySettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(DirectorySettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  DirectorySettings ensureSettings() => $_ensure(0);
+}
+
 /// DirectoryService configures where AdminAxis users come from. Choosing the
 /// user directory is the first configuration step: until then only account 0
 /// can log in and every other service answers FAILED_PRECONDITION.
@@ -1167,6 +1385,13 @@ class DirectoryServiceApi {
           $pb.ClientContext? ctx, UpdateLoginPatternRequest request) =>
       _client.invoke<UpdateLoginPatternResponse>(ctx, 'DirectoryService',
           'UpdateLoginPattern', request, UpdateLoginPatternResponse());
+
+  /// UpdateEmailPattern sets whether e-mail addresses of new accounts are
+  /// made automatically (CreateUser without email). SuperAdmin only.
+  $async.Future<UpdateEmailPatternResponse> updateEmailPattern(
+          $pb.ClientContext? ctx, UpdateEmailPatternRequest request) =>
+      _client.invoke<UpdateEmailPatternResponse>(ctx, 'DirectoryService',
+          'UpdateEmailPattern', request, UpdateEmailPatternResponse());
 }
 
 const $core.bool _omitFieldNames =

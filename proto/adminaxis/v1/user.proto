@@ -119,7 +119,9 @@ message GetUserResponse {
 message CreateUserRequest {
   string username = 1;
   string display_name = 2;
-  // Required, as are given_name and surname.
+  // Required, as are given_name and surname – unless e-mail addresses are
+  // made automatically (DirectorySettings.email_pattern): then empty means
+  // the made one, e.g. login@domain.
   string email = 3;
   // Initial password, at least 12 characters.
   string password = 4;

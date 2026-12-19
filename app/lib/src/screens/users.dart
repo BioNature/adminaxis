@@ -37,6 +37,7 @@ class UsersScreen extends StatefulWidget {
 
 class _UsersScreenState extends State<UsersScreen> {
   DirectoryMode? _mode;
+  DirectorySettings? _settings;
   String? _error;
   int _tab = 0;
 
@@ -51,7 +52,12 @@ class _UsersScreenState extends State<UsersScreen> {
   Future<void> _loadMode() async {
     try {
       final res = await widget.api.directory.getDirectorySettings(GetDirectorySettingsRequest());
-      if (mounted) setState(() => _mode = res.settings.mode);
+      if (mounted) {
+        setState(() {
+          _mode = res.settings.mode;
+          _settings = res.settings;
+        });
+      }
     } catch (e) {
       if (isUnauthenticated(e)) return widget.onSessionExpired();
       if (mounted) setState(() => _error = explain(e));
@@ -68,7 +74,13 @@ class _UsersScreenState extends State<UsersScreen> {
       if (configured && (_zero || widget.me.may(Perm.usersView)))
         (
           'Konta',
-          () => _AccountsTab(api: widget.api, me: widget.me, mode: mode, onSessionExpired: widget.onSessionExpired),
+          () => _AccountsTab(
+            api: widget.api,
+            me: widget.me,
+            mode: mode,
+            emailPattern: _settings?.emailPattern,
+            onSessionExpired: widget.onSessionExpired,
+          ),
         ),
       if (_zero)
         (
@@ -76,7 +88,10 @@ class _UsersScreenState extends State<UsersScreen> {
           () => DirectorySection(
             api: widget.api,
             onSessionExpired: widget.onSessionExpired,
-            onConfigured: (st) => setState(() => _mode = st.mode),
+            onConfigured: (st) => setState(() {
+              _mode = st.mode;
+              _settings = st;
+            }),
           ),
         ),
     ];
@@ -144,11 +159,20 @@ class _UsersScreenState extends State<UsersScreen> {
 
 /// The list of accounts and, for the chosen one, its details and roles.
 class _AccountsTab extends StatefulWidget {
-  const _AccountsTab({required this.api, required this.me, required this.mode, required this.onSessionExpired});
+  const _AccountsTab({
+    required this.api,
+    required this.me,
+    required this.mode,
+    required this.emailPattern,
+    required this.onSessionExpired,
+  });
 
   /// The directory mode: accounts can be changed here only in the internal
   /// directory and in Active Directory.
   final DirectoryMode mode;
+
+  /// How e-mail addresses of new accounts are made (null: not known).
+  final EmailPattern? emailPattern;
 
   final Api api;
   final Me me;
@@ -369,6 +393,9 @@ class _AccountsTabState extends State<_AccountsTab> {
             me: widget.me,
             roles: _roles,
             activeDirectory: widget.mode == DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY,
+            emailDomain: widget.emailPattern?.scheme == EmailScheme.EMAIL_SCHEME_LOGIN_AT_DOMAIN
+                ? widget.emailPattern!.domain
+                : null,
             onSessionExpired: widget.onSessionExpired,
             onCreated: _created,
             onCancel: () => setState(() => _creating = false),
