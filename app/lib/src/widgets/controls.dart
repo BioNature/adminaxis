@@ -65,14 +65,16 @@ class AaField extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: error
-                      ? const [AaPalette.err, AaPalette.err, AaPalette.err]
-                      : [AaPalette.fieldOutline, AaPalette.fieldOutline, p.field],
+                  colors: [
+                    error ? AaPalette.err : AaPalette.fieldOutline,
+                    error ? AaPalette.err : AaPalette.fieldOutline,
+                    p.field,
+                  ],
                   stops: const [0, 0.62, 1],
                 ),
               ),
               child: Padding(
-                padding: error ? const EdgeInsets.fromLTRB(1.5, 1.5, 0, 1.5) : const EdgeInsets.fromLTRB(1, 1, 0, 1),
+                padding: const EdgeInsets.fromLTRB(1, 1, 0, 1),
                 child: ClipPath(
                   clipper: const SlantClipper(cutRight: 13.4),
                   child: ColoredBox(
