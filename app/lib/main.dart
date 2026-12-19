@@ -153,40 +153,65 @@ class _PanelAppState extends State<PanelApp> {
         );
       case _Stage.home:
         final me = _me!;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TopBar(
-              userName: me.user.username,
-              dark: _dark,
-              onTheme: _setTheme,
-              onLogout: _logout,
-              onHome: _page == _Page.menu ? null : () => setState(() => _page = _Page.menu),
-            ),
-            Expanded(
-              child: switch (_page) {
-                _Page.menu => MenuScreen(
-                  me: me,
-                  onOpenAccount: () => setState(() => _page = _Page.account),
-                  onOpenDirectory: () => setState(() => _page = _Page.directory),
-                ),
-                _Page.directory => UsersScreen(
-                  api: widget.api,
-                  me: me,
-                  onSessionExpired: _sessionExpired,
-                  onBack: () => setState(() => _page = _Page.menu),
-                ),
-                _Page.account => AccountScreen(
-                  api: widget.api,
-                  me: me,
-                  onMeChanged: (m) => setState(() => _me = m),
-                  onSessionExpired: _sessionExpired,
-                  onBack: () => setState(() => _page = _Page.menu),
-                ),
-              },
-            ),
-          ],
+        return _FadeIn(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TopBar(
+                userName: me.user.username,
+                dark: _dark,
+                onTheme: _setTheme,
+                onLogout: _logout,
+                onHome: _page == _Page.menu ? null : () => setState(() => _page = _Page.menu),
+              ),
+              Expanded(
+                child: switch (_page) {
+                  _Page.menu => MenuScreen(
+                    me: me,
+                    onOpenAccount: () => setState(() => _page = _Page.account),
+                    onOpenDirectory: () => setState(() => _page = _Page.directory),
+                  ),
+                  _Page.directory => UsersScreen(
+                    api: widget.api,
+                    me: me,
+                    onSessionExpired: _sessionExpired,
+                    onBack: () => setState(() => _page = _Page.menu),
+                  ),
+                  _Page.account => AccountScreen(
+                    api: widget.api,
+                    me: me,
+                    onMeChanged: (m) => setState(() => _me = m),
+                    onSessionExpired: _sessionExpired,
+                    onBack: () => setState(() => _page = _Page.menu),
+                  ),
+                },
+              ),
+            ],
+          ),
         );
     }
+  }
+}
+
+/// The menu appears after the login screen has left: a short fade with a
+/// slight rise (none when the system turns animations off).
+class _FadeIn extends StatelessWidget {
+  const _FadeIn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 450),
+      curve: const Cubic(0.2, 0.8, 0.2, 1),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+      ),
+      child: child,
+    );
   }
 }

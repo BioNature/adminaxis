@@ -188,22 +188,55 @@ class AccentBar extends StatelessWidget {
 /// Four decorative stripes on the right of the login screen. They slide in
 /// once, when the screen appears (not on a theme change).
 class Stripes extends StatefulWidget {
-  const Stripes({super.key});
+  const Stripes({super.key, this.delay = Duration.zero, this.leaving = false, this.onLeft});
+
+  /// Wait before sliding in (the entry form arrives first).
+  final Duration delay;
+
+  /// Fly out to the left, top stripe first, then call [onLeft].
+  final bool leaving;
+  final VoidCallback? onLeft;
 
   @override
   State<Stripes> createState() => _StripesState();
 }
 
-class _StripesState extends State<Stripes> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1230), // 900 ms + 330 ms delay
-  )..forward();
+class _StripesState extends State<Stripes> with TickerProviderStateMixin {
+  // In: 900 ms each, delays 0 / 110 / 220 / 330 ms (mockupy/README.md §3).
+  late final AnimationController _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 1230));
+  // Out: 650 ms each, same delays, accelerating to the left.
+  late final AnimationController _out = AnimationController(vsync: this, duration: const Duration(milliseconds: 980));
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(widget.delay, () {
+      if (mounted && !widget.leaving) _in.forward();
+    });
+    if (widget.leaving) _leave();
+  }
+
+  @override
+  void didUpdateWidget(Stripes old) {
+    super.didUpdateWidget(old);
+    if (widget.leaving && !old.leaving) _leave();
+  }
+
+  Future<void> _leave() async {
+    await _out.forward();
+    widget.onLeft?.call();
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _in.dispose();
+    _out.dispose();
     super.dispose();
+  }
+
+  static double _stage(double v, int i, int each, int total) {
+    final start = i * 110 / total, end = start + each / total;
+    return ((v - start) / (end - start)).clamp(0.0, 1.0);
   }
 
   @override
@@ -211,6 +244,7 @@ class _StripesState extends State<Stripes> with SingleTickerProviderStateMixin {
     final p = AaTheme.of(context);
     const widths = [1.0, 0.84, 0.68, 0.52];
     const curve = Cubic(0.2, 0.8, 0.2, 1);
+    final screen = MediaQuery.sizeOf(context).width;
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, box) => Column(
@@ -220,13 +254,13 @@ class _StripesState extends State<Stripes> with SingleTickerProviderStateMixin {
             for (var i = 0; i < 4; i++) ...[
               if (i > 0) const SizedBox(height: 22),
               AnimatedBuilder(
-                animation: _c,
+                animation: Listenable.merge([_in, _out]),
                 builder: (context, child) {
-                  final start = i * 110 / 1230, end = start + 900 / 1230;
-                  final t = curve.transform(((_c.value - start) / (end - start)).clamp(0.0, 1.0));
+                  final t = curve.transform(_stage(_in.value, i, 900, 1230));
+                  final o = Curves.easeInCubic.transform(_stage(_out.value, i, 650, 980));
                   return Opacity(
-                    opacity: t,
-                    child: Transform.translate(offset: Offset(80 * (1 - t), 0), child: child),
+                    opacity: t * (1 - Curves.easeIn.transform(o)),
+                    child: Transform.translate(offset: Offset(80 * (1 - t) - screen * o, 0), child: child),
                   );
                 },
                 child: ClipPath(

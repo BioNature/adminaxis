@@ -12,17 +12,69 @@ import '../widgets/chrome.dart';
 /// Layout of the screens before login (mockupy/README.md §3): form on the
 /// left (10 % margin, max 360 px, centred vertically), stripes on the right,
 /// theme switch in the top right corner.
-class EntryFrame extends StatelessWidget {
-  const EntryFrame({super.key, required this.dark, required this.onTheme, required this.child});
+///
+/// Entry: the form fades in sliding down a little, then the stripes slide
+/// in. Leaving (after a successful login): the form fades out, the stripes
+/// fly to the left top first, then [onLeft]. Without animations (system
+/// setting) everything is shown at once.
+class EntryFrame extends StatefulWidget {
+  const EntryFrame({
+    super.key,
+    required this.dark,
+    required this.onTheme,
+    required this.child,
+    this.leaving = false,
+    this.onLeft,
+  });
 
   final bool dark;
   final ValueChanged<bool> onTheme;
   final Widget child;
+  final bool leaving;
+  final VoidCallback? onLeft;
+
+  @override
+  State<EntryFrame> createState() => _EntryFrameState();
+}
+
+class _EntryFrameState extends State<EntryFrame> with SingleTickerProviderStateMixin {
+  static const _formIn = Duration(milliseconds: 600);
+  static const _formOut = Duration(milliseconds: 260);
+  late final AnimationController _form = AnimationController(vsync: this, duration: _formIn, reverseDuration: _formOut);
+  bool _stripesLeaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _form.forward();
+  }
+
+  @override
+  void didUpdateWidget(EntryFrame old) {
+    super.didUpdateWidget(old);
+    if (widget.leaving && !old.leaving) _leave();
+  }
+
+  Future<void> _leave() async {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (MediaQuery.disableAnimationsOf(context)) return widget.onLeft?.call();
+    await _form.reverse();
+    if (!mounted) return;
+    if (!wide) return widget.onLeft?.call();
+    setState(() => _stripesLeaving = true); // the stripes call onLeft
+  }
+
+  @override
+  void dispose() {
+    _form.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final wide = size.width >= 900;
+    final still = MediaQuery.disableAnimationsOf(context);
     return Stack(
       children: [
         if (wide)
@@ -31,17 +83,37 @@ class EntryFrame extends StatelessWidget {
             top: 0,
             bottom: 0,
             width: size.width * 0.46,
-            child: const Center(child: Stripes()),
+            child: Center(
+              child: still ? const Stripes() : Stripes(delay: _formIn, leaving: _stripesLeaving, onLeft: widget.onLeft),
+            ),
           ),
         Positioned.fill(
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: size.height),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(wide ? size.width * 0.10 : 24, 64, 24, 64),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: child),
+          child: AnimatedBuilder(
+            animation: _form,
+            builder: (context, child) {
+              if (still) return child!;
+              final v = _form.value;
+              final fade = _form.status == AnimationStatus.reverse
+                  ? Curves.easeOut.transform(v)
+                  : Curves.easeOut.transform((v / 0.6).clamp(0.0, 1.0)); // quickly visible
+              final drop = const Cubic(0.2, 0.8, 0.2, 1).transform(v);
+              return Opacity(
+                opacity: fade,
+                child: Transform.translate(offset: Offset(0, -36 * (1 - drop)), child: child),
+              );
+            },
+            child: IgnorePointer(
+              ignoring: widget.leaving,
+              child: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: size.height),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(wide ? size.width * 0.10 : 24, 64, 24, 64),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: widget.child),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -50,7 +122,7 @@ class EntryFrame extends StatelessWidget {
         Positioned(
           top: 24,
           right: sidePadding(context),
-          child: ThemeSwitch(dark: dark, onChanged: onTheme),
+          child: ThemeSwitch(dark: widget.dark, onChanged: widget.onTheme),
         ),
       ],
     );
@@ -101,6 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   late String? _error = widget.notice;
   bool _busy = false;
+  Me? _done; // logged in: the screen is leaving
 
   @override
   void dispose() {
@@ -124,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final res = await widget.api.auth.login(LoginRequest(username: user, password: password));
       TextInput.finishAutofillContext(); // lets the browser offer to save it
-      widget.onLoggedIn(Me.fromLogin(res));
+      if (mounted) setState(() => _done = Me.fromLogin(res));
     } catch (e) {
       if (isPasswordChangeRequired(e)) {
         widget.onPasswordChangeRequired(user, password);
@@ -145,6 +218,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return EntryFrame(
       dark: widget.dark,
       onTheme: widget.onTheme,
+      leaving: _done != null,
+      onLeft: () => widget.onLoggedIn(_done!),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

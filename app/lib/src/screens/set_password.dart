@@ -45,6 +45,7 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
   final _repeat = TextEditingController();
   GetPasswordPolicyResponse? _policy;
   String? _error;
+  Me? _done; // logged in: the screen is leaving
   bool _busy = false;
 
   @override
@@ -93,7 +94,7 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     try {
       final res = await widget.api.auth.login(LoginRequest(username: widget.username, password: pw));
       TextInput.finishAutofillContext();
-      widget.onLoggedIn(Me.fromLogin(res));
+      if (mounted) setState(() => _done = Me.fromLogin(res));
     } catch (e) {
       widget.onLoginFailed('Hasło zmienione. ${explain(e)}');
     }
@@ -105,6 +106,8 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
     return EntryFrame(
       dark: widget.dark,
       onTheme: widget.onTheme,
+      leaving: _done != null,
+      onLeft: () => widget.onLoggedIn(_done!),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
