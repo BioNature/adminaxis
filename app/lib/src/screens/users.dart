@@ -7,6 +7,7 @@ import '../accounts_util.dart';
 import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../widgets/motion.dart';
 import '../widgets/brand.dart';
 import '../widgets/chrome.dart';
 import '../widgets/controls.dart';
@@ -120,7 +121,9 @@ class _UsersScreenState extends State<UsersScreen> {
             AaTabs(tabs: [for (final t in tabs) t.$1], selected: tab, onSelect: (i) => setState(() => _tab = i)),
             const SizedBox(height: 24),
           ],
-          KeyedSubtree(key: ValueKey(tabs[tab].$1), child: tabs[tab].$2()),
+          PanelSwitcher(
+            child: KeyedSubtree(key: ValueKey(tabs[tab].$1), child: tabs[tab].$2()),
+          ),
         ],
       );
     }
@@ -433,12 +436,17 @@ class _AccountsTabState extends State<_AccountsTab> {
             const SizedBox(width: 24),
             Expanded(
               flex: 2,
-              child:
-                  detail ??
-                  Panel(
-                    title: 'Szczegóły',
-                    child: Text('Wybierz osobę z listy, żeby zobaczyć jej dane i role.', style: AaText.body(p)),
-                  ),
+              child: PanelSwitcher(
+                child: KeyedSubtree(
+                  key: ValueKey(_creating ? '+new' : sel?.username ?? ''),
+                  child:
+                      detail ??
+                      Panel(
+                        title: 'Szczegóły',
+                        child: Text('Wybierz osobę z listy, żeby zobaczyć jej dane i role.', style: AaText.body(p)),
+                      ),
+                ),
+              ),
             ),
           ],
         );

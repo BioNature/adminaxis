@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'gen/adminaxis/v1/auth.pb.dart';
+import 'src/widgets/motion.dart';
 import 'src/api.dart';
 import 'src/session.dart';
 import 'src/screens/account.dart';
@@ -165,26 +166,31 @@ class _PanelAppState extends State<PanelApp> {
                 onHome: _page == _Page.menu ? null : () => setState(() => _page = _Page.menu),
               ),
               Expanded(
-                child: switch (_page) {
-                  _Page.menu => MenuScreen(
-                    me: me,
-                    onOpenAccount: () => setState(() => _page = _Page.account),
-                    onOpenDirectory: () => setState(() => _page = _Page.directory),
-                  ),
-                  _Page.directory => UsersScreen(
-                    api: widget.api,
-                    me: me,
-                    onSessionExpired: _sessionExpired,
-                    onBack: () => setState(() => _page = _Page.menu),
-                  ),
-                  _Page.account => AccountScreen(
-                    api: widget.api,
-                    me: me,
-                    onMeChanged: (m) => setState(() => _me = m),
-                    onSessionExpired: _sessionExpired,
-                    onBack: () => setState(() => _page = _Page.menu),
-                  ),
-                },
+                child: PanelSwitcher(
+                  child: switch (_page) {
+                    _Page.menu => MenuScreen(
+                      key: const ValueKey(_Page.menu),
+                      me: me,
+                      onOpenAccount: () => setState(() => _page = _Page.account),
+                      onOpenDirectory: () => setState(() => _page = _Page.directory),
+                    ),
+                    _Page.directory => UsersScreen(
+                      key: const ValueKey(_Page.directory),
+                      api: widget.api,
+                      me: me,
+                      onSessionExpired: _sessionExpired,
+                      onBack: () => setState(() => _page = _Page.menu),
+                    ),
+                    _Page.account => AccountScreen(
+                      key: const ValueKey(_Page.account),
+                      api: widget.api,
+                      me: me,
+                      onMeChanged: (m) => setState(() => _me = m),
+                      onSessionExpired: _sessionExpired,
+                      onBack: () => setState(() => _page = _Page.menu),
+                    ),
+                  },
+                ),
               ),
             ],
           ),
@@ -193,8 +199,8 @@ class _PanelAppState extends State<PanelApp> {
   }
 }
 
-/// The menu appears after the login screen has left: a short fade with a
-/// slight rise (none when the system turns animations off).
+/// The top bar fades in after the login screen has left; the page itself
+/// comes in with [PanelSwitcher] (still when animations are off).
 class _FadeIn extends StatelessWidget {
   const _FadeIn({required this.child});
 
@@ -207,10 +213,7 @@ class _FadeIn extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 450),
       curve: const Cubic(0.2, 0.8, 0.2, 1),
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
-      ),
+      builder: (context, t, child) => Opacity(opacity: t, child: child),
       child: child,
     );
   }
