@@ -402,17 +402,7 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AaTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 200, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
-          Expanded(child: SelectableText(value.isEmpty ? '—' : value, style: AaText.value(p))),
-        ],
-      ),
-    );
+    return AaInfoRow(label: label, value: value.isEmpty ? '—' : value, labelWidth: 200);
   }
 }
 

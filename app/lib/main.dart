@@ -118,6 +118,7 @@ class _PanelAppState extends State<PanelApp> {
         debugShowCheckedModeBanner: false,
         theme: materialTheme(p),
         locale: const Locale('pl'),
+        builder: (context, child) => MinAppWidth(child: child!),
         home: AnnotatedRegion<SystemUiOverlayStyle>(
           value: _dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: Scaffold(

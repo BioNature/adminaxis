@@ -182,17 +182,7 @@ class _DataPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (label, value) in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 130, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
-                  Expanded(child: SelectableText(value, style: AaText.value(p))),
-                ],
-              ),
-            ),
+          for (final (label, value) in rows) AaInfoRow(label: label, value: value, labelWidth: 130),
           for (final h in hints) ...[const SizedBox(height: 6), Text(h, style: AaText.label(p).copyWith(height: 1.45))],
         ],
       ),

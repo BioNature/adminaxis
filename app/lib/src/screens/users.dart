@@ -334,31 +334,47 @@ class _AccountsTabState extends State<_AccountsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: AaField(label: 'Szukaj (login, nazwisko, stanowisko, rola)', controller: _search),
+          LayoutBuilder(
+            builder: (context, box) {
+              final search = AaField(label: 'Szukaj (login, nazwisko, stanowisko, rola)', controller: _search);
+              final actions = [
+                if (_mayCreate) ...[
+                  AaButton(label: 'Nowe konto', onPressed: _creating ? null : _startCreating),
+                  const SizedBox(width: 8),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: AaIconButton(
+                    icon: LineIcon.refresh,
+                    tooltip: 'Odśwież listę',
+                    onPressed: () {
+                      if (!_loading) _load();
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              if (_mayCreate) ...[
-                AaButton(label: 'Nowe konto', onPressed: _creating ? null : _startCreating),
-                const SizedBox(width: 8),
-              ],
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: AaIconButton(
-                  icon: LineIcon.refresh,
-                  tooltip: 'Odśwież listę',
-                  onPressed: () {
-                    if (!_loading) _load();
-                  },
-                ),
-              ),
-            ],
+              ];
+              // Narrow: the search gets its own line above the buttons.
+              if (box.maxWidth < 520) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    search,
+                    const SizedBox(height: 12),
+                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: actions),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: search),
+                  ),
+                  const SizedBox(width: 12),
+                  ...actions,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           if (_notice != null) ...[SelectionArea(child: AaSuccess(_notice!)), const SizedBox(height: 12)],
@@ -976,17 +992,7 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AaTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 140, child: Text(label, style: AaText.label(p).copyWith(height: 1.6))),
-          Expanded(child: SelectableText(value, style: AaText.value(p))),
-        ],
-      ),
-    );
+    return AaInfoRow(label: label, value: value, labelWidth: 140, gap: 8);
   }
 }
 

@@ -8,6 +8,54 @@ import 'icons.dart';
 /// Horizontal page padding: clamp(20px, 3.3vw, 64px) from the mockup.
 double sidePadding(BuildContext context) => (MediaQuery.sizeOf(context).width * 0.033).clamp(20.0, 64.0);
 
+/// The narrowest layout the panel is drawn for (small phones). A narrower
+/// window does not squeeze the interface: the page keeps this width and
+/// scrolls sideways.
+const double minAppWidth = 360;
+
+class MinAppWidth extends StatefulWidget {
+  const MinAppWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<MinAppWidth> createState() => _MinAppWidthState();
+}
+
+class _MinAppWidthState extends State<MinAppWidth> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth >= minAppWidth) return widget.child;
+      final mq = MediaQuery.of(context);
+      return Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: minAppWidth,
+            height: box.maxHeight,
+            child: MediaQuery(
+              data: mq.copyWith(size: Size(minAppWidth, mq.size.height)),
+              child: widget.child,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Top bar after login (§4): logo on the left; theme switch, user name and
 /// log out on the right.
 class TopBar extends StatelessWidget {

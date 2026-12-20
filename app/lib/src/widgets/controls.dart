@@ -380,37 +380,43 @@ class AaTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
+    // Narrow screens: tighter tabs in one line that scrolls sideways when
+    // it still does not fit (never a second row).
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: p.line)),
       ),
-      child: Wrap(
-        children: [
-          for (var i = 0; i < tabs.length; i++)
-            Semantics(
-              button: true,
-              selected: i == selected,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => onSelect(i),
-                  child: ClipPath(
-                    clipper: const SlantClipper(cutLeft: 8, cutRight: 8),
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                      color: i == selected ? p.acc.withValues(alpha: 0.14) : null,
-                      child: Align(
-                        widthFactor: 1,
-                        child: Text(
-                          tabs[i].toUpperCase(),
-                          style: TextStyle(
-                            fontFamily: display,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            letterSpacing: 1.2,
-                            color: i == selected ? p.acc : p.muted,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              Semantics(
+                button: true,
+                selected: i == selected,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: () => onSelect(i),
+                    child: ClipPath(
+                      clipper: const SlantClipper(cutLeft: 8, cutRight: 8),
+                      child: Container(
+                        height: 40,
+                        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 22),
+                        color: i == selected ? p.acc.withValues(alpha: 0.14) : null,
+                        child: Align(
+                          widthFactor: 1,
+                          child: Text(
+                            tabs[i].toUpperCase(),
+                            style: TextStyle(
+                              fontFamily: display,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              letterSpacing: narrow ? 0.6 : 1.2,
+                              color: i == selected ? p.acc : p.muted,
+                            ),
                           ),
                         ),
                       ),
@@ -418,8 +424,40 @@ class AaTabs extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Label and value side by side (label column [labelWidth]); when the panel
+/// is too narrow for both, the label goes above the value.
+class AaInfoRow extends StatelessWidget {
+  const AaInfoRow({super.key, required this.label, required this.value, this.labelWidth = 160, this.gap = 10});
+
+  final String label;
+  final String value;
+  final double labelWidth;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    final l = Text(label, style: AaText.label(p).copyWith(height: 1.6));
+    final v = SelectableText(value, style: AaText.value(p));
+    return Padding(
+      padding: EdgeInsets.only(bottom: gap),
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < labelWidth + 170
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [l, v])
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: labelWidth, child: l),
+                  Expanded(child: v),
+                ],
+              ),
       ),
     );
   }
