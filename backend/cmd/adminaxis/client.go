@@ -194,6 +194,12 @@ func explain(err error) error {
 				return errors.New("katalog zewnętrzny (Active Directory) nie odpowiada – konto 0 (admin) działa dalej; przyczyna: directory-services status")
 			case "user directory unavailable":
 				return errors.New("wewnętrzny katalog użytkowników (OpenLDAP) nie odpowiada – na serwerze sprawdź: sudo adminaxis ldap status")
+			case "sms runner not deployed on this server":
+				return errors.New("na serwerze nie ma kontenera modułu SMS – zainstaluj AdminAxis ponownie albo: sudo adminaxis sms deploy")
+			case "sms runner unavailable":
+				return errors.New("kontener modułu SMS nie odpowiada – na serwerze sprawdź: sudo k3s kubectl -n adminaxis-system get pods")
+			case "sms store unavailable":
+				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			case "session store unavailable", "role store unavailable":
 				return errors.New("baza danych AdminAxis (PostgreSQL) nie odpowiada – na serwerze sprawdź: sudo adminaxis db status")
 			}
@@ -287,6 +293,34 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^this password cannot be changed in AdminAxis$`), `tego hasła nie zmienia się w AdminAxis`},
 	{regexp.MustCompile(`^the directory refused the change$`), `katalog odmówił zmiany hasła`},
 	{regexp.MustCompile(`^user directory not configured$`), `baza użytkowników nie jest jeszcze skonfigurowana`},
+	{regexp.MustCompile(`^sms test failed: (.*)`), `testowy SMS nie został wysłany: $1`},
+	{regexp.MustCompile(`^gateway address is required$`), `podaj adres bramki (--address)`},
+	{regexp.MustCompile(`^gateway address must be .*`), `adres bramki to jedno słowo (IP, nazwa albo adres URL), najwyżej 255 znaków`},
+	{regexp.MustCompile(`^login must be one line of at most (\d+) characters$`), `login – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^password must be one line of at most (\d+) characters$`), `hasło – najwyżej $1 znaków, w jednej linii`},
+	{regexp.MustCompile(`^give a new password or keep the saved one, not both$`), `podaj nowe hasło albo --keep-password, nie oba`},
+	{regexp.MustCompile(`^test phone number is not valid$`), `nieprawidłowy numer do testu (--test-phone)`},
+	{regexp.MustCompile(`^there is no active setup to keep the script or password from$`), `moduł nie był jeszcze zainicjalizowany – nie ma skryptu ani hasła do zachowania`},
+	{regexp.MustCompile(`^the script file is required$`), `podaj plik skryptu (--script)`},
+	{regexp.MustCompile(`^the script is larger than 256 KiB$`), `skrypt jest większy niż 256 KiB`},
+	{regexp.MustCompile(`^the script must be a Python text file \(UTF-8\)$`), `skrypt musi być plikiem tekstowym Pythona (UTF-8)`},
+	{regexp.MustCompile(`^the script must be a \.py file$`), `skrypt musi być plikiem .py`},
+	{regexp.MustCompile(`^the script file name is too long$`), `za długa nazwa pliku skryptu`},
+	{regexp.MustCompile(`^no sms setup is waiting for a code$`), `żadna inicjalizacja nie czeka na kod – zacznij od: sms setup`},
+	{regexp.MustCompile(`^the sms code has expired; .*`), `kod wygasł – zacznij inicjalizację od nowa (sms setup)`},
+	{regexp.MustCompile(`^too many wrong codes; .*`), `za dużo błędnych kodów – inicjalizacja przerwana, zacznij od nowa (sms setup)`},
+	{regexp.MustCompile(`^wrong sms code \((\d+) attempts left\)$`), `błędny kod (pozostało prób: $1)`},
+	{regexp.MustCompile(`^the stored gateway password cannot be decrypted; .*`), `nie da się odszyfrować zapisanego hasła bramki (zmieniony klucz serwera?) – zainicjalizuj moduł SMS ponownie`},
+	{regexp.MustCompile(`^the sms module is not initialized$`), `moduł SMS nie jest zainicjalizowany – robi to konto 0 (sms setup)`},
+	{regexp.MustCompile(`^the message is empty$`), `pusta treść wiadomości`},
+	{regexp.MustCompile(`^the message is longer than (\d+) characters$`), `treść może mieć najwyżej $1 znaków`},
+	{regexp.MustCompile(`^the message contains control characters$`), `treść zawiera niedozwolone znaki sterujące`},
+	{regexp.MustCompile(`^user "(.*)" has no mobile number$`), `"$1" nie ma wpisanego numeru komórki`},
+	{regexp.MustCompile(`^mobile number of "(.*)" is not valid$`), `numer komórki "$1" w katalogu jest nieprawidłowy`},
+	{regexp.MustCompile(`^"(.*)" is not a valid phone number$`), `"$1" to nieprawidłowy numer telefonu`},
+	{regexp.MustCompile(`^no recipients$`), `brak odbiorców`},
+	{regexp.MustCompile(`^at most (\d+) recipients at once$`), `najwyżej $1 odbiorców naraz`},
+	{regexp.MustCompile(`^another SMS is being sent; try again$`), `trwa wysyłanie innego SMS-a – spróbuj za chwilę`},
 }
 
 func translate(msg string) string {

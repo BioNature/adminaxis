@@ -40,7 +40,7 @@ jobs:
         run: go test ./...
 
       - name: shellcheck
-        run: shellcheck scripts/*.sh images/openldap/entrypoint.sh
+        run: shellcheck scripts/*.sh images/openldap/entrypoint.sh sms/testdata/check.sh
 
   openldap:
     # Builds the OpenLDAP image and runs the directory tests against it.
@@ -62,6 +62,19 @@ jobs:
           ADMINAXIS_TEST_LDAP_IMAGE: localhost/adminaxis-openldap:ci
           ADMINAXIS_TEST_ENGINE: docker
         run: go test -count=1 -v -run LDAP ./internal/directory/
+
+  sms:
+    # Builds the SMS image and runs the example script through its runner
+    # against a fake router.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t localhost/adminaxis-sms:ci images/sms
+
+      - name: Example script through the runner
+        run: sms/testdata/check.sh localhost/adminaxis-sms:ci
 
   postgres:
     # Runs the database tests against PostgreSQL configured as in k3s.

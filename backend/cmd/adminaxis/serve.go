@@ -23,7 +23,9 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
+	"github.com/BioNature/adminaxis/backend/internal/secretbox"
 	"github.com/BioNature/adminaxis/backend/internal/server"
+	"github.com/BioNature/adminaxis/backend/internal/sms"
 	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
 )
 
@@ -43,6 +45,7 @@ func newServeCmd() *cobra.Command {
 		ldapConfig string
 		dirConfig  string
 		dbConfig   string
+		secretKey  string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -88,8 +91,17 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 				return err
 			}
 			defer closeDB()
+			// Secrets in the database (the SMS gateway password) are
+			// encrypted with a key kept beside the other configuration.
+			box := secretbox.Ephemeral()
+			if stores.sms != nil {
+				if box, err = secretbox.LoadOrCreate(secretKey); err != nil {
+					return err
+				}
+			}
 			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, AdminUser: admin,
 				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit, ChangeRequests: stores.requests,
+				SMS: stores.sms, Secrets: box,
 				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, cert, log)
 		},
@@ -103,6 +115,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 	f.StringVar(&ldapConfig, "ldap-config", ldapsys.DefaultConfigPath, "konfiguracja wewnętrznego OpenLDAP")
 	f.StringVar(&dirConfig, "directory-settings", defaultDirectorySettings(), "wybrany tryb bazy użytkowników")
 	f.StringVar(&dbConfig, "db-config", pgsys.DefaultConfigPath, "konfiguracja bazy danych PostgreSQL")
+	f.StringVar(&secretKey, "secret-key", defaultSecretKey(), "klucz szyfrowania sekretów zapisanych w bazie (tworzony, gdy go nie ma)")
 	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
 	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
 	return cmd
@@ -119,6 +132,19 @@ func defaultDirectorySettings() string {
 		return "directory.json"
 	}
 	return filepath.Join(dir, "adminaxis", "directory.json")
+}
+
+// defaultSecretKey is /etc/adminaxis/secret.key on a server (root) and the
+// user's config directory during development.
+func defaultSecretKey() string {
+	if os.Geteuid() == 0 {
+		return "/etc/adminaxis/secret.key"
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "secret.key"
+	}
+	return filepath.Join(dir, "adminaxis", "secret.key")
 }
 
 // systemDevCertDir is where the certificate lives when the Control Plane runs
@@ -222,6 +248,7 @@ type dbStores struct {
 	states   directory.StateStore
 	audit    audit.Log
 	requests changereq.Store
+	sms      sms.Store
 }
 
 func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (dbStores, func(), error) {
@@ -260,5 +287,6 @@ func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *
 	}
 	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
 	return dbStores{sessions: db.NewSessions(pool, ttl), roles: db.NewRoles(pool),
-		states: db.NewAccountStates(pool), audit: db.NewAudit(pool), requests: db.NewChangeRequests(pool)}, pool.Close, nil
+		states: db.NewAccountStates(pool), audit: db.NewAudit(pool), requests: db.NewChangeRequests(pool),
+		sms: db.NewSMS(pool)}, pool.Close, nil
 }

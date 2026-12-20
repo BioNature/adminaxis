@@ -60,6 +60,15 @@ var commandAccess = map[string]string{
 	"directory-services login-pattern":  "super",
 	"directory-services email-pattern":  "super",
 
+	"sms setup":    "super",
+	"sms confirm":  "super",
+	"sms cancel":   "super",
+	"sms send":     "perm:sms.send",
+	"sms contacts": "perm:sms.send",
+	"sms history":  "perm:sms.history",
+	"sms status":   "perm:sms.send|perm:sms.history|super",
+	"sms deploy":   "root",
+
 	"ldap status":               "perm:system.view|root",
 	"ldap logs":                 "perm:system.view|root",
 	"ldap repair":               "super+operator|root",

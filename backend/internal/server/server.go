@@ -25,6 +25,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/dirsource"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
+	"github.com/BioNature/adminaxis/backend/internal/secretbox"
+	"github.com/BioNature/adminaxis/backend/internal/sms"
 	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
 	"github.com/BioNature/adminaxis/backend/internal/systemsvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
@@ -66,6 +68,13 @@ var Policy = auth.Policy{
 	adminaxisv1connect.RoleServiceDeleteRoleProcedure:                    auth.Require(rbac.RolesManage),
 	adminaxisv1connect.SystemServiceGetServiceStatusProcedure:            auth.Require(rbac.SystemView),
 	adminaxisv1connect.SystemServiceGetServiceLogsProcedure:              auth.Require(rbac.SystemView),
+	// GetSmsStatus: any SMS permission (checked by the service).
+	adminaxisv1connect.SmsServiceStartSmsSetupProcedure:   auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceConfirmSmsSetupProcedure: auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceCancelSmsSetupProcedure:  auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceListSmsContactsProcedure: auth.Require(rbac.SMSSend),
+	adminaxisv1connect.SmsServiceSendSmsProcedure:         auth.Require(rbac.SMSSend),
+	adminaxisv1connect.SmsServiceListSentSmsProcedure:     auth.Require(rbac.SMSHistory),
 }
 
 // Config configures the API handler.
@@ -90,6 +99,13 @@ type Config struct {
 	// ChangeRequests keeps requests to change one's own data; nil means in
 	// memory.
 	ChangeRequests changereq.Store
+	// SMS keeps the SMS module's setup and history; nil means in memory.
+	SMS sms.Store
+	// SMSRunner runs the SMS script; nil means in the SMS pod in k3s.
+	SMSRunner sms.Runner
+	// Secrets encrypts secrets kept in the database (the SMS gateway
+	// password); nil means a key that lives only in memory.
+	Secrets *secretbox.Box
 	// Audit records who changed what; nil means in memory.
 	Audit  audit.Log
 	Logger *slog.Logger
@@ -163,6 +179,7 @@ func NewHandler(cfg Config) http.Handler {
 	}
 	adminaxisv1connect.RegisterSystemServiceHandler(srv, systemsvc.NewService(paths, log))
 	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, internal, admin, log))
+	adminaxisv1connect.RegisterSmsServiceHandler(srv, sms.NewService(cfg.SMS, cfg.SMSRunner, cfg.Secrets, dir, auditLog, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))

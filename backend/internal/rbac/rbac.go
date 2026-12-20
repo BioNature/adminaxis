@@ -28,6 +28,9 @@ const (
 	SelfMobile = "self.edit_mobile"
 	// SelfRequest: asking for a change of one's name or job title.
 	SelfRequest = "self.request_changes"
+	// Permissions of the SMS module (initializing it is SuperAdmin's).
+	SMSSend    = "sms.send"
+	SMSHistory = "sms.history"
 )
 
 // Permission is one operation of a module.
@@ -60,6 +63,10 @@ var Modules = []Module{
 	{ID: "self", Title: "Moje konto", Permissions: []Permission{
 		{SelfMobile, "Zmiana własnego telefonu komórkowego"},
 		{SelfRequest, "Zgłaszanie zmiany własnego imienia, nazwiska i stanowiska"},
+	}},
+	{ID: "sms", Title: "SMS", Permissions: []Permission{
+		{SMSSend, "Wysyłanie SMS-ów (do osób z katalogu i na wpisane numery)"},
+		{SMSHistory, "Przeglądanie historii wysłanych SMS-ów"},
 	}},
 	{ID: "system", Title: "System", Permissions: []Permission{
 		{SystemView, "Stan i logi usług (katalog, baza danych)"},

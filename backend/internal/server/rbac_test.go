@@ -85,7 +85,7 @@ func TestBuiltinRoles(t *testing.T) {
 	for _, bad := range []*adminaxisv1.Role{
 		{Name: "Kierownicy"}, {Name: "SuperAdmin"}, {Name: "AA"}, {Name: "AA User"},
 		{Name: "AAAll", AllPermissions: true},
-		{Name: "AAOdd", Permissions: []string{"sms.send"}},
+		{Name: "AAOdd", Permissions: []string{"nextcloud.admin"}},
 	} {
 		_, err = rc.CreateRole(t.Context(), &adminaxisv1.CreateRoleRequest{Role: bad})
 		wantCode(t, err, connect.CodeInvalidArgument)

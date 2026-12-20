@@ -14,6 +14,8 @@ class Perm {
   static const usersResetPassword = 'users.reset_password';
   static const usersDisable = 'users.disable';
   static const usersDelete = 'users.delete';
+  static const smsSend = 'sms.send';
+  static const smsHistory = 'sms.history';
 }
 
 /// The person logged in: their account and what they may do.

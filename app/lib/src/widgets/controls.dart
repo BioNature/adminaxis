@@ -569,3 +569,75 @@ class AaSelect<T> extends StatelessWidget {
     );
   }
 }
+
+/// Multi-line text field (e.g. the text of an SMS): drawn like the list box
+/// – label above, field background, 1 px field outline, slant cut on the
+/// right (docs/design/do-dodania-w-ksiedze-znaku.md, item 12).
+class AaTextArea extends StatelessWidget {
+  const AaTextArea({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.lines = 5,
+    this.maxLength,
+    this.onChanged,
+    this.hint,
+    this.help,
+    this.error = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final int lines;
+  final int? maxLength;
+  final ValueChanged<String>? onChanged;
+  final String? hint;
+  final String? help;
+  final bool error;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: AaText.label(p)),
+        const SizedBox(height: 6),
+        ClipPath(
+          clipper: const SlantClipper(cutRight: 13.4),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(13, 10, 28, 10),
+            decoration: BoxDecoration(
+              color: p.field,
+              border: Border.all(color: error ? AaPalette.err : AaPalette.fieldOutline),
+            ),
+            child: Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                enabled: enabled,
+                minLines: lines,
+                maxLines: lines,
+                onChanged: onChanged,
+                keyboardType: TextInputType.multiline,
+                inputFormatters: [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength)],
+                style: TextStyle(fontFamily: bodyFont, fontSize: 15, color: p.ftext, height: 1.4),
+                cursorColor: p.acc,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: hint,
+                  hintStyle: const TextStyle(fontFamily: bodyFont, fontSize: 15, color: AaPalette.placeholder),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (help != null) ...[const SizedBox(height: 6), Text(help!, style: AaText.label(p).copyWith(fontSize: 12))],
+      ],
+    );
+  }
+}

@@ -303,6 +303,15 @@ Uprawnienia w AdminAxis nadają **role**. Rola to nazwa z przedrostkiem `AA` i z
 - Osoba z jej danymi, rolami i uprawnieniami: `users show LOGIN`. Z AD czytane są: imię, nazwisko, telefon komórkowy, e-mail, stanowisko, dział i firma (pola z zakładek Ogólne, Telefony i Organizacja we „Właściwościach” konta). Lista `users list` pokazuje też stanowisko.
 - Po aktualizacji z wersji 0.4–0.5 dawna rola `AASuper` sama zmienia się w `AAAdmin` (osoby zachowują dostęp).
 
+### SMS
+
+Moduł wysyła SMS-y przez Twoją bramkę (np. router LTE) skryptem w Pythonie – standard skryptów: [sms/README.md](../sms/README.md).
+
+- **Inicjalizacja – tylko konto 0:** panel → SMS → Inicjalizacja albo `sms setup --script send_sms.py --address ADRES-ROUTERA --test-phone TWOJ-NUMER` (konsola zapyta o hasło do routera). Na numer testowy przychodzi SMS z kodem – moduł działa po jego wpisaniu (`sms confirm KOD`). Stan: `sms status`, przerwanie: `sms cancel`.
+- **Wysyłanie** (uprawnienie `sms.send`): panel → SMS → Wyślij albo `sms send -m "Treść" -u LOGIN -p NUMER`. Odbiorcy to osoby z numerem komórki w katalogu (`sms contacts`) i dowolne numery.
+- **Historia** (uprawnienie `sms.history`): panel → SMS → Historia albo `sms history`. Każda wysyłka trafia też do dziennika zdarzeń.
+- Skrypt działa w osobnym kontenerze bez dostępu do AdminAxis i bazy. Instalator wdraża go sam; ręcznie: `sudo adminaxis sms deploy`.
+
 ### Konsola w skrócie
 
 | Klawisz / polecenie | Działanie |

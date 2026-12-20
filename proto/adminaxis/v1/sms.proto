@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// SmsService is the SMS module: text messages sent through a gateway (an
+// LTE router, an Internet SMS service…) by a Python script that follows the
+// AdminAxis SMS script standard (sms/README.md in the repository).
+//
+// The module is initialized by account 0 only: the script, the gateway
+// address and its optional login and password are given, a test message
+// with a code goes to a phone number, and the module works only after that
+// code is typed in (ConfirmSmsSetup). Sending needs the sms.send
+// permission, the history sms.history.
+service SmsService {
+  // GetSmsStatus tells whether the module works and how it is set up (never
+  // the password). Anyone with an SMS permission may ask; the pending
+  // initialization is shown to account 0 only.
+  rpc GetSmsStatus(GetSmsStatusRequest) returns (GetSmsStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // StartSmsSetup runs the script with a test message containing a 6-digit
+  // code. When the script reports the message as sent, the setup waits for
+  // the code (ConfirmSmsSetup); an active setup keeps working until then.
+  // Account 0 only.
+  rpc StartSmsSetup(StartSmsSetupRequest) returns (StartSmsSetupResponse);
+  // ConfirmSmsSetup activates the pending setup when the code matches.
+  // Account 0 only.
+  rpc ConfirmSmsSetup(ConfirmSmsSetupRequest) returns (ConfirmSmsSetupResponse);
+  // CancelSmsSetup drops the pending setup. Account 0 only.
+  rpc CancelSmsSetup(CancelSmsSetupRequest) returns (CancelSmsSetupResponse);
+  // ListSmsContacts lists the accounts that have a mobile number, to choose
+  // recipients from (sms.send).
+  rpc ListSmsContacts(ListSmsContactsRequest) returns (ListSmsContactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SendSms sends one message to accounts and typed numbers (sms.send). It
+  // returns when the script has finished; the result of every number is in
+  // the answer and in the history.
+  rpc SendSms(SendSmsRequest) returns (SendSmsResponse);
+  // ListSentSms returns the history of sent messages, newest first
+  // (sms.history).
+  rpc ListSentSms(ListSentSmsRequest) returns (ListSentSmsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// SmsGateway is how messages are sent: the script and its parameters.
+message SmsGateway {
+  // File name of the script, e.g. "send_sms.py".
+  string script_name = 1;
+  // SHA-256 of the script (hex), to tell versions apart.
+  string script_sha256 = 2;
+  // Gateway address given to the script (--address), e.g. a router's IP.
+  string address = 3;
+  // Optional login for the gateway (SMS_LOGIN).
+  string login = 4;
+  // Whether a password (SMS_PASSWORD) is stored. The password itself is
+  // never returned.
+  bool password_set = 5;
+  // Who started the setup, and when.
+  string configured_by = 6;
+  google.protobuf.Timestamp configure_time = 7;
+  // When the code was confirmed (active setup only).
+  google.protobuf.Timestamp activate_time = 8;
+}
+
+// SmsPendingSetup is a setup whose test message was sent and which waits
+// for the code.
+message SmsPendingSetup {
+  SmsGateway gateway = 1;
+  // The number the test message went to.
+  string test_phone = 2;
+  // After this time the code is no longer accepted.
+  google.protobuf.Timestamp expire_time = 3;
+  // Wrong codes still allowed.
+  int32 attempts_left = 4;
+}
+
+message GetSmsStatusRequest {}
+
+message GetSmsStatusResponse {
+  // True when messages can be sent.
+  bool active = 1;
+  // The active setup; unset when the module was never initialized.
+  SmsGateway gateway = 2;
+  // A setup waiting for its code (account 0 only).
+  SmsPendingSetup pending = 3;
+}
+
+message StartSmsSetupRequest {
+  // The script (a .py file, at most 256 KiB). Empty with keep_script: the
+  // script of the active setup.
+  bytes script = 1;
+  string script_name = 2;
+  bool keep_script = 3;
+  // Gateway address, required.
+  string address = 4;
+  // Optional login and password for the gateway. With keep_password the
+  // password of the active setup is kept and password must be empty.
+  string login = 5;
+  string password = 6;
+  bool keep_password = 7;
+  // The number the test message with the code goes to.
+  string test_phone = 8;
+}
+
+message StartSmsSetupResponse {
+  SmsPendingSetup pending = 1;
+}
+
+message ConfirmSmsSetupRequest {
+  // The 6-digit code from the test message.
+  string code = 1;
+}
+
+message ConfirmSmsSetupResponse {
+  // The setup that is now active.
+  SmsGateway gateway = 1;
+}
+
+message CancelSmsSetupRequest {}
+
+message CancelSmsSetupResponse {}
+
+// SmsContact is an account with a mobile number.
+message SmsContact {
+  string username = 1;
+  string display_name = 2;
+  // The number as stored in the directory, e.g. "+48 500 100 200".
+  string mobile = 3;
+}
+
+message ListSmsContactsRequest {}
+
+message ListSmsContactsResponse {
+  repeated SmsContact contacts = 1;
+}
+
+// SmsRecipient is either an account (its mobile number from the directory)
+// or a typed number.
+message SmsRecipient {
+  oneof target {
+    string username = 1;
+    string phone = 2;
+  }
+}
+
+message SendSmsRequest {
+  // The text, at most 480 characters.
+  string message = 1;
+  // At most 30 recipients; the same number is sent to once.
+  repeated SmsRecipient recipients = 2;
+}
+
+message SendSmsResponse {
+  SentSms sms = 1;
+}
+
+// SmsDelivery is the result for one number.
+message SmsDelivery {
+  // The number the script got, e.g. "+48500100200".
+  string phone = 1;
+  // The account it belongs to, when chosen from the contacts.
+  string username = 2;
+  string display_name = 3;
+  // True when the script reported the message as sent.
+  bool sent = 4;
+  // Why it was not sent (from the script or AdminAxis).
+  string error = 5;
+}
+
+// SentSms is one message in the history.
+message SentSms {
+  int64 id = 1;
+  google.protobuf.Timestamp send_time = 2;
+  // Login of the person who sent it.
+  string sender = 3;
+  string message = 4;
+  repeated SmsDelivery deliveries = 5;
+}
+
+message ListSentSmsRequest {
+  // At most this many messages (default 50, at most 200).
+  int32 page_size = 1;
+  // Only messages older than this id (next_before_id of the previous page).
+  int64 before_id = 2;
+}
+
+message ListSentSmsResponse {
+  repeated SentSms messages = 1;
+  // Set when there are older messages: pass it as before_id.
+  int64 next_before_id = 2;
+}

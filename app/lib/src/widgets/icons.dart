@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Thin outline icons in the style of the mockup (24×24 grid, round caps).
-enum LineIcon { user, users, logout, back, forward, refresh, check, chevronDown }
+enum LineIcon { user, users, message, logout, back, forward, refresh, check, close, chevronDown }
 
 class LineIconView extends StatelessWidget {
   const LineIconView(this.icon, {super.key, required this.size, required this.color, this.stroke = 2});
@@ -63,6 +63,28 @@ class _LineIconPainter extends CustomPainter {
             ..arcToPoint(const Offset(18, 14.3), radius: const Radius.circular(6), clockwise: false),
           p,
         );
+      case LineIcon.message: // the "SMS" tile: a speech bubble with text lines
+        canvas.drawPath(
+          Path()
+            ..moveTo(21, 15)
+            ..arcToPoint(const Offset(19, 17), radius: r2)
+            ..lineTo(7, 17)
+            ..lineTo(3, 21)
+            ..lineTo(3, 5)
+            ..arcToPoint(const Offset(5, 3), radius: r2)
+            ..lineTo(19, 3)
+            ..arcToPoint(const Offset(21, 5), radius: r2)
+            ..close(),
+          p,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(7.5, 8)
+            ..lineTo(16.5, 8)
+            ..moveTo(7.5, 12)
+            ..lineTo(13.5, 12),
+          p,
+        );
       case LineIcon.chevronDown:
         canvas.drawPath(
           Path()
@@ -77,6 +99,15 @@ class _LineIconPainter extends CustomPainter {
             ..moveTo(5, 12.5)
             ..lineTo(10, 17.5)
             ..lineTo(19.5, 7),
+          p,
+        );
+      case LineIcon.close:
+        canvas.drawPath(
+          Path()
+            ..moveTo(6.5, 6.5)
+            ..lineTo(17.5, 17.5)
+            ..moveTo(17.5, 6.5)
+            ..lineTo(6.5, 17.5),
           p,
         );
       case LineIcon.logout:

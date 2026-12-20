@@ -6,6 +6,7 @@ import '../gen/adminaxis/v1/auth.connect.client.dart';
 import '../gen/adminaxis/v1/change_request.connect.client.dart';
 import '../gen/adminaxis/v1/directory.connect.client.dart';
 import '../gen/adminaxis/v1/role.connect.client.dart';
+import '../gen/adminaxis/v1/sms.connect.client.dart';
 import '../gen/adminaxis/v1/user.connect.client.dart';
 import 'http_io.dart' if (dart.library.js_interop) 'http_web.dart' as http;
 
@@ -27,6 +28,7 @@ class Api {
   ChangeRequestServiceClient get requests => ChangeRequestServiceClient(_transport);
   DirectoryServiceClient get directory => DirectoryServiceClient(_transport);
   RoleServiceClient get roles => RoleServiceClient(_transport);
+  SmsServiceClient get sms => SmsServiceClient(_transport);
 }
 
 /// Server message for a temporary password (Login → failed_precondition).
@@ -70,9 +72,14 @@ String explain(Object e, {bool passwordChange = false}) {
           return 'Katalog użytkowników (Active Directory) nie odpowiada. Spróbuj za chwilę.';
         case 'user directory unavailable':
           return 'Katalog użytkowników nie odpowiada. Spróbuj za chwilę.';
+        case 'sms runner not deployed on this server':
+          return 'Na serwerze nie ma kontenera modułu SMS. Zainstaluj AdminAxis ponownie albo uruchom na serwerze: sudo adminaxis sms deploy.';
+        case 'sms runner unavailable':
+          return 'Kontener modułu SMS nie odpowiada. Sprawdź serwer AdminAxis i spróbuj ponownie.';
         case 'session store unavailable':
         case 'role store unavailable':
         case 'change request store unavailable':
+        case 'sms store unavailable':
           return 'Baza danych AdminAxis nie odpowiada. Spróbuj za chwilę.';
       }
       return 'Brak połączenia z serwerem AdminAxis. Sprawdź sieć i spróbuj ponownie.';
@@ -98,6 +105,44 @@ String? _translate(String msg) {
 }
 
 final _messages = <(RegExp, String)>[
+  // SMS module (SmsService).
+  (RegExp(r'^sms test failed: (.*)'), r'Testowy SMS nie został wysłany: $1'),
+  (RegExp(r'^gateway address is required$'), 'Podaj adres bramki.'),
+  (
+    RegExp(r'^gateway address must be .*'),
+    'Adres bramki to jedno słowo (IP, nazwa albo adres URL), najwyżej 255 znaków.',
+  ),
+  (RegExp(r'^login must be one line of at most (\d+) characters$'), r'Login – najwyżej $1 znaków, w jednej linii.'),
+  (RegExp(r'^password must be one line of at most (\d+) characters$'), r'Hasło – najwyżej $1 znaków, w jednej linii.'),
+  (RegExp(r'^test phone number is not valid$'), 'Nieprawidłowy numer telefonu do testu.'),
+  (
+    RegExp(r'^there is no active setup to keep the script or password from$'),
+    'Moduł nie był jeszcze zainicjalizowany – wybierz plik skryptu i wpisz hasło.',
+  ),
+  (RegExp(r'^the script file is required$'), 'Wybierz plik skryptu (.py).'),
+  (RegExp(r'^the script is larger than 256 KiB$'), 'Skrypt jest większy niż 256 KiB.'),
+  (RegExp(r'^the script must be a Python text file \(UTF-8\)$'), 'Skrypt musi być plikiem tekstowym Pythona (UTF-8).'),
+  (RegExp(r'^the script must be a \.py file$'), 'Skrypt musi być plikiem .py.'),
+  (RegExp(r'^the script file name is too long$'), 'Za długa nazwa pliku skryptu.'),
+  (RegExp(r'^no sms setup is waiting for a code$'), 'Żadna inicjalizacja nie czeka na kod – zacznij od nowa.'),
+  (RegExp(r'^the sms code has expired; .*'), 'Kod wygasł – zacznij inicjalizację od nowa.'),
+  (RegExp(r'^too many wrong codes; .*'), 'Za dużo błędnych kodów – inicjalizacja przerwana. Zacznij od nowa.'),
+  (RegExp(r'^wrong sms code \((\d+) attempts left\)$'), r'Błędny kod. Pozostało prób: $1.'),
+  (
+    RegExp(r'^the stored gateway password cannot be decrypted; .*'),
+    'Nie da się odszyfrować zapisanego hasła bramki – zainicjalizuj moduł SMS ponownie.',
+  ),
+  (RegExp(r'^the sms module is not initialized$'), 'Moduł SMS nie jest zainicjalizowany – robi to konto 0 (admin).'),
+  (RegExp(r'^the message is empty$'), 'Wpisz treść wiadomości.'),
+  (RegExp(r'^the message is longer than (\d+) characters$'), r'Treść może mieć najwyżej $1 znaków.'),
+  (RegExp(r'^the message contains control characters$'), 'Treść zawiera niedozwolone znaki.'),
+  (RegExp(r'^user "(.*)" has no mobile number$'), r'„$1” nie ma wpisanego numeru komórki.'),
+  (RegExp(r'^mobile number of "(.*)" is not valid$'), r'Numer komórki „$1” w katalogu jest nieprawidłowy.'),
+  (RegExp(r'^"(.*)" is not a valid phone number$'), r'„$1” to nieprawidłowy numer telefonu.'),
+  (RegExp(r'^no recipients$'), 'Wybierz odbiorców albo wpisz numery.'),
+  (RegExp(r'^at most (\d+) recipients at once$'), r'Najwyżej $1 odbiorców naraz.'),
+  (RegExp(r'^another SMS is being sent; try again$'), 'Trwa wysyłanie innego SMS-a – spróbuj za chwilę.'),
+  (RegExp(r'^user "(.*)" not found$'), r'Nie ma konta „$1”.'),
   // Managing accounts (UserService).
   (
     RegExp(r'^e-mail domain is not a valid domain name.*'),

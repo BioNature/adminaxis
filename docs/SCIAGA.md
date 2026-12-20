@@ -202,6 +202,21 @@ Do sprawdzenia:
   - w szczegółach osoby sekcja **Konto**: „Zmień dane” (`users.edit`), „Hasło tymczasowe” (`users.reset_password`), „Wyłącz” / „Włącz” (`users.disable`, z potwierdzeniem) i „Usuń” (`users.delete`, tylko wyłączone konto, z potwierdzeniem); przyciski są nieaktywne z wyjaśnieniem przy koncie 0, własnym koncie, kontach z AAAdmin (dla innych niż konto 0) i osobach z uprawnieniami, których nie masz; konta chronione (administratorzy domeny, konto serwisowe) odrzuca serwer z czytelnym komunikatem;
   - zakładka **Źródło kont** (tylko konto 0 – `admin`): panel **Adresy e-mail** – „wpisywane ręcznie” albo „tworzone automatycznie: login@domena” (domyślnie domena AD z gałęzi startowej; w kreatorze AD krok 6); panel **Wzorzec loginów** – „Zmień wzorzec”: kolejność, ile liter z imienia i nazwiska, znak między nimi, numer przy powtórce (jedna/dwie cyfry, od 1 albo 2), „najpierw więcej liter imienia”; przykłady zmieniają się od razu, zapis dopiero przyciskiem (sprawdzenie: `directory-services status`, `users suggest-login Jan Kowalski`); przy pierwszym podłączaniu AD wzorzec jest krokiem 5 kreatora; przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
 
+## 8a. SMS
+
+```bash
+adminaxis sms status                       # stan modułu (konto 0, sms.send albo sms.history)
+sudo k3s kubectl -n adminaxis-system get pods -l app.kubernetes.io/name=sms   # kontener skryptu: Running
+# inicjalizacja (konto 0) – skrypt dla Huawei B593 jest w repozytorium: sms/huawei-b593/send_sms.py
+adminaxis sms setup --script send_sms.py --address ADRES-ROUTERA --test-phone TWOJ-NUMER
+adminaxis sms confirm KOD                  # kod z SMS-a
+adminaxis sms contacts                     # osoby z numerem komórki
+adminaxis sms send -m "Test" -u LOGIN -p TWOJ-NUMER
+adminaxis sms history
+```
+
+Do sprawdzenia w panelu (kafelek **SMS**): zakładka **Wyślij** (wybór osób, „Inne numery”, licznik znaków i części SMS-a, wynik dla każdego numeru), **Historia** („wysłano 2 z 3”, powody błędów), **Inicjalizacja** (tylko konto 0: zły kod zmniejsza liczbę prób, „Przerwij”, „Zainicjalizuj ponownie” z zachowaniem skryptu i hasła). Konto bez `sms.send` i `sms.history` nie widzi kafelka.
+
 ## 9. Z innego komputera w LAN (opcjonalnie)
 
 Na swoim komputerze (Linux), z binarką `adminaxis` pobraną z GitHub Releases:

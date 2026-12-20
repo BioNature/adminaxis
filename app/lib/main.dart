@@ -11,6 +11,7 @@ import 'src/screens/users.dart';
 import 'src/screens/login.dart';
 import 'src/screens/menu.dart';
 import 'src/screens/set_password.dart';
+import 'src/screens/sms.dart';
 import 'src/theme.dart';
 import 'src/widgets/chrome.dart';
 
@@ -22,7 +23,7 @@ Future<void> main() async {
 
 enum _Stage { starting, login, setPassword, home }
 
-enum _Page { menu, account, directory }
+enum _Page { menu, account, directory, sms }
 
 /// The whole panel. It keeps only what the screens share: the theme, who is
 /// logged in, and which screen is shown. Everything else is the API's.
@@ -173,6 +174,14 @@ class _PanelAppState extends State<PanelApp> {
                       me: me,
                       onOpenAccount: () => setState(() => _page = _Page.account),
                       onOpenDirectory: () => setState(() => _page = _Page.directory),
+                      onOpenSms: () => setState(() => _page = _Page.sms),
+                    ),
+                    _Page.sms => SmsScreen(
+                      key: const ValueKey(_Page.sms),
+                      api: widget.api,
+                      me: me,
+                      onSessionExpired: _sessionExpired,
+                      onBack: () => setState(() => _page = _Page.menu),
                     ),
                     _Page.directory => UsersScreen(
                       key: const ValueKey(_Page.directory),

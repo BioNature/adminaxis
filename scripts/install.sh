@@ -45,6 +45,7 @@ BINARY_FILE=""
 BINARY_URL=""
 LDAP_IMAGE_FILE=""
 PG_IMAGE_FILE=""
+SMS_IMAGE_FILE=""
 UNINSTALL=0
 UNINSTALL_K3S=0
 SKIP_K3S=0
@@ -78,6 +79,7 @@ Użycie: install.sh [opcje]
   --binary-url URL    pobierz binarkę z podanego adresu (testy)
   --openldap-image PLIK  lokalny obraz OpenLDAP (wymagany z --binary/--binary-url)
   --postgres-image PLIK  lokalny obraz PostgreSQL (wymagany z --binary/--binary-url)
+  --sms-image PLIK    lokalny obraz modułu SMS (wymagany z --binary/--binary-url)
   --force             kontynuuj mimo ostrzeżeń o nieobsługiwanym systemie
   --uninstall         usuń AdminAxis (k3s zostaje)
   --uninstall-all     usuń AdminAxis i k3s ze wszystkimi danymi klastra
@@ -142,6 +144,7 @@ while [[ $# -gt 0 ]]; do
 		--binary-url) BINARY_URL="${2:?brak wartości dla --binary-url}"; shift 2 ;;
 		--openldap-image) LDAP_IMAGE_FILE="${2:?brak wartości dla --openldap-image}"; shift 2 ;;
 		--postgres-image) PG_IMAGE_FILE="${2:?brak wartości dla --postgres-image}"; shift 2 ;;
+		--sms-image) SMS_IMAGE_FILE="${2:?brak wartości dla --sms-image}"; shift 2 ;;
 		--force) FORCE=1; shift ;;
 		--uninstall) UNINSTALL=1; shift ;;
 		--uninstall-all) UNINSTALL=1; UNINSTALL_K3S=1; shift ;;
@@ -170,9 +173,9 @@ if [[ $UNINSTALL -eq 1 ]]; then
 		# z /etc/adminaxis i tak nie dałoby się ich użyć.
 		/usr/local/bin/k3s kubectl delete namespace adminaxis-system --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 ||
 			warn "nie udało się usunąć przestrzeni nazw adminaxis-system z k3s"
-		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E '^localhost/adminaxis-(openldap|postgres):' |
+		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E '^localhost/adminaxis-(openldap|postgres|sms):' |
 			xargs -r /usr/local/bin/k3s ctr -n k8s.io images rm >/dev/null 2>&1 || true
-		ok "usunięto wewnętrzny OpenLDAP i bazę danych z k3s (razem z danymi)"
+		ok "usunięto wewnętrzny OpenLDAP, bazę danych i moduł SMS z k3s (razem z danymi)"
 	fi
 	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh "$SUDOERS_FILE"
 	groupdel "$OPERATOR_GROUP" 2>/dev/null || true
@@ -420,6 +423,7 @@ trap cleanup EXIT
 ASSET="adminaxis-linux-${ARCH}"
 LDAP_ASSET="adminaxis-openldap-linux-${ARCH}.tar"
 PG_ASSET="adminaxis-postgres-linux-${ARCH}.tar.gz"
+SMS_ASSET="adminaxis-sms-linux-${ARCH}.tar.gz"
 
 gh_api() { # gh_api ŚCIEŻKA [nagłówek Accept] -> stdout
 	curl -fsSL --retry 3 -H "Authorization: Bearer ${GITHUB_TOKEN}" \
@@ -444,6 +448,11 @@ if [[ -n "$BINARY_FILE" || -n "$BINARY_URL" ]]; then
 		cp "$PG_IMAGE_FILE" "$tmp/$PG_ASSET"
 		ok "lokalny obraz PostgreSQL: $PG_IMAGE_FILE"
 	fi
+	if [[ -n "$SMS_IMAGE_FILE" ]]; then
+		[[ -f "$SMS_IMAGE_FILE" ]] || die "nie ma pliku $SMS_IMAGE_FILE"
+		cp "$SMS_IMAGE_FILE" "$tmp/$SMS_ASSET"
+		ok "lokalny obraz modułu SMS: $SMS_IMAGE_FILE"
+	fi
 else
 	if [[ "$ADMINAXIS_VERSION" == latest ]]; then rel_path="latest"; else rel_path="tags/${ADMINAXIS_VERSION}"; fi
 	if [[ -n "${GITHUB_TOKEN:-}" ]]; then
@@ -451,9 +460,10 @@ else
 		gh_api "/repos/${REPO}/releases/${rel_path}" >"$tmp/release.json" ||
 			die "nie mogę odczytać wydania $ADMINAXIS_VERSION z github.com/$REPO (sprawdź GITHUB_TOKEN)"
 		tag="$(jq -r .tag_name "$tmp/release.json")"
-		for name in "$ASSET" "$LDAP_ASSET" "$PG_ASSET" SHA256SUMS; do
+		for name in "$ASSET" "$LDAP_ASSET" "$PG_ASSET" "$SMS_ASSET" SHA256SUMS; do
 			id="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .id' "$tmp/release.json")"
-			if [[ -z "$id" && "$name" == "$PG_ASSET" ]]; then continue; fi # wydania sprzed v0.5.0
+			if [[ -z "$id" && "$name" == "$PG_ASSET" ]]; then continue; fi  # wydania sprzed v0.5.0
+			if [[ -z "$id" && "$name" == "$SMS_ASSET" ]]; then continue; fi # wydania sprzed modułu SMS
 			[[ -n "$id" ]] || die "wydanie $tag nie zawiera pliku $name"
 			gh_api "/repos/${REPO}/releases/assets/${id}" application/octet-stream >"$tmp/$name"
 		done
@@ -472,9 +482,15 @@ else
 			curl -fsSL --retry 3 "$base/$PG_ASSET" -o "$tmp/$PG_ASSET" ||
 				die "nie mogę pobrać $base/$PG_ASSET – sprawdź połączenie z internetem"
 		fi
+		# Obraz modułu SMS jest w wydaniach od v0.21.0.
+		if grep -q " ${SMS_ASSET}\$" "$tmp/SHA256SUMS"; then
+			curl -fsSL --retry 3 "$base/$SMS_ASSET" -o "$tmp/$SMS_ASSET" ||
+				die "nie mogę pobrać $base/$SMS_ASSET – sprawdź połączenie z internetem"
+		fi
 	fi
 	names=("$ASSET" "$LDAP_ASSET")
 	[[ -f "$tmp/$PG_ASSET" ]] && names+=("$PG_ASSET")
+	[[ -f "$tmp/$SMS_ASSET" ]] && names+=("$SMS_ASSET")
 	for name in "${names[@]}"; do
 		(cd "$tmp" && grep " ${name}\$" SHA256SUMS | sha256sum -c --quiet -) ||
 			die "suma kontrolna SHA-256 pliku $name się nie zgadza – plik uszkodzony albo podmieniony"
@@ -490,6 +506,13 @@ if "$tmp/adminaxis" db --help >/dev/null 2>&1; then
 	WITH_DB=1
 	[[ -f "$tmp/$PG_ASSET" ]] ||
 		die "brak obrazu PostgreSQL – z --binary/--binary-url podaj też --postgres-image PLIK"
+fi
+# Wersje od v0.21.0 mają moduł SMS (polecenie "sms deploy") i potrzebują jego obrazu.
+WITH_SMS=0
+if "$tmp/adminaxis" sms deploy --help >/dev/null 2>&1; then
+	WITH_SMS=1
+	[[ -f "$tmp/$SMS_ASSET" ]] ||
+		die "brak obrazu modułu SMS – z --binary/--binary-url podaj też --sms-image PLIK"
 fi
 was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
@@ -604,6 +627,17 @@ if [[ $WITH_DB -eq 1 ]]; then
 			die "naprawa bazy danych nie powiodła się – szczegóły wyżej (diagnoza: sudo adminaxis db status, sudo adminaxis db logs)"
 	fi
 	ok "baza danych działa w k3s (przestrzeń nazw adminaxis-system)"
+fi
+
+if [[ $WITH_SMS -eq 1 ]]; then
+	step "Moduł SMS (kontener w k3s)"
+	# Kontener, w którym moduł SMS uruchamia skrypt (bez danych). Moduł jest
+	# dodatkiem: jego błąd nie przerywa instalacji.
+	if "$INSTALL_BIN" sms deploy --image-archive "$tmp/$SMS_ASSET" 2>&1 | sed 's/^/    /'; then
+		ok "kontener modułu SMS działa – moduł inicjalizuje konto 0 w panelu (SMS) albo: adminaxis sms setup"
+	else
+		warn "kontener modułu SMS nie wystartował – AdminAxis działa bez SMS-ów; ponów: sudo adminaxis sms deploy --image-archive PLIK"
+	fi
 fi
 
 cat >"$UNIT_FILE" <<'EOF'

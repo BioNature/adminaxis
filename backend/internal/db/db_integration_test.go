@@ -20,6 +20,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
+	"github.com/BioNature/adminaxis/backend/internal/sms"
 )
 
 // TestPostgresIntegration runs PostgreSQL configured exactly as in k3s
@@ -173,6 +174,7 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 	testRoles(t, pool)
 	testAccounts(t, pool)
 	testChangeRequests(t, pool)
+	testSMS(t, pool)
 
 	// Wrong CA or wrong password: refused; never a fallback without TLS.
 	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
@@ -218,7 +220,7 @@ func testRoles(t *testing.T, pool *pgxpool.Pool) {
 		t.Fatal("name without AA prefix accepted by the database")
 	}
 	// A permission of a module that is not installed survives edits.
-	if _, err := pool.Exec(ctx, "INSERT INTO role_permissions VALUES ('AARegistrar', 'sms.send')"); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO role_permissions VALUES ('AARegistrar', 'nextcloud.admin')"); err != nil {
 		t.Fatal(err)
 	}
 	reg.Name, reg.Permissions = "AASekretariat", []string{rbac.UsersView}
@@ -238,7 +240,7 @@ func testRoles(t *testing.T, pool *pgxpool.Pool) {
 	}
 	var kept []string
 	if err := pool.QueryRow(ctx, "SELECT array_agg(permission ORDER BY permission) FROM role_permissions WHERE role = 'AASekretariat'").Scan(&kept); err != nil ||
-		!slices.Equal(kept, []string{"sms.send", rbac.UsersView}) {
+		!slices.Equal(kept, []string{"nextcloud.admin", rbac.UsersView}) {
 		t.Fatalf("stored permissions = %v, %v", kept, err)
 	}
 	if err := roles.Delete(ctx, "aasekretariat"); err != nil {
@@ -338,5 +340,65 @@ func testChangeRequests(t *testing.T, pool *pgxpool.Pool) {
 	_ = pool.QueryRow(ctx, "SELECT array_agg(permission ORDER BY permission) FROM role_permissions WHERE role = 'AAUser'").Scan(&perms)
 	if !slices.Equal(perms, []string{rbac.SelfMobile, rbac.SelfRequest}) {
 		t.Errorf("AAUser permissions = %v", perms)
+	}
+}
+
+func testSMS(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	st := db.NewSMS(pool)
+	if _, err := st.GetSetup(ctx, sms.Active); !errors.Is(err, sms.ErrNotFound) {
+		t.Fatalf("no setup: %v", err)
+	}
+	if _, err := st.Activate(ctx, time.Now()); !errors.Is(err, sms.ErrNotFound) {
+		t.Fatalf("activate without pending: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	p := sms.Setup{ScriptName: "send_sms.py", Script: []byte("print(1)"), Address: "router.lan", Login: "admin",
+		PasswordSealed: []byte{1, 2, 3}, ConfiguredBy: "admin", ConfiguredAt: now, TestPhone: "600700800",
+		CodeHash: []byte{9}, ExpiresAt: now.Add(time.Minute), Attempts: 2}
+	if err := st.PutSetup(ctx, sms.Pending, p); err != nil {
+		t.Fatal(err)
+	}
+	p.Attempts = 3
+	if err := st.PutSetup(ctx, sms.Pending, p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetSetup(ctx, sms.Pending)
+	if err != nil || got.Attempts != 3 || !got.ExpiresAt.Equal(p.ExpiresAt) || string(got.Script) != "print(1)" || !got.ActivatedAt.IsZero() {
+		t.Fatalf("pending = %+v, %v", got, err)
+	}
+	a, err := st.Activate(ctx, now)
+	if err != nil || !a.ActivatedAt.Equal(now) || a.CodeHash != nil || a.TestPhone != "" || a.Attempts != 0 || a.Login != "admin" {
+		t.Fatalf("Activate = %+v, %v", a, err)
+	}
+	if _, err := st.GetSetup(ctx, sms.Pending); !errors.Is(err, sms.ErrNotFound) {
+		t.Fatalf("pending after activate: %v", err)
+	}
+	// A second activation replaces the active setup.
+	p.Address = "bramka.lan"
+	_ = st.PutSetup(ctx, sms.Pending, p)
+	if a, err = st.Activate(ctx, now); err != nil || a.Address != "bramka.lan" {
+		t.Fatalf("second Activate = %+v, %v", a, err)
+	}
+	_ = st.PutSetup(ctx, sms.Pending, p)
+	if err := st.DeleteSetup(ctx, sms.Pending); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := st.GetSetup(ctx, sms.Active); a.Address != "bramka.lan" {
+		t.Fatalf("active after delete pending = %+v", a)
+	}
+	for i, text := range []string{"pierwszy", "drugi", "trzeci"} {
+		m, err := st.AddMessage(ctx, sms.Message{Sender: "jan", Text: text,
+			Deliveries: []sms.Delivery{{Phone: "500100200", Username: "jan", Sent: i != 1, Error: map[bool]string{true: "", false: "błąd"}[i != 1]}}})
+		if err != nil || m.ID == 0 {
+			t.Fatalf("AddMessage = %+v, %v", m, err)
+		}
+	}
+	msgs, err := st.ListMessages(ctx, 0, 2)
+	if err != nil || len(msgs) != 2 || msgs[0].Text != "trzeci" || msgs[1].Deliveries[0].Error != "błąd" {
+		t.Fatalf("ListMessages = %+v, %v", msgs, err)
+	}
+	if older, _ := st.ListMessages(ctx, msgs[1].ID, 10); len(older) != 1 || older[0].Text != "pierwszy" || !older[0].Deliveries[0].Sent {
+		t.Fatalf("older = %+v", older)
 	}
 }
