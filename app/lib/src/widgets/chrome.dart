@@ -123,11 +123,17 @@ class TopBar extends StatelessWidget {
 /// Menu tile (§4): blue, radius 4, icon at the top, title at the bottom;
 /// on hover or focus it rises 4 px and gets a 3 px outline 4 px away.
 class MenuTile extends StatefulWidget {
-  const MenuTile({super.key, required this.title, required this.icon, required this.onTap});
+  const MenuTile({super.key, required this.title, required this.icon, required this.onTap, this.compact = false});
+
+  /// Height of a [compact] tile (phones: one column of bars).
+  static const double compactHeight = 88;
 
   final String title;
   final LineIcon icon;
   final VoidCallback onTap;
+
+  /// A low bar: icon and title in one row instead of a 260 px square.
+  final bool compact;
 
   @override
   State<MenuTile> createState() => _MenuTileState();
@@ -136,6 +142,11 @@ class MenuTile extends StatefulWidget {
 class _MenuTileState extends State<MenuTile> {
   bool _hover = false;
   bool _focus = false;
+
+  Widget _title(double size) => Text(
+    widget.title,
+    style: TextStyle(fontFamily: display, fontWeight: FontWeight.w700, fontSize: size, height: 1, color: Colors.white),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -157,31 +168,30 @@ class _MenuTileState extends State<MenuTile> {
           child: AnimatedSlide(
             duration: duration,
             curve: curve,
-            offset: Offset(0, lifted ? -4 / 260 : 0),
+            offset: Offset(0, lifted ? -4 / (widget.compact ? MenuTile.compactHeight : 260) : 0),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
                   child: Container(
-                    padding: const EdgeInsets.all(26),
+                    padding: widget.compact ? const EdgeInsets.symmetric(horizontal: 24) : const EdgeInsets.all(26),
                     decoration: BoxDecoration(color: AaPalette.primary, borderRadius: BorderRadius.circular(4)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        LineIconView(widget.icon, size: 40, color: Colors.white, stroke: 1.8),
-                        Text(
-                          widget.title,
-                          style: const TextStyle(
-                            fontFamily: display,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 30,
-                            height: 1,
-                            color: Colors.white,
+                    child: widget.compact
+                        ? Row(
+                            children: [
+                              LineIconView(widget.icon, size: 34, color: Colors.white, stroke: 1.8),
+                              const SizedBox(width: 18),
+                              Expanded(child: _title(24)),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              LineIconView(widget.icon, size: 40, color: Colors.white, stroke: 1.8),
+                              _title(30),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
                 // Outline 3 px, 4 px outside the tile; it takes no space.
