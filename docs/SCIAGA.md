@@ -215,7 +215,7 @@ adminaxis sms send -m "Test" -u LOGIN -p TWOJ-NUMER
 adminaxis sms history
 ```
 
-Do sprawdzenia w panelu (kafelek **SMS**): zakładka **Wyślij** (wybór osób, „Inne numery”, licznik znaków i części SMS-a, wynik dla każdego numeru), **Historia** („wysłano 2 z 3”, powody błędów), **Inicjalizacja** (tylko konto 0: zły kod zmniejsza liczbę prób, „Przerwij”, „Zainicjalizuj ponownie” z zachowaniem skryptu i hasła). Konto bez `sms.send` i `sms.history` nie widzi kafelka.
+Do sprawdzenia w panelu (kafelek **SMS**): przed inicjalizacją jest tylko zakładka **Inicjalizacja** (konto 0; inni widzą „Moduł nieaktywny”), po wpisaniu kodu – **Wyślij**, **Historia** i **Konfiguracja**. Zakładka **Wyślij** (wybór osób, „Inne numery”, licznik znaków i części SMS-a, wynik dla każdego numeru), **Historia** („wysłano 2 z 3”, powody błędów), **Inicjalizacja** / **Konfiguracja** (tylko konto 0: zły kod zmniejsza liczbę prób, „Przerwij”, „Zainicjalizuj ponownie” z zachowaniem skryptu i hasła). Konto bez `sms.send` i `sms.history` nie widzi kafelka.
 
 ## 9. Z innego komputera w LAN (opcjonalnie)
 

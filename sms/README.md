@@ -52,7 +52,7 @@ Numer bez wiersza `OK`/`FAIL` AdminAxis uznaje za niewysłany.
 
 1. Panel → **SMS → Inicjalizacja** albo w konsoli `sms setup`: plik skryptu, adres bramki, opcjonalnie login i hasło, numer do testu.
 2. AdminAxis uruchamia skrypt i wysyła na numer testowy SMS z 6-cyfrowym kodem (ważny 15 minut, 5 prób).
-3. Po wpisaniu kodu moduł jest aktywny. Ponowna inicjalizacja działa tak samo; do potwierdzenia nowego kodu wysyła dotychczasowe ustawienie.
+3. Po wpisaniu kodu moduł jest aktywny – w panelu pojawiają się zakładki Wyślij i Historia, a Inicjalizacja zmienia nazwę na Konfiguracja. Ponowna inicjalizacja działa tak samo; do potwierdzenia nowego kodu wysyła dotychczasowe ustawienie.
 
 ## Sprawdzenie skryptu bez AdminAxis
 

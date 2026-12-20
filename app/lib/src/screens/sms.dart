@@ -42,7 +42,7 @@ class SmsScreen extends StatefulWidget {
 class _SmsScreenState extends State<SmsScreen> {
   GetSmsStatusResponse? _status;
   String? _error;
-  int _tab = 0;
+  String? _sel; // id of the chosen tab: send, history, setup
 
   bool get _zero => widget.me.user.accountZero;
 
@@ -55,7 +55,13 @@ class _SmsScreenState extends State<SmsScreen> {
   Future<void> _load() async {
     try {
       final st = await widget.api.sms.getSmsStatus(GetSmsStatusRequest());
-      if (mounted) setState(() => _status = st);
+      if (!mounted) return;
+      setState(() {
+        // Stay on the setup tab when the confirmed code turns it from
+        // "Inicjalizacja" into "Konfiguracja".
+        if (!st.active) _sel = 'setup';
+        _status = st;
+      });
     } catch (e) {
       if (isUnauthenticated(e)) return widget.onSessionExpired();
       if (mounted) setState(() => _error = explain(e));
@@ -67,46 +73,45 @@ class _SmsScreenState extends State<SmsScreen> {
     final p = AaTheme.of(context);
     final side = sidePadding(context);
     final st = _status;
-    final tabs = <(String, Widget Function())>[
-      if (_zero || widget.me.may(Perm.smsSend))
-        (
-          'Wyślij',
-          () => _SendTab(api: widget.api, active: st!.active, zero: _zero, onSessionExpired: widget.onSessionExpired),
-        ),
-      if (_zero || widget.me.may(Perm.smsHistory))
-        ('Historia', () => _HistoryTab(api: widget.api, onSessionExpired: widget.onSessionExpired)),
+    // Until the module is initialized only account 0's "Inicjalizacja" tab
+    // exists; afterwards Wyślij, Historia and Konfiguracja.
+    final active = st?.active ?? false;
+    final tabs = <(String, String, Widget Function())>[
+      if (active && (_zero || widget.me.may(Perm.smsSend)))
+        ('send', 'Wyślij', () => _SendTab(api: widget.api, onSessionExpired: widget.onSessionExpired)),
+      if (active && (_zero || widget.me.may(Perm.smsHistory)))
+        ('history', 'Historia', () => _HistoryTab(api: widget.api, onSessionExpired: widget.onSessionExpired)),
       if (_zero)
         (
-          'Inicjalizacja',
+          'setup',
+          active ? 'Konfiguracja' : 'Inicjalizacja',
           () => _SetupTab(api: widget.api, status: st!, onSessionExpired: widget.onSessionExpired, onChanged: _load),
         ),
     ];
-    // Before the module works, account 0 starts on the initialization.
-    final first = (_zero && st != null && !st.active && !_touched) ? tabs.length - 1 : 0;
-    final tab = (_touched ? _tab : first).clamp(0, tabs.length - 1);
+    final ids = [for (final t in tabs) t.$1];
+    final tab = ids.contains(_sel) ? ids.indexOf(_sel!) : 0;
 
     Widget body;
     if (_error != null) {
       body = AaError(_error!);
     } else if (st == null) {
       body = Text('Wczytywanie…', style: AaText.body(p));
+    } else if (tabs.isEmpty) {
+      body = Panel(
+        title: 'Moduł nieaktywny',
+        child: Text(
+          'Moduł SMS nie jest jeszcze zainicjalizowany. Inicjalizuje go konto 0 (admin).',
+          style: AaText.body(p),
+        ),
+      );
     } else {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (tabs.length > 1) ...[
-            AaTabs(
-              tabs: [for (final t in tabs) t.$1],
-              selected: tab,
-              onSelect: (i) => setState(() {
-                _tab = i;
-                _touched = true;
-              }),
-            ),
-            const SizedBox(height: 24),
-          ],
+          AaTabs(tabs: [for (final t in tabs) t.$2], selected: tab, onSelect: (i) => setState(() => _sel = ids[i])),
+          const SizedBox(height: 24),
           PanelSwitcher(
-            child: KeyedSubtree(key: ValueKey(tabs[tab].$1), child: tabs[tab].$2()),
+            child: KeyedSubtree(key: ValueKey(tabs[tab].$1), child: tabs[tab].$3()),
           ),
         ],
       );
@@ -147,8 +152,6 @@ class _SmsScreenState extends State<SmsScreen> {
       ),
     );
   }
-
-  bool _touched = false;
 }
 
 String _date(Timestamp t, {bool time = true}) {
@@ -204,11 +207,9 @@ Widget _twoPanels(Widget a, Widget b) => LayoutBuilder(
 // --- sending ---------------------------------------------------------------------
 
 class _SendTab extends StatefulWidget {
-  const _SendTab({required this.api, required this.active, required this.zero, required this.onSessionExpired});
+  const _SendTab({required this.api, required this.onSessionExpired});
 
   final Api api;
-  final bool active;
-  final bool zero;
   final VoidCallback onSessionExpired;
 
   @override
@@ -231,7 +232,7 @@ class _SendTabState extends State<_SendTab> {
   @override
   void initState() {
     super.initState();
-    if (widget.active) _loadContacts();
+    _loadContacts();
   }
 
   @override
@@ -319,17 +320,6 @@ class _SendTabState extends State<_SendTab> {
   @override
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
-    if (!widget.active) {
-      return Panel(
-        title: 'Wysyłanie',
-        child: Text(
-          widget.zero
-              ? 'Moduł SMS nie jest jeszcze zainicjalizowany. Zrób to w zakładce „Inicjalizacja”.'
-              : 'Moduł SMS nie jest jeszcze zainicjalizowany. Inicjalizuje go konto 0 (admin).',
-          style: AaText.body(p),
-        ),
-      );
-    }
     final q = _search.text.trim().toLowerCase();
     final shown = [
       for (final c in _contacts)
