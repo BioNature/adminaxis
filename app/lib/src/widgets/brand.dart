@@ -187,6 +187,10 @@ class AccentBar extends StatelessWidget {
 
 /// Four decorative stripes on the right of the login screen. They slide in
 /// once, when the screen appears (not on a theme change).
+///
+/// All four are one length, cut on both ends; their left ends are staggered
+/// and the rest runs past the right edge of the screen, so the right cuts
+/// come into view only when the stripes fly out to the left.
 class Stripes extends StatefulWidget {
   const Stripes({super.key, this.delay = Duration.zero, this.leaving = false, this.onLeft});
 
@@ -242,35 +246,55 @@ class _StripesState extends State<Stripes> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
-    const widths = [1.0, 0.84, 0.68, 0.52];
+    const widths = [1.0, 0.84, 0.68, 0.52]; // visible part of the box width
+    const cut = 54.0;
     const curve = Cubic(0.2, 0.8, 0.2, 1);
     final screen = MediaQuery.sizeOf(context).width;
     return ExcludeSemantics(
       child: LayoutBuilder(
-        builder: (context, box) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (var i = 0; i < 4; i++) ...[
-              if (i > 0) const SizedBox(height: 22),
-              AnimatedBuilder(
-                animation: Listenable.merge([_in, _out]),
-                builder: (context, child) {
-                  final t = curve.transform(_stage(_in.value, i, 900, 1230));
-                  final o = Curves.easeInCubic.transform(_stage(_out.value, i, 650, 980));
-                  return Opacity(
-                    opacity: t * (1 - Curves.easeIn.transform(o)),
-                    child: Transform.translate(offset: Offset(80 * (1 - t) - screen * o, 0), child: child),
-                  );
-                },
-                child: ClipPath(
-                  clipper: const SlantClipper(cutLeft: 54),
-                  child: Container(height: 54, width: box.maxWidth * widths[i], color: p.stripes[i]),
+        builder: (context, box) {
+          // Long enough for the top stripe's right cut to start past the edge.
+          final length = box.maxWidth + cut + 24;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(height: 22),
+                AnimatedBuilder(
+                  animation: Listenable.merge([_in, _out]),
+                  builder: (context, child) {
+                    final t = curve.transform(_stage(_in.value, i, 900, 1230));
+                    final o = Curves.easeInCubic.transform(_stage(_out.value, i, 650, 980));
+                    return Opacity(
+                      opacity: t * (1 - Curves.easeIn.transform(o)),
+                      child: Transform.translate(offset: Offset(80 * (1 - t) - (screen + length) * o, 0), child: child),
+                    );
+                  },
+                  child: SizedBox(
+                    width: box.maxWidth,
+                    height: cut,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: box.maxWidth * (1 - widths[i]),
+                          top: 0,
+                          width: length,
+                          height: cut,
+                          child: ClipPath(
+                            clipper: const SlantClipper(cutLeft: cut, cutRight: cut),
+                            child: ColoredBox(color: p.stripes[i]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
