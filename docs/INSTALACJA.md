@@ -172,7 +172,7 @@ adminaxis> exit
 
 ### Tryb 2 – Active Directory
 
-AdminAxis łączy się z AD wyłącznie przez **LDAPS** (port 636). Domyślnie tylko **czyta** katalog; po nadaniu uprawnień skryptem `scripts/ad-delegation.ps1` (punkt 5 niżej) zarządza też kontami – ale tylko w gałęzi startowej.
+AdminAxis łączy się z AD przez **LDAPS** (port 636). Gdy kontroler nie ma jeszcze certyfikatu, można wybrać **zwykły LDAP bez szyfrowania** (port 389) – opis niżej, „Kontroler bez certyfikatu”. Domyślnie tylko **czyta** katalog; po nadaniu uprawnień skryptem `scripts/ad-delegation.ps1` (punkt 5 niżej) zarządza też kontami – ale tylko w gałęzi startowej.
 
 **Co przygotowuje administrator domeny:**
 
@@ -210,6 +210,15 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 - `directory-services status` (i kafelek **Użytkownicy** w panelu) pokazuje „Ostatnie udane połączenie”: kiedy AdminAxis ostatnio połączył się z AD zapisanymi ustawieniami (od uruchomienia serwera). Osobnej synchronizacji nie ma – AdminAxis czyta AD na bieżąco, a członkostwo w grupach odświeża co najwyżej co minutę.
 - **Przed zapisaniem** AdminAxis sprawdza certyfikat, konto serwisowe i gałąź startową, a w razie problemu mówi wprost, co poprawić (np. „certyfikat jest wystawiony na DC01.firma.lan, a nie na …”).
 - Hasło konta serwisowego jest zapisywane w pliku dostępnym tylko dla roota i nigdy nie trafia do logów. Gdy zmienisz je w AD, uruchom `directory-services setup ad …` jeszcze raz z nowym hasłem (pominięte `--ca-cert` zostawia zapisany certyfikat).
+
+**Kontroler bez certyfikatu – LDAP bez szyfrowania.** Świeży kontroler domeny bez usługi certyfikatów (AD CS) nie ma certyfikatu, więc LDAPS na nim nie działa. Wtedy w formularzu zaznacz „Kontroler nie ma certyfikatu – połącz bez szyfrowania (LDAP)” (w konsoli: `--plain-ldap`); kroku z certyfikatem CA nie ma, port domyślny to 389. Skutki:
+
+- hasło konta serwisowego i hasła osób przy logowaniu idą przez sieć **jawnym tekstem** – każdy, kto podsłuchuje sieć między AdminAxis a kontrolerem, może je odczytać;
+- domena nie przyjmuje haseł przez takie połączenie: **zakładanie kont, hasło tymczasowe i zmiana własnego hasła w AdminAxis nie działają** (zmiany danych, wyłączanie, usuwanie i role – działają). Osoba z hasłem do zmiany zmienia je w Windows (Ctrl+Alt+Del);
+- kafelek **Użytkownicy** w menu ma pomarańczowy znak ostrzeżenia, a „Źródło kont” i `directory-services status` pokazują ostrzeżenie;
+- kontroler z wymaganym podpisywaniem LDAP (domyślne na nowych kontrolerach Windows Server 2025) odrzuci takie połączenie – test powie to wprost.
+
+To rozwiązanie przejściowe: gdy kontroler dostanie certyfikat, odznacz pole (albo uruchom `setup ad` bez `--plain-ldap`) – AdminAxis wróci na LDAPS.
 
 **Logowanie i role w trybie 2:**
 
@@ -498,4 +507,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.10.0 (**zarządzanie kontami**) | ✅ skrypt delegacji na kontrolerze – `directory-services status`: „Zapis kont: tak”; w AD: założenie konta w jednostce `Ludzie` z rolą, słabe hasło i nieistniejąca OU – czytelne błędy, zmiana stanowiska/komórki/e-maila, pierwsze logowanie z wymuszoną zmianą hasła, reset hasła (stare nie działa), wyłączenie (logowanie odrzucone), włączenie, usunięcie tylko wyłączonego; konto serwisowe i Administrator spoza gałęzi niedostępne; własne konto i konto 0 chronione; tryb 1: to samo w wewnętrznym OpenLDAP (stan „wyłączone” i „hasło tymczasowe” w bazie AdminAxis) |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.11.0 (**samoobsługa, `AAUser`**) | ✅ migracja: istniejąca własna rola `AAUser` stała się wbudowaną z `self.edit_mobile`; nowe konto bez `--role` dostaje `AAUser`, z `--no-role` – bez roli; osoba z `AAUser` po pierwszym logowaniu widzi `profile`, zmienia komórkę (zły numer – błąd), nie ma narzędzi administratora; zmiana własnego hasła tego samego dnia – komunikat o zasadach domeny (minimalny wiek hasła), złe obecne hasło – „nieprawidłowy login lub hasło”; po resecie przez administratora zmiana działa |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.12.0 (**zgłoszenia zmian**) | ✅ osoba z `AAUser` zgłasza zmianę nazwiska i stanowiska z uzasadnieniem; drugie zgłoszenie, nieistniejące i „bez zmian” – czytelne błędy; administrator po zalogowaniu widzi liczbę czekających, zatwierdza – w AD zmienia się nazwisko, stanowisko, nazwa wyświetlana i nazwa obiektu; odrzucenie z powodem i wycofanie widoczne w `profile requests` |
+| VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.22.0 (**LDAP bez szyfrowania**) | ✅ test i zapis połączenia `--plain-ldap` (port 389) z kontrolerem; logowanie osoby z AD przez LDAP; zmiana danych konta działa; zakładanie konta i hasło tymczasowe odrzucone z komunikatem „wymagają LDAPS”; zły port – „kontroler nie odpowiada”; ostrzeżenie w `directory-services status`, w „Źródło kont” i znacznik na kafelku Użytkownicy (komputer i telefon); powrót na LDAPS zostawia zapisany certyfikat CA i usuwa ostrzeżenie |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

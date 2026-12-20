@@ -191,6 +191,8 @@ func (s *Service) ChangePassword(ctx context.Context, req *adminaxisv1.ChangePas
 		return nil, connect.NewError(connect.CodeInvalidArgument, "password does not meet the domain password policy")
 	case errors.Is(err, directory.ErrProtected), errors.Is(err, directory.ErrNotManaged):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "this password cannot be changed in AdminAxis")
+	case errors.Is(err, directory.ErrNeedsEncryption):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "passwords cannot be set over an unencrypted directory connection (LDAP): switch the connection to LDAPS")
 	case errors.Is(err, directory.ErrWriteDenied):
 		s.log.ErrorContext(ctx, "password change refused by the directory", "user", name, "err", err)
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the directory refused the change")

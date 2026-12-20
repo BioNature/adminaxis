@@ -86,12 +86,17 @@ func newDirectoryCmd() *cobra.Command {
 				fmt.Printf("Adresy e-mail:     %s\n", describeEmail(st.GetEmailPattern()))
 			}
 			if ad := st.GetActiveDirectory(); ad != nil {
-				fmt.Printf("Kontroler domeny:  %s (certyfikat: %s)\n", ad.GetAddress(), ad.GetServerName())
+				if ad.GetPlainLdap() {
+					fmt.Printf("Kontroler domeny:  %s (LDAP bez szyfrowania)\n", ad.GetAddress())
+					fmt.Println(plainWarning)
+				} else {
+					fmt.Printf("Kontroler domeny:  %s (certyfikat: %s)\n", ad.GetAddress(), ad.GetServerName())
+				}
 				fmt.Printf("Gałąź startowa:    %s\n", ad.GetBaseDn())
 				fmt.Printf("Konto serwisowe:   %s\n", ad.GetBindUser())
 			}
 			if c := res.GetCheck(); c != nil {
-				printCheck(c, st.GetAvailableRoles())
+				printCheck(c, st.GetAvailableRoles(), st.GetActiveDirectory().GetPlainLdap())
 			}
 			if st.GetMode() == adminaxisv1.DirectoryMode_DIRECTORY_MODE_UNSPECIFIED {
 				fmt.Println()
@@ -132,7 +137,7 @@ func newDirectoryCmd() *cobra.Command {
 }
 
 // printCheck shows what the test of an external directory found.
-func printCheck(c *adminaxisv1.DirectoryCheck, defined []string) {
+func printCheck(c *adminaxisv1.DirectoryCheck, defined []string, plain bool) {
 	defer func() {
 		if t := c.GetLastContactTime(); t != nil {
 			fmt.Printf("Ostatnie udane połączenie: %s\n", t.AsTime().Local().Format("2006-01-02 15:04:05"))
@@ -145,7 +150,9 @@ func printCheck(c *adminaxisv1.DirectoryCheck, defined []string) {
 		return
 	}
 	fmt.Printf("Połączenie:        OK, kont w gałęzi startowej: %d\n", c.GetUserCount())
-	if c.GetWritable() {
+	if c.GetWritable() && plain {
+		fmt.Println("Zapis kont:        częściowo – zmiany danych, wyłączanie, usuwanie, role; zakładanie kont i hasła wymagają LDAPS")
+	} else if c.GetWritable() {
 		fmt.Println("Zapis kont:        tak (zakładanie, zmiany, hasła, wyłączanie)")
 	} else {
 		fmt.Println("Zapis kont:        NIE – tylko odczyt; nadaj uprawnienia skryptem scripts/ad-delegation.ps1 na kontrolerze")
@@ -176,12 +183,17 @@ func orDash(xs []string) string {
 	return strings.Join(xs, ", ")
 }
 
+// plainWarning is shown while Active Directory is reached with plain LDAP.
+const plainWarning = `UWAGA:             połączenie bez szyfrowania – hasła (konta serwisowego i osób
+                   przy logowaniu) idą przez sieć jawnym tekstem; zakładanie kont,
+                   reset i zmiana haseł nie działają. Zalecane: LDAPS.`
+
 func newSetupADCmd() *cobra.Command {
 	var addr, serverName, base, bindUser, caFile string
-	var testOnly bool
+	var testOnly, plain bool
 	cmd := &cobra.Command{
 		Use:   "ad",
-		Short: "Tryb 2: konto 0 + ludzie z Active Directory (LDAPS)",
+		Short: "Tryb 2: konto 0 + ludzie z Active Directory (LDAPS albo LDAP)",
 		Long: `Podłącza Active Directory. Przed zapisaniem AdminAxis sprawdza połączenie:
 certyfikat kontrolera, konto serwisowe i gałąź startową. Hasło konta
 serwisowego jest pobierane z terminala (bez wyświetlania) albo z pierwszej
@@ -193,6 +205,12 @@ sprawdza i pokazuje wynik – niczego nie zapisuje (tryb wybiera się raz).
 
 Plik certyfikatu CA na kontrolerze z AD CS (PowerShell jako administrator):
   certutil -ca.cert C:\firma-ca.cer        (PEM albo DER – oba działają)
+
+Kontroler bez certyfikatu: --plain-ldap łączy zwykłym LDAP (port 389), bez
+szyfrowania. Hasła idą wtedy przez sieć jawnym tekstem, a domena nie przyjmuje
+przez takie połączenie haseł – zakładanie kont, reset i zmiana hasła nie
+działają. Panel pokazuje ostrzeżenie na kafelku Użytkownicy. Ponowne
+uruchomienie bez --plain-ldap przełącza na LDAPS.
 
 Przykład:
   directory-services setup ad --address 192.0.2.10 --server-name DC01.firma.lan \
@@ -219,6 +237,7 @@ Przykład:
 			res, err := dc.ConfigureDirectory(cmd.Context(), &adminaxisv1.ConfigureDirectoryRequest{
 				Source: &adminaxisv1.ConfigureDirectoryRequest_ActiveDirectory{ActiveDirectory: &adminaxisv1.ActiveDirectory{
 					Address: addr, ServerName: serverName, BaseDn: base, BindUser: bindUser, BindPassword: pw, CaCertPem: caPEM,
+					PlainLdap: plain,
 				}},
 				ValidateOnly: testOnly,
 			})
@@ -227,22 +246,29 @@ Przykład:
 			}
 			if testOnly {
 				fmt.Println("Test połączenia z Active Directory udany – niczego nie zapisano.")
-				printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles())
+				if plain {
+					fmt.Println(plainWarning)
+				}
+				printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles(), plain)
 				fmt.Println("Zapis: to samo polecenie bez --test.")
 				return nil
 			}
 			fmt.Println("Podłączono Active Directory (tryb 2). Konto 0 (admin) działa dalej.")
-			printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles())
+			if plain {
+				fmt.Println(plainWarning)
+			}
+			printCheck(res.GetCheck(), res.GetSettings().GetAvailableRoles(), plain)
 			fmt.Println("Logowanie: login z AD bez domeny, np. adminaxis login -u jan.kowalski")
 			return nil
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&addr, "address", "", "adres kontrolera domeny (IP albo nazwa, opcjonalnie :port; domyślnie 636)")
+	f.StringVar(&addr, "address", "", "adres kontrolera domeny (IP albo nazwa, opcjonalnie :port; domyślnie 636, z --plain-ldap 389)")
 	f.StringVar(&serverName, "server-name", "", "nazwa w certyfikacie kontrolera, np. DC01.firma.lan (domyślnie: adres)")
 	f.StringVar(&base, "base", "", "gałąź startowa, np. OU=Biuro,OU=Firma,DC=firma,DC=lan")
 	f.StringVar(&bindUser, "bind-user", "", "konto serwisowe, np. svc-adminaxis (domena z gałęzi startowej) albo svc-adminaxis@firma.lan")
 	f.StringVar(&caFile, "ca-cert", "", "plik certyfikatu CA, które wystawiło certyfikat kontrolera (PEM albo DER)")
+	f.BoolVar(&plain, "plain-ldap", false, "zwykły LDAP bez szyfrowania (kontroler bez certyfikatu) – hasła idą przez sieć jawnym tekstem")
 	f.BoolVar(&testOnly, "test", false, "tylko sprawdź połączenie, nic nie zapisuj")
 	for _, n := range []string{"address", "base", "bind-user"} {
 		_ = cmd.MarkFlagRequired(n)

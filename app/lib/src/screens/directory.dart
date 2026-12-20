@@ -217,7 +217,7 @@ class _SourceChoiceState extends State<_SourceChoice> {
         title: 'Active Directory',
         text:
             'Ludzie logują się kontami z domeny Windows. AdminAxis łączy się z kontrolerem domeny przez LDAPS '
-            'i widzi tylko wskazaną gałąź (OU).',
+            '(albo, gdy kontroler nie ma certyfikatu, przez LDAP bez szyfrowania) i widzi tylko wskazaną gałąź (OU).',
         action: AaButton(label: 'Podłącz Active Directory', onPressed: widget.onChooseAd),
       ),
       _Option(
@@ -338,10 +338,11 @@ class _AdOverview extends StatelessWidget {
     final rows = <(String, String)>[
       ('Tryb', 'Active Directory'),
       ('Kontroler', ad.address),
-      ('Nazwa w certyfikacie', ad.serverName),
+      ('Połączenie', ad.plainLdap ? 'LDAP – bez szyfrowania' : 'LDAPS – szyfrowane'),
+      if (!ad.plainLdap) ('Nazwa w certyfikacie', ad.serverName),
       ('Gałąź startowa', ad.baseDn),
       ('Konto serwisowe', ad.bindUser),
-      ('Certyfikat CA', ad.caCertPem.isEmpty ? 'zaufane CA systemu' : 'zapisany w AdminAxis'),
+      if (!ad.plainLdap) ('Certyfikat CA', ad.caCertPem.isEmpty ? 'zaufane CA systemu' : 'zapisany w AdminAxis'),
       if (settings.hasConfigureTime()) ('Ustawiono', _date(settings.configureTime.toDateTime().toLocal())),
     ];
     final connection = Panel(
@@ -350,6 +351,7 @@ class _AdOverview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final (k, v) in rows) _Row(k, v),
+          if (ad.plainLdap) ...[const SizedBox(height: 10), const PlainLdapWarning()],
           const SizedBox(height: 14),
           AaButton(label: 'Zmień ustawienia', kind: AaButtonKind.secondary, onPressed: onEdit),
         ],
@@ -369,7 +371,7 @@ class _AdOverview extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          if (check != null) CheckView(check: check!, availableRoles: settings.availableRoles),
+          if (check != null) CheckView(check: check!, availableRoles: settings.availableRoles, plainLdap: ad.plainLdap),
         ],
       ),
     );
@@ -384,6 +386,34 @@ class _AdOverview extends StatelessWidget {
                 Expanded(child: state),
               ],
             ),
+    );
+  }
+}
+
+/// What plain LDAP means, shown with the connection settings.
+class PlainLdapWarning extends StatelessWidget {
+  const PlainLdapWarning({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AaTheme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: LineIconView(LineIcon.warning, size: 20, color: AaPalette.warning),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Połączenie bez szyfrowania: hasło konta serwisowego i hasła osób przy logowaniu idą przez sieć jawnym '
+            'tekstem. Domena nie przyjmuje też przez nie haseł – zakładanie kont, reset i zmiana hasła w AdminAxis '
+            'nie działają. Zalecane: certyfikat na kontrolerze i LDAPS.',
+            style: AaText.body(p).copyWith(color: AaPalette.warning),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -408,7 +438,16 @@ class _Row extends StatelessWidget {
 
 /// What a test of Active Directory found (same facts as the CLI prints).
 class CheckView extends StatelessWidget {
-  const CheckView({super.key, required this.check, required this.availableRoles, this.showContact = true});
+  const CheckView({
+    super.key,
+    required this.check,
+    required this.availableRoles,
+    this.showContact = true,
+    this.plainLdap = false,
+  });
+
+  /// The connection is plain LDAP: AD sets no passwords over it.
+  final bool plainLdap;
 
   final DirectoryCheck check;
   final List<String> availableRoles;
@@ -460,7 +499,12 @@ class CheckView extends StatelessWidget {
         _Fact('Kont w gałęzi startowej', Text('${check.userCount}', style: AaText.value(p))),
         _Fact(
           'Zapis kont',
-          check.writable
+          check.writable && plainLdap
+              ? Text(
+                  'częściowo – zmiany danych, wyłączanie, usuwanie i role. Zakładanie kont i hasła wymagają LDAPS.',
+                  style: AaText.value(p).merge(warn),
+                )
+              : check.writable
               ? Text('tak – zakładanie, zmiany, hasła, wyłączanie', style: AaText.value(p).merge(ok))
               : Text(
                   'nie – AdminAxis tylko czyta katalog. Żeby zakładać i zmieniać konta, uruchom na kontrolerze '
@@ -548,6 +592,7 @@ class _AdFormState extends State<_AdForm> {
   final _password = TextEditingController();
   late final _baseDn = TextEditingController(text: widget.saved?.baseDn ?? '');
   String? _caName, _caPem;
+  late bool _plain = widget.saved?.plainLdap ?? false;
   DirectoryCheck? _check;
   String? _checkedFor; // the values the last successful test used
   String? _error;
@@ -577,8 +622,15 @@ class _AdFormState extends State<_AdForm> {
     if (_checkedFor != null && _checkedFor != _values) setState(() {});
   }
 
-  String get _values =>
-      [_address.text, _serverName.text, _bindUser.text, _password.text, _baseDn.text, _caPem ?? ''].join('\u0000');
+  String get _values => [
+    _address.text,
+    _serverName.text,
+    _bindUser.text,
+    _password.text,
+    _baseDn.text,
+    _caPem ?? '',
+    '$_plain',
+  ].join('\u0000');
 
   ConfigureDirectoryRequest _request({required bool validateOnly}) => ConfigureDirectoryRequest(
     activeDirectory: ActiveDirectory(
@@ -587,10 +639,21 @@ class _AdFormState extends State<_AdForm> {
       bindUser: _bindUser.text.trim(),
       bindPassword: _password.text,
       baseDn: _baseDn.text.trim(),
-      caCertPem: _caPem ?? '',
+      caCertPem: _plain ? '' : _caPem ?? '',
+      plainLdap: _plain,
     ),
     validateOnly: validateOnly,
   );
+
+  /// Switches LDAP / LDAPS; a default port typed in the address follows.
+  void _setPlain(bool v) {
+    final (from, to) = v ? (':636', ':389') : (':389', ':636');
+    final a = _address.text.trim();
+    setState(() {
+      _plain = v;
+      if (a.endsWith(from)) _address.text = a.substring(0, a.length - from.length) + to;
+    });
+  }
 
   Future<void> _pickCa() async {
     final f = await pickFile(accept: '.cer,.crt,.pem,.der');
@@ -690,42 +753,55 @@ class _AdFormState extends State<_AdForm> {
                   label: 'Adres',
                   controller: _address,
                   autofocus: !_editing,
-                  help: 'nazwa DNS kontrolera, np. DC01.firma.lan (zalecane) albo IP; port domyślnie 636 (LDAPS)',
+                  help: _plain
+                      ? 'nazwa DNS kontrolera, np. DC01.firma.lan, albo IP; port domyślnie 389 (LDAP)'
+                      : 'nazwa DNS kontrolera, np. DC01.firma.lan (zalecane) albo IP; port domyślnie 636 (LDAPS)',
                 ),
+                if (!_plain) ...[
+                  const SizedBox(height: 16),
+                  AaField(
+                    label: 'Nazwa w certyfikacie (opcjonalnie)',
+                    controller: _serverName,
+                    help: 'potrzebna tylko, gdy adres to IP – wtedy nazwa z certyfikatu kontrolera, np. DC01.firma.lan',
+                  ),
+                ],
                 const SizedBox(height: 16),
-                AaField(
-                  label: 'Nazwa w certyfikacie (opcjonalnie)',
-                  controller: _serverName,
-                  help: 'potrzebna tylko, gdy adres to IP – wtedy nazwa z certyfikatu kontrolera, np. DC01.firma.lan',
+                AaCheck(
+                  value: _plain,
+                  label: 'Kontroler nie ma certyfikatu – połącz bez szyfrowania (LDAP)',
+                  onChanged: _testing || _saving ? null : _setPlain,
                 ),
               ],
             ),
           ),
+          if (_plain) ...[const SizedBox(height: 14), const PlainLdapWarning()],
+          if (!_plain) ...[
+            const SizedBox(height: 20),
+            step('2', 'Certyfikat urzędu certyfikacji (CA)'),
+            Text(
+              'Plik certyfikatu CA, które wystawiło certyfikat kontrolera. Na kontrolerze z usługą certyfikatów '
+              '(PowerShell jako administrator): certutil -ca.cert C:\\firma-ca.cer',
+              style: AaText.body(p).copyWith(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AaButton(label: 'Wybierz plik', kind: AaButtonKind.secondary, compact: true, onPressed: _pickCa),
+                Text(
+                  _caName ??
+                      (_editing && widget.saved!.caCertPem.isNotEmpty
+                          ? 'bez zmian – zostaje zapisany certyfikat'
+                          : 'nie wybrano pliku'),
+                  style: AaText.body(p).copyWith(color: _caName == null ? p.muted : p.body),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
-          step('2', 'Certyfikat urzędu certyfikacji (CA)'),
-          Text(
-            'Plik certyfikatu CA, które wystawiło certyfikat kontrolera. Na kontrolerze z usługą certyfikatów '
-            '(PowerShell jako administrator): certutil -ca.cert C:\\firma-ca.cer',
-            style: AaText.body(p).copyWith(fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 14,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              AaButton(label: 'Wybierz plik', kind: AaButtonKind.secondary, compact: true, onPressed: _pickCa),
-              Text(
-                _caName ??
-                    (_editing && widget.saved!.caCertPem.isNotEmpty
-                        ? 'bez zmian – zostaje zapisany certyfikat'
-                        : 'nie wybrano pliku'),
-                style: AaText.body(p).copyWith(color: _caName == null ? p.muted : p.body),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          step('3', 'Konto serwisowe'),
+          step(_plain ? '2' : '3', 'Konto serwisowe'),
           ConstrainedBox(
             constraints: fieldWidth,
             child: Column(
@@ -749,7 +825,7 @@ class _AdFormState extends State<_AdForm> {
             ),
           ),
           const SizedBox(height: 20),
-          step('4', 'Gałąź startowa'),
+          step(_plain ? '3' : '4', 'Gałąź startowa'),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: AaField(
@@ -760,7 +836,7 @@ class _AdFormState extends State<_AdForm> {
           ),
           if (!_editing) ...[
             const SizedBox(height: 20),
-            step('5', 'Wzorzec loginów nowych kont'),
+            step(_plain ? '4' : '5', 'Wzorzec loginów nowych kont'),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: LoginPatternEditor(
@@ -771,7 +847,7 @@ class _AdFormState extends State<_AdForm> {
               ),
             ),
             const SizedBox(height: 20),
-            step('6', 'Adresy e-mail nowych kont'),
+            step(_plain ? '5' : '6', 'Adresy e-mail nowych kont'),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: EmailPatternEditor(
@@ -821,7 +897,7 @@ class _AdFormState extends State<_AdForm> {
               style: AaText.body(p),
             ),
           if (_check != null) ...[
-            CheckView(check: _check!, availableRoles: widget.availableRoles, showContact: false),
+            CheckView(check: _check!, availableRoles: widget.availableRoles, showContact: false, plainLdap: _plain),
             if (!tested) ...[
               const SizedBox(height: 10),
               Text(

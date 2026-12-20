@@ -134,6 +134,9 @@ func (d *AD) writable(conn *ldap.Conn, username string) (*ldap.Entry, error) {
 }
 
 func (d *AD) CreateUser(ctx context.Context, u User) error {
+	if d.cfg.Plain {
+		return ErrNeedsEncryption // AD sets unicodePwd only over an encrypted connection
+	}
 	if !validLogin(u.Username) || len(u.Username) > 20 { // sAMAccountName: at most 20 characters
 		return fmt.Errorf("ad: login %q is not valid in Active Directory (at most 20 characters)", u.Username)
 	}
@@ -259,6 +262,9 @@ func (d *AD) rename(conn *ldap.Conn, dn, cn, username string) {
 }
 
 func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool) error {
+	if d.cfg.Plain {
+		return ErrNeedsEncryption // AD sets unicodePwd only over an encrypted connection
+	}
 	conn, err := d.service()
 	if err != nil {
 		return err
@@ -280,6 +286,9 @@ func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool)
 // removed and the new one added in one request, so AD checks the old
 // password and applies the whole domain policy (history, minimum age).
 func (d *AD) ChangePassword(ctx context.Context, username, oldPw, newPw string) error {
+	if d.cfg.Plain {
+		return ErrNeedsEncryption // AD sets unicodePwd only over an encrypted connection
+	}
 	// The controller checks its policy (e.g. minimum password age) before
 	// the old password, so a wrong one would be reported as a policy
 	// error: check it first. A temporary password is a correct one.

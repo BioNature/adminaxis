@@ -31,7 +31,8 @@ const (
 	DirectoryMode_DIRECTORY_MODE_UNSPECIFIED DirectoryMode = 0
 	// Mode 1: all accounts in the internal OpenLDAP (starting from scratch).
 	DirectoryMode_DIRECTORY_MODE_INTERNAL DirectoryMode = 1
-	// Mode 2: people from an existing Active Directory (LDAPS).
+	// Mode 2: people from an existing Active Directory (LDAPS, or plain LDAP
+	// when chosen explicitly).
 	DirectoryMode_DIRECTORY_MODE_ACTIVE_DIRECTORY DirectoryMode = 2
 	// Mode 3: people from an existing external OpenLDAP (LDAPS).
 	DirectoryMode_DIRECTORY_MODE_EXTERNAL_LDAP DirectoryMode = 3
@@ -591,14 +592,15 @@ func (*InternalDirectory) Descriptor() ([]byte, []int) {
 	return file_adminaxis_v1_directory_proto_rawDescGZIP(), []int{5}
 }
 
-// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS
-// only, read-only, with a dedicated service account. Login is the bare
+// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS by
+// default, plain LDAP only when chosen (plain_ldap), with a dedicated
+// service account. Login is the bare
 // sAMAccountName; roles are groups named like the role in the start branch
 // (nested membership counts).
 type ActiveDirectory struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Domain controller: host or host:port (default port 636), e.g. an IP
-	// address.
+	// Domain controller: host or host:port (default port 636, or 389 with
+	// plain_ldap), e.g. an IP address.
 	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
 	// Name in the controller's certificate, e.g. "DC01.firma.lan". Empty: the
 	// host part of address.
@@ -615,7 +617,14 @@ type ActiveDirectory struct {
 	// PEM certificate(s) of the CA that issued the controller's certificate,
 	// trusted for this connection in addition to the system's CAs. When
 	// changing settings, empty keeps the saved one.
-	CaCertPem     string `protobuf:"bytes,6,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
+	CaCertPem string `protobuf:"bytes,6,opt,name=ca_cert_pem,json=caCertPem,proto3" json:"ca_cert_pem,omitempty"`
+	// Plain LDAP without encryption instead of LDAPS: for a controller that
+	// has no certificate yet. Every password AdminAxis checks or sends (the
+	// service account's, people's at login) crosses the network as clear
+	// text, and Active Directory refuses to set passwords over it, so
+	// creating accounts, resetting and changing passwords fail with
+	// FAILED_PRECONDITION. Clients show a warning while it is in use.
+	PlainLdap     bool `protobuf:"varint,7,opt,name=plain_ldap,json=plainLdap,proto3" json:"plain_ldap,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -690,6 +699,13 @@ func (x *ActiveDirectory) GetCaCertPem() string {
 		return x.CaCertPem
 	}
 	return ""
+}
+
+func (x *ActiveDirectory) GetPlainLdap() bool {
+	if x != nil {
+		return x.PlainLdap
+	}
+	return false
 }
 
 type ConfigureDirectoryResponse struct {
@@ -1188,7 +1204,7 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\x10active_directory\x18\x02 \x01(\v2\x1d.adminaxis.v1.ActiveDirectoryH\x00R\x0factiveDirectory\x12#\n" +
 	"\rvalidate_only\x18\x03 \x01(\bR\fvalidateOnlyB\b\n" +
 	"\x06source\"\x13\n" +
-	"\x11InternalDirectory\"\xc7\x01\n" +
+	"\x11InternalDirectory\"\xe6\x01\n" +
 	"\x0fActiveDirectory\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vserver_name\x18\x02 \x01(\tR\n" +
@@ -1196,7 +1212,9 @@ const file_adminaxis_v1_directory_proto_rawDesc = "" +
 	"\abase_dn\x18\x03 \x01(\tR\x06baseDn\x12\x1b\n" +
 	"\tbind_user\x18\x04 \x01(\tR\bbindUser\x12#\n" +
 	"\rbind_password\x18\x05 \x01(\tR\fbindPassword\x12\x1e\n" +
-	"\vca_cert_pem\x18\x06 \x01(\tR\tcaCertPem\"\x8d\x01\n" +
+	"\vca_cert_pem\x18\x06 \x01(\tR\tcaCertPem\x12\x1d\n" +
+	"\n" +
+	"plain_ldap\x18\a \x01(\bR\tplainLdap\"\x8d\x01\n" +
 	"\x1aConfigureDirectoryResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.adminaxis.v1.DirectorySettingsR\bsettings\x122\n" +
 	"\x05check\x18\x02 \x01(\v2\x1c.adminaxis.v1.DirectoryCheckR\x05check\"\xa7\x02\n" +

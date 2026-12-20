@@ -24,6 +24,12 @@ func TestADSettings(t *testing.T) {
 	if err != nil || c.BindPassword != "stare" || c.Addr != "dc.firma.lan:3269" || c.ServerName != "DC01.firma.lan" {
 		t.Fatalf("keep saved = %+v, %v", c, err)
 	}
+	// Plain LDAP: default port 389, kept in the settings.
+	plain := &adminaxisv1.ActiveDirectory{Address: "192.0.2.10", BaseDn: "DC=firma,DC=lan", BindUser: "svc", BindPassword: "p", PlainLdap: true}
+	c, err = adSettings(plain, nil)
+	if err != nil || c.Addr != "192.0.2.10:389" || !c.Plain {
+		t.Fatalf("plain = %+v, %v", c, err)
+	}
 	for name, bad := range map[string]*adminaxisv1.ActiveDirectory{
 		"no address":  {BaseDn: "DC=a", BindUser: "s", BindPassword: "p"},
 		"bad base":    {Address: "dc", BaseDn: "Biuro", BindUser: "s", BindPassword: "p"},

@@ -58,7 +58,7 @@ func newAD(c *dirsettings.ADConfig, onContact func()) (*directory.AD, error) {
 		return nil, errors.New("CA certificate is not valid PEM")
 	}
 	return directory.NewAD(directory.ADConfig{
-		Addr: c.Addr, ServerName: c.ServerName, RootCAs: pool, BaseDN: c.BaseDN,
+		Addr: c.Addr, Plain: c.Plain, ServerName: c.ServerName, RootCAs: pool, BaseDN: c.BaseDN,
 		BindUser: BindName(c.BindUser, c.BaseDN), BindPassword: c.BindPassword, OnContact: onContact,
 	}), nil
 }
@@ -115,15 +115,18 @@ func LastContact() time.Time {
 	return lastContact
 }
 
-// NormalizeAddr adds the LDAPS port when addr has none and returns the host
-// part too.
-func NormalizeAddr(addr string) (hostport, host string, err error) {
+// NormalizeAddr adds the default port when addr has none – 636 (LDAPS), or
+// 389 for plain LDAP – and returns the host part too.
+func NormalizeAddr(addr string, plain bool) (hostport, host string, err error) {
 	if addr == "" {
 		return "", "", errors.New("address is required")
 	}
 	h, p, err := net.SplitHostPort(addr)
 	if err != nil {
 		h, p = addr, "636"
+		if plain {
+			p = "389"
+		}
 		if ip := net.ParseIP(addr); ip != nil && ip.To4() == nil {
 			h = addr // bare IPv6
 		}

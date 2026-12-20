@@ -570,8 +570,9 @@ class InternalDirectory extends $pb.GeneratedMessage {
   static InternalDirectory? _defaultInstance;
 }
 
-/// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS
-/// only, read-only, with a dedicated service account. Login is the bare
+/// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS by
+/// default, plain LDAP only when chosen (plain_ldap), with a dedicated
+/// service account. Login is the bare
 /// sAMAccountName; roles are groups named like the role in the start branch
 /// (nested membership counts).
 class ActiveDirectory extends $pb.GeneratedMessage {
@@ -582,6 +583,7 @@ class ActiveDirectory extends $pb.GeneratedMessage {
     $core.String? bindUser,
     $core.String? bindPassword,
     $core.String? caCertPem,
+    $core.bool? plainLdap,
   }) {
     final result = ActiveDirectory._();
     if (address != null) result.address = address;
@@ -590,6 +592,7 @@ class ActiveDirectory extends $pb.GeneratedMessage {
     if (bindUser != null) result.bindUser = bindUser;
     if (bindPassword != null) result.bindPassword = bindPassword;
     if (caCertPem != null) result.caCertPem = caCertPem;
+    if (plainLdap != null) result.plainLdap = plainLdap;
     return result;
   }
 
@@ -612,6 +615,7 @@ class ActiveDirectory extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'bindUser')
     ..aOS(5, _omitFieldNames ? '' : 'bindPassword')
     ..aOS(6, _omitFieldNames ? '' : 'caCertPem')
+    ..aOB(7, _omitFieldNames ? '' : 'plainLdap')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -636,8 +640,8 @@ class ActiveDirectory extends $pb.GeneratedMessage {
           ActiveDirectory.$_createMessage);
   static ActiveDirectory? _defaultInstance;
 
-  /// Domain controller: host or host:port (default port 636), e.g. an IP
-  /// address.
+  /// Domain controller: host or host:port (default port 636, or 389 with
+  /// plain_ldap), e.g. an IP address.
   @$pb.TagNumber(1)
   $core.String get address => $_getSZ(0);
   @$pb.TagNumber(1)
@@ -702,6 +706,21 @@ class ActiveDirectory extends $pb.GeneratedMessage {
   $core.bool hasCaCertPem() => $_has(5);
   @$pb.TagNumber(6)
   void clearCaCertPem() => $_clearField(6);
+
+  /// Plain LDAP without encryption instead of LDAPS: for a controller that
+  /// has no certificate yet. Every password AdminAxis checks or sends (the
+  /// service account's, people's at login) crosses the network as clear
+  /// text, and Active Directory refuses to set passwords over it, so
+  /// creating accounts, resetting and changing passwords fail with
+  /// FAILED_PRECONDITION. Clients show a warning while it is in use.
+  @$pb.TagNumber(7)
+  $core.bool get plainLdap => $_getBF(6);
+  @$pb.TagNumber(7)
+  set plainLdap($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPlainLdap() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPlainLdap() => $_clearField(7);
 }
 
 class ConfigureDirectoryResponse extends $pb.GeneratedMessage {

@@ -25,7 +25,8 @@ class DirectoryMode extends $pb.ProtobufEnum {
   static const DirectoryMode DIRECTORY_MODE_INTERNAL =
       DirectoryMode._(1, _omitEnumNames ? '' : 'DIRECTORY_MODE_INTERNAL');
 
-  /// Mode 2: people from an existing Active Directory (LDAPS).
+  /// Mode 2: people from an existing Active Directory (LDAPS, or plain LDAP
+  /// when chosen explicitly).
   static const DirectoryMode DIRECTORY_MODE_ACTIVE_DIRECTORY = DirectoryMode._(
       2, _omitEnumNames ? '' : 'DIRECTORY_MODE_ACTIVE_DIRECTORY');
 

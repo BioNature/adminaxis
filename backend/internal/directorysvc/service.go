@@ -74,12 +74,14 @@ func checkProto(c directory.Check, err error) *adminaxisv1.DirectoryCheck {
 // adSettings validates the request and fills in defaults; empty password
 // and CA keep the saved ones.
 func adSettings(in *adminaxisv1.ActiveDirectory, saved *dirsettings.ADConfig) (*dirsettings.ADConfig, error) {
-	addr, host, err := dirsource.NormalizeAddr(strings.TrimSpace(in.GetAddress()))
+	plain := in.GetPlainLdap()
+	addr, host, err := dirsource.NormalizeAddr(strings.TrimSpace(in.GetAddress()), plain)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "active directory: "+err.Error())
 	}
 	c := &dirsettings.ADConfig{
 		Addr:         addr,
+		Plain:        plain,
 		ServerName:   strings.TrimSpace(in.GetServerName()),
 		BaseDN:       strings.TrimSpace(in.GetBaseDn()),
 		BindUser:     strings.TrimSpace(in.GetBindUser()),
@@ -136,7 +138,7 @@ func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.Confi
 	if next.Mode == dirsettings.ActiveDirectory {
 		c, err := dirsource.Test(ctx, next.AD)
 		if err != nil {
-			s.log.WarnContext(ctx, "active directory test failed", "addr", next.AD.Addr, "err", err)
+			s.log.WarnContext(ctx, "active directory test failed", "addr", next.AD.Addr, "plain_ldap", next.AD.Plain, "err", err)
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "active directory test failed: "+err.Error())
 		}
 		check = checkProto(c, nil)
@@ -167,6 +169,9 @@ func (s *Service) ConfigureDirectory(ctx context.Context, req *adminaxisv1.Confi
 	}
 	s.dir.Set(d)
 	s.log.InfoContext(ctx, "user directory configured", "mode", string(st.Mode))
+	if st.AD != nil && st.AD.Plain {
+		s.log.WarnContext(ctx, "active directory is reached with plain LDAP: passwords cross the network unencrypted", "addr", st.AD.Addr)
+	}
 	out, err := s.toProto(ctx, st)
 	if err != nil {
 		return nil, err
@@ -206,7 +211,7 @@ func (s *Service) toProto(ctx context.Context, st dirsettings.Settings) (*admina
 	if st.AD != nil {
 		out.ActiveDirectory = &adminaxisv1.ActiveDirectory{
 			Address: st.AD.Addr, ServerName: st.AD.ServerName, BaseDn: st.AD.BaseDN,
-			BindUser: st.AD.BindUser, CaCertPem: st.AD.CACert,
+			BindUser: st.AD.BindUser, CaCertPem: st.AD.CACert, PlainLdap: st.AD.Plain,
 		}
 	}
 	return out, nil

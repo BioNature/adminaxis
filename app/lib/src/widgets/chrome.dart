@@ -123,7 +123,14 @@ class TopBar extends StatelessWidget {
 /// Menu tile (§4): blue, radius 4, icon at the top, title at the bottom;
 /// on hover or focus it rises 4 px and gets a 3 px outline 4 px away.
 class MenuTile extends StatefulWidget {
-  const MenuTile({super.key, required this.title, required this.icon, required this.onTap, this.compact = false});
+  const MenuTile({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.onTap,
+    this.compact = false,
+    this.warning,
+  });
 
   /// Height of a [compact] tile (phones: one column of bars).
   static const double compactHeight = 88;
@@ -134,6 +141,11 @@ class MenuTile extends StatefulWidget {
 
   /// A low bar: icon and title in one row instead of a 260 px square.
   final bool compact;
+
+  /// A warning about the module (e.g. an unencrypted connection): shown as
+  /// a warning badge in the tile's corner, with this text as its tooltip
+  /// and read out by screen readers.
+  final String? warning;
 
   @override
   State<MenuTile> createState() => _MenuTileState();
@@ -156,7 +168,7 @@ class _MenuTileState extends State<MenuTile> {
     const duration = Duration(milliseconds: 180);
     return Semantics(
       button: true,
-      label: widget.title,
+      label: widget.warning == null ? widget.title : '${widget.title}. Uwaga: ${widget.warning}',
       excludeSemantics: true,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
@@ -182,6 +194,7 @@ class _MenuTileState extends State<MenuTile> {
                               LineIconView(widget.icon, size: 34, color: Colors.white, stroke: 1.8),
                               const SizedBox(width: 18),
                               Expanded(child: _title(24)),
+                              if (widget.warning != null) const SizedBox(width: 44), // room for the badge
                             ],
                           )
                         : Column(
@@ -194,6 +207,17 @@ class _MenuTileState extends State<MenuTile> {
                           ),
                   ),
                 ),
+                if (widget.warning != null)
+                  Positioned(
+                    top: widget.compact ? 0 : 20,
+                    right: 20,
+                    child: widget.compact
+                        ? SizedBox(
+                            height: MenuTile.compactHeight,
+                            child: Center(child: _WarningBadge(message: widget.warning!, size: 36)),
+                          )
+                        : _WarningBadge(message: widget.warning!, size: 44),
+                  ),
                 // Outline 3 px, 4 px outside the tile; it takes no space.
                 Positioned(
                   left: -7,
@@ -218,6 +242,27 @@ class _MenuTileState extends State<MenuTile> {
       ),
     );
   }
+}
+
+/// Warning badge on a menu tile: a warning-coloured square (radius 4, like
+/// the tile) with a white warning sign; the message is its tooltip.
+class _WarningBadge extends StatelessWidget {
+  const _WarningBadge({required this.message, required this.size});
+
+  final String message;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: message,
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: AaPalette.warning, borderRadius: BorderRadius.circular(4)),
+      child: LineIconView(LineIcon.warning, size: size * 0.6, color: Colors.white, stroke: 2),
+    ),
+  );
 }
 
 /// A section of a page: card background, 1 px border, radius 10 (§4),

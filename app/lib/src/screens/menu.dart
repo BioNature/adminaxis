@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../gen/adminaxis/v1/directory.pb.dart';
+import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets/chrome.dart';
@@ -12,29 +14,66 @@ import '../widgets/icons.dart';
 /// Two groups: "Twoje konto" (own account) and "Administracja" (modules);
 /// with no administration tiles there are no group headings. Where only one
 /// column fits (phones), tiles are low bars with the icon beside the title.
-class MenuScreen extends StatelessWidget {
+///
+/// The Użytkownicy tile gets a warning badge while Active Directory is
+/// reached with plain LDAP (no encryption).
+class MenuScreen extends StatefulWidget {
   const MenuScreen({
     super.key,
+    required this.api,
     required this.me,
     required this.onOpenAccount,
     required this.onOpenDirectory,
     required this.onOpenSms,
   });
 
+  final Api api;
   final Me me;
   final VoidCallback onOpenAccount;
   final VoidCallback onOpenDirectory;
   final VoidCallback onOpenSms;
 
   @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+/// Tooltip of the warning on the Użytkownicy tile.
+const plainLdapWarning = 'Połączenie z Active Directory bez szyfrowania (LDAP): hasła idą przez sieć jawnym tekstem.';
+
+class _MenuScreenState extends State<MenuScreen> {
+  bool _plainLdap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_showUsers) _loadDirectory();
+  }
+
+  bool get _showUsers => widget.me.user.accountZero || widget.me.may(Perm.usersView);
+
+  Future<void> _loadDirectory() async {
+    try {
+      final res = await widget.api.directory.getDirectorySettings(GetDirectorySettingsRequest());
+      final st = res.settings;
+      final plain = st.mode == DirectoryMode.DIRECTORY_MODE_ACTIVE_DIRECTORY && st.activeDirectory.plainLdap;
+      if (mounted && plain != _plainLdap) setState(() => _plainLdap = plain);
+    } catch (_) {
+      // No warning without an answer; the session check is the shell's job.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final own = <(String, LineIcon, VoidCallback)>[('Moje konto', LineIcon.user, onOpenAccount)];
-    final admin = <(String, LineIcon, VoidCallback)>[
+    final me = widget.me;
+    final onOpenAccount = widget.onOpenAccount, onOpenDirectory = widget.onOpenDirectory, onOpenSms = widget.onOpenSms;
+    final own = <(String, LineIcon, VoidCallback, String?)>[('Moje konto', LineIcon.user, onOpenAccount, null)];
+    final admin = <(String, LineIcon, VoidCallback, String?)>[
       // Accounts and roles (users.view); account 0 also chooses the source.
-      if (me.user.accountZero || me.may(Perm.usersView)) ('Użytkownicy', LineIcon.users, onOpenDirectory),
+      if (_showUsers) ('Użytkownicy', LineIcon.users, onOpenDirectory, _plainLdap ? plainLdapWarning : null),
       // SMS module: sending (sms.send), history (sms.history); account 0
       // initializes it.
-      if (me.user.accountZero || me.may(Perm.smsSend) || me.may(Perm.smsHistory)) ('SMS', LineIcon.message, onOpenSms),
+      if (me.user.accountZero || me.may(Perm.smsSend) || me.may(Perm.smsHistory))
+        ('SMS', LineIcon.message, onOpenSms, null),
     ];
     final p = AaTheme.of(context);
     final side = sidePadding(context);
@@ -56,15 +95,15 @@ class MenuScreen extends StatelessWidget {
                   final compact = columns == 1;
                   final width = (box.maxWidth - gap * (columns - 1)) / columns;
                   final height = compact ? MenuTile.compactHeight : 260.0;
-                  Widget grid(List<(String, LineIcon, VoidCallback)> tiles) => Wrap(
+                  Widget grid(List<(String, LineIcon, VoidCallback, String?)> tiles) => Wrap(
                     spacing: gap,
                     runSpacing: compact ? 12 : gap,
                     children: [
-                      for (final (title, icon, onTap) in tiles)
+                      for (final (title, icon, onTap, warning) in tiles)
                         SizedBox(
                           width: width,
                           height: height,
-                          child: MenuTile(title: title, icon: icon, onTap: onTap, compact: compact),
+                          child: MenuTile(title: title, icon: icon, onTap: onTap, compact: compact, warning: warning),
                         ),
                     ],
                   );

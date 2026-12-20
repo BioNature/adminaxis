@@ -247,6 +247,7 @@ const ActiveDirectory$json = {
     {'1': 'bind_user', '3': 4, '4': 1, '5': 9, '10': 'bindUser'},
     {'1': 'bind_password', '3': 5, '4': 1, '5': 9, '10': 'bindPassword'},
     {'1': 'ca_cert_pem', '3': 6, '4': 1, '5': 9, '10': 'caCertPem'},
+    {'1': 'plain_ldap', '3': 7, '4': 1, '5': 8, '10': 'plainLdap'},
   ],
 };
 
@@ -255,7 +256,8 @@ final $typed_data.Uint8List activeDirectoryDescriptor = $convert.base64Decode(
     'Cg9BY3RpdmVEaXJlY3RvcnkSGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcxIfCgtzZXJ2ZXJfbm'
     'FtZRgCIAEoCVIKc2VydmVyTmFtZRIXCgdiYXNlX2RuGAMgASgJUgZiYXNlRG4SGwoJYmluZF91'
     'c2VyGAQgASgJUghiaW5kVXNlchIjCg1iaW5kX3Bhc3N3b3JkGAUgASgJUgxiaW5kUGFzc3dvcm'
-    'QSHgoLY2FfY2VydF9wZW0YBiABKAlSCWNhQ2VydFBlbQ==');
+    'QSHgoLY2FfY2VydF9wZW0YBiABKAlSCWNhQ2VydFBlbRIdCgpwbGFpbl9sZGFwGAcgASgIUglw'
+    'bGFpbkxkYXA=');
 
 @$core.Deprecated('Use configureDirectoryResponseDescriptor instead')
 const ConfigureDirectoryResponse$json = {

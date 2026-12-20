@@ -36,7 +36,8 @@ enum DirectoryMode {
   DIRECTORY_MODE_UNSPECIFIED = 0;
   // Mode 1: all accounts in the internal OpenLDAP (starting from scratch).
   DIRECTORY_MODE_INTERNAL = 1;
-  // Mode 2: people from an existing Active Directory (LDAPS).
+  // Mode 2: people from an existing Active Directory (LDAPS, or plain LDAP
+  // when chosen explicitly).
   DIRECTORY_MODE_ACTIVE_DIRECTORY = 2;
   // Mode 3: people from an existing external OpenLDAP (LDAPS).
   DIRECTORY_MODE_EXTERNAL_LDAP = 3;
@@ -106,13 +107,14 @@ message ConfigureDirectoryRequest {
 // installer.
 message InternalDirectory {}
 
-// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS
-// only, read-only, with a dedicated service account. Login is the bare
+// ActiveDirectory is the connection to Active Directory (mode 2): LDAPS by
+// default, plain LDAP only when chosen (plain_ldap), with a dedicated
+// service account. Login is the bare
 // sAMAccountName; roles are groups named like the role in the start branch
 // (nested membership counts).
 message ActiveDirectory {
-  // Domain controller: host or host:port (default port 636), e.g. an IP
-  // address.
+  // Domain controller: host or host:port (default port 636, or 389 with
+  // plain_ldap), e.g. an IP address.
   string address = 1;
   // Name in the controller's certificate, e.g. "DC01.firma.lan". Empty: the
   // host part of address.
@@ -130,6 +132,13 @@ message ActiveDirectory {
   // trusted for this connection in addition to the system's CAs. When
   // changing settings, empty keeps the saved one.
   string ca_cert_pem = 6;
+  // Plain LDAP without encryption instead of LDAPS: for a controller that
+  // has no certificate yet. Every password AdminAxis checks or sends (the
+  // service account's, people's at login) crosses the network as clear
+  // text, and Active Directory refuses to set passwords over it, so
+  // creating accounts, resetting and changing passwords fail with
+  // FAILED_PRECONDITION. Clients show a warning while it is in use.
+  bool plain_ldap = 7;
 }
 
 message ConfigureDirectoryResponse {

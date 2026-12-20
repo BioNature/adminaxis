@@ -95,8 +95,12 @@ func (s Settings) Pattern() loginpattern.Pattern {
 // ADConfig is how AdminAxis reaches Active Directory. The file holding it
 // is readable by root only: it contains the service account's password.
 type ADConfig struct {
-	// Addr is host:port of the LDAPS endpoint.
+	// Addr is host:port of the LDAPS (or, with Plain, LDAP) endpoint.
 	Addr string `json:"addr"`
+	// Plain is plain LDAP without encryption, chosen explicitly for a
+	// controller without a certificate: passwords cross the network as
+	// clear text and AD refuses to set passwords over it.
+	Plain bool `json:"plain_ldap,omitempty"`
 	// ServerName is the name in the controller's certificate.
 	ServerName string `json:"server_name"`
 	// BaseDN is the start branch: nothing above it is visible.

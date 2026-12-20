@@ -40,6 +40,9 @@ func containerNote(c string) string {
 	return "; jednostka: " + c
 }
 
+// errNeedsEncryption: passwords are not set over plain LDAP.
+const errNeedsEncryption = "passwords cannot be set over an unencrypted directory connection (LDAP): switch the connection to LDAPS"
+
 // dirError turns a directory error into an API error.
 func (s *Service) dirError(ctx context.Context, op, username string, err error) error {
 	switch {
@@ -65,6 +68,8 @@ func (s *Service) dirError(ctx context.Context, op, username string, err error) 
 		return connect.NewError(connect.CodeFailedPrecondition, "the service account may not make this change in the directory: run the delegation script")
 	case errors.Is(err, directory.ErrNotManaged):
 		return connect.NewError(connect.CodeFailedPrecondition, "accounts are managed in the external directory, not in AdminAxis")
+	case errors.Is(err, directory.ErrNeedsEncryption):
+		return connect.NewError(connect.CodeFailedPrecondition, errNeedsEncryption)
 	}
 	s.log.ErrorContext(ctx, op+" failed", "user", username, "err", err)
 	return connect.NewError(connect.CodeUnavailable, directory.UnavailableError(err))

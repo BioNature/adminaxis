@@ -32,6 +32,10 @@ var (
 	// ErrExternalUnavailable wraps errors of an external directory that
 	// cannot be reached or used right now (account 0 keeps working).
 	ErrExternalUnavailable = errors.New("directory: external directory unavailable")
+
+	// ErrNeedsEncryption: the directory sets passwords only over an
+	// encrypted connection, and AdminAxis reaches it with plain LDAP.
+	ErrNeedsEncryption = errors.New("directory: passwords can be set only over an encrypted connection")
 )
 
 // User is a user account as stored in the directory.

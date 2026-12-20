@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// Thin outline icons in the style of the mockup (24×24 grid, round caps).
-enum LineIcon { user, users, message, logout, back, forward, refresh, check, close, chevronDown }
+enum LineIcon { user, users, message, logout, back, forward, refresh, check, close, chevronDown, warning }
 
 class LineIconView extends StatelessWidget {
   const LineIconView(this.icon, {super.key, required this.size, required this.color, this.stroke = 2});
@@ -99,6 +99,23 @@ class _LineIconPainter extends CustomPainter {
             ..moveTo(5, 12.5)
             ..lineTo(10, 17.5)
             ..lineTo(19.5, 7),
+          p,
+        );
+      case LineIcon.warning: // a triangle with an exclamation mark
+        canvas.drawPath(
+          Path()
+            ..moveTo(10.29, 3.86)
+            ..lineTo(1.82, 18)
+            ..arcToPoint(const Offset(3.53, 21), radius: r2, clockwise: false)
+            ..lineTo(20.47, 21)
+            ..arcToPoint(const Offset(22.18, 18), radius: r2, clockwise: false)
+            ..lineTo(13.71, 3.86)
+            ..arcToPoint(const Offset(10.29, 3.86), radius: r2, clockwise: false)
+            ..close()
+            ..moveTo(12, 9)
+            ..lineTo(12, 13)
+            ..moveTo(12, 17)
+            ..lineTo(12.01, 17),
           p,
         );
       case LineIcon.close:

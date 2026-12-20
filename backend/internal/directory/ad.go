@@ -21,8 +21,14 @@ import (
 
 // ADConfig describes how to reach Active Directory (mode 2).
 type ADConfig struct {
-	// Addr is host:port of the LDAPS endpoint (a domain controller).
+	// Addr is host:port of the LDAPS endpoint (a domain controller), or of
+	// the LDAP one with Plain.
 	Addr string
+	// Plain connects with plain LDAP, without encryption (ServerName and
+	// RootCAs are not used). Passwords cross the network as clear text and
+	// AD refuses to set them over it: CreateUser, SetPassword and
+	// ChangePassword return ErrNeedsEncryption.
+	Plain bool
 	// ServerName is the name in the controller's certificate (Addr is often
 	// an IP address the certificate does not contain).
 	ServerName string
@@ -139,7 +145,23 @@ func isNetworkError(err error) bool {
 	return errors.As(err, &nerr) || errors.As(err, &oerr)
 }
 
+// Protocol is how the controller is reached: "LDAPS" or "LDAP".
+func (d *AD) Protocol() string {
+	if d.cfg.Plain {
+		return "LDAP"
+	}
+	return "LDAPS"
+}
+
 func (d *AD) connect() (*ldap.Conn, error) {
+	if d.cfg.Plain {
+		conn, err := ldap.DialURL("ldap://"+d.cfg.Addr, ldap.DialWithDialer(&net.Dialer{Timeout: d.cfg.DialTimeout}))
+		if err != nil {
+			return nil, fmt.Errorf("%w: connect %s: %w", ErrExternalUnavailable, d.cfg.Addr, err)
+		}
+		conn.SetTimeout(d.cfg.Timeout)
+		return conn, nil
+	}
 	conn, err := ldap.DialURL("ldaps://"+d.cfg.Addr,
 		ldap.DialWithDialer(&net.Dialer{Timeout: d.cfg.DialTimeout}),
 		ldap.DialWithTLSConfig(&tls.Config{
@@ -573,12 +595,17 @@ func (d *AD) Test(ctx context.Context) (Check, error) {
 		case errors.As(err, &cerr):
 			return Check{}, fmt.Errorf("certificate of %s not accepted: %v", d.cfg.Addr, cerr.Err)
 		}
-		return Check{}, fmt.Errorf("cannot connect to %s (LDAPS): %v", d.cfg.Addr, connectReason(err))
+		return Check{}, fmt.Errorf("cannot connect to %s (%s): %v", d.cfg.Addr, d.Protocol(), connectReason(err))
 	}
 	conn.Close()
 	conn, err = d.service()
 	if errors.Is(err, errServiceBind) {
 		return Check{}, errors.New("service account login refused: check the user and password")
+	}
+	if ldap.IsErrorWithCode(err, ldap.LDAPResultStrongAuthRequired) {
+		// "LDAP server signing requirements" on the controller (the default
+		// on new Windows Server 2025 controllers).
+		return Check{}, errors.New("controller requires an encrypted or signed connection: use LDAPS")
 	}
 	if err != nil {
 		return Check{}, err
@@ -610,7 +637,7 @@ func connectReason(err error) string {
 	case errors.As(err, &nerr) && nerr.Timeout():
 		return "no answer (controller off, wrong address or a firewall)"
 	case strings.Contains(err.Error(), "connection refused"):
-		return "connection refused (the controller is up, but LDAPS on this port does not answer)"
+		return "connection refused (the controller is up, but nothing answers on this port)"
 	case strings.Contains(err.Error(), "no such host"):
 		return "unknown host name"
 	case strings.Contains(err.Error(), "no route to host") || strings.Contains(err.Error(), "network is unreachable"):

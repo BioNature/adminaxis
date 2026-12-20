@@ -172,6 +172,7 @@ class _PanelAppState extends State<PanelApp> {
                   child: switch (_page) {
                     _Page.menu => MenuScreen(
                       key: const ValueKey(_Page.menu),
+                      api: widget.api,
                       me: me,
                       onOpenAccount: () => setState(() => _page = _Page.account),
                       onOpenDirectory: () => setState(() => _page = _Page.directory),

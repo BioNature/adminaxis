@@ -241,24 +241,29 @@ final _messages = <(RegExp, String)>[
     r'Nie da się przeszukać gałęzi startowej: $1',
   ),
   (
-    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): no answer.*'),
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS?\): no answer.*'),
     r'Kontroler $1 nie odpowiada (wyłączony, zły adres albo blokuje go zapora).',
   ),
   (
-    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): connection refused.*'),
-    r'Kontroler $1 odrzuca połączenie: serwer działa, ale usługa LDAPS na tym porcie nie odpowiada.',
+    RegExp(r'^active directory test failed: cannot connect to (.*) \((LDAPS?)\): connection refused.*'),
+    r'Kontroler $1 odrzuca połączenie: serwer działa, ale usługa $2 na tym porcie nie odpowiada.',
   ),
   (
-    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): unknown host name'),
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS?\): unknown host name'),
     r'Nieznana nazwa kontrolera $1. Sprawdź adres albo DNS.',
   ),
   (
-    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): no route.*'),
+    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS?\): no route.*'),
     r'Brak drogi do kontrolera $1. Sprawdź sieć.',
   ),
   (
-    RegExp(r'^active directory test failed: cannot connect to (.*) \(LDAPS\): (.*)'),
-    r'Nie mogę połączyć się z kontrolerem $1 przez LDAPS: $2',
+    RegExp(r'^active directory test failed: cannot connect to (.*) \((LDAPS?)\): (.*)'),
+    r'Nie mogę połączyć się z kontrolerem $1 przez $2: $3',
+  ),
+  (
+    RegExp(r'^active directory test failed: controller requires an encrypted or signed connection.*'),
+    'Kontroler wymaga połączenia szyfrowanego albo podpisanego (podpisywanie LDAP), więc zwykły LDAP nie zadziała. '
+        'Użyj LDAPS.',
   ),
   (RegExp(r'^active directory test failed: (.*)'), r'Test połączenia z Active Directory nie powiódł się: $1'),
   (
@@ -320,6 +325,11 @@ final _messages = <(RegExp, String)>[
     'Konta są zarządzane w katalogu zewnętrznym, nie w AdminAxis.',
   ),
   (RegExp(r'^user directory not configured$'), 'Baza użytkowników nie jest jeszcze skonfigurowana.'),
+  (
+    RegExp(r'^passwords cannot be set over an unencrypted directory connection.*'),
+    'Połączenie z Active Directory jest bez szyfrowania (LDAP), a przez takie połączenie domena nie przyjmuje haseł. '
+        'Zakładanie kont, reset i zmiana hasła wymagają LDAPS. Własne hasło zmienisz też w Windows (Ctrl+Alt+Del).',
+  ),
   (
     RegExp(r'^the service account may not make this change.*'),
     'Konto serwisowe AdminAxis nie ma prawa do tej zmiany w katalogu. Poproś administratora o sprawdzenie.',
