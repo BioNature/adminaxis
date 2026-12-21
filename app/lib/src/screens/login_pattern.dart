@@ -311,9 +311,7 @@ class _LoginPatternPanelState extends State<LoginPatternPanel> {
             ),
             if (_error != null) ...[const SizedBox(height: 12), AaError(_error!)],
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            AaButtonBar(
               children: [
                 AaButton(
                   label: 'Zapisz wzorzec',
@@ -515,9 +513,7 @@ class _EmailPatternPanelState extends State<EmailPatternPanel> {
             ),
             if (_error != null) ...[const SizedBox(height: 12), AaError(_error!)],
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            AaButtonBar(
               children: [
                 AaButton(label: 'Zapisz', busyLabel: 'Zapisywanie…', busy: _saving, onPressed: _saving ? null : _save),
                 AaButton(

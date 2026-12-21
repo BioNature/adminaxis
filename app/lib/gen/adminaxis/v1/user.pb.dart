@@ -1060,10 +1060,12 @@ class ResetUserPasswordRequest extends $pb.GeneratedMessage {
   factory ResetUserPasswordRequest({
     $core.String? username,
     $core.String? password,
+    $core.bool? permanent,
   }) {
     final result = ResetUserPasswordRequest._();
     if (username != null) result.username = username;
     if (password != null) result.password = password;
+    if (permanent != null) result.permanent = permanent;
     return result;
   }
 
@@ -1082,6 +1084,7 @@ class ResetUserPasswordRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ResetUserPasswordRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'username')
     ..aOS(2, _omitFieldNames ? '' : 'password')
+    ..aOB(3, _omitFieldNames ? '' : 'permanent')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1118,7 +1121,7 @@ class ResetUserPasswordRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearUsername() => $_clearField(1);
 
-  /// The temporary password.
+  /// The new password.
   @$pb.TagNumber(2)
   $core.String get password => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -1127,6 +1130,17 @@ class ResetUserPasswordRequest extends $pb.GeneratedMessage {
   $core.bool hasPassword() => $_has(1);
   @$pb.TagNumber(2)
   void clearPassword() => $_clearField(2);
+
+  /// The password is the person's own: no change is required at the next
+  /// login (in Active Directory pwdLastSet is not reset to 0).
+  @$pb.TagNumber(3)
+  $core.bool get permanent => $_getBF(2);
+  @$pb.TagNumber(3)
+  set permanent($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPermanent() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPermanent() => $_clearField(3);
 }
 
 class ResetUserPasswordResponse extends $pb.GeneratedMessage {
@@ -2091,8 +2105,10 @@ class UserServiceApi {
       _client.invoke<UpdateUserResponse>(
           ctx, 'UserService', 'UpdateUser', request, UpdateUserResponse());
 
-  /// ResetUserPassword sets a new temporary password: the person must change
-  /// it at the next login to AdminAxis.
+  /// ResetUserPassword sets a new password. By default it is temporary: the
+  /// person must change it at the next login to AdminAxis. With permanent
+  /// the person (standing next to the administrator) types their own
+  /// password and keeps it.
   $async.Future<ResetUserPasswordResponse> resetUserPassword(
           $pb.ClientContext? ctx, ResetUserPasswordRequest request) =>
       _client.invoke<ResetUserPasswordResponse>(ctx, 'UserService',

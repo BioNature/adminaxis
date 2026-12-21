@@ -769,8 +769,7 @@ class _SetupTabState extends State<_SetupTab> {
               ),
             ),
             const SizedBox(height: 14),
-            Wrap(
-              spacing: 10,
+            AaButtonBar(
               runSpacing: 10,
               children: [
                 AaButton(
@@ -885,8 +884,7 @@ class _SetupTabState extends State<_SetupTab> {
             help: 'Na ten numer przyjdzie SMS z 6-cyfrowym kodem.',
           ),
           const SizedBox(height: 18),
-          Wrap(
-            spacing: 10,
+          AaButtonBar(
             runSpacing: 10,
             children: [
               AaButton(

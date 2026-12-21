@@ -121,8 +121,10 @@ extension type UserServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// ResetUserPassword sets a new temporary password: the person must change
-  /// it at the next login to AdminAxis.
+  /// ResetUserPassword sets a new password. By default it is temporary: the
+  /// person must change it at the next login to AdminAxis. With permanent
+  /// the person (standing next to the administrator) types their own
+  /// password and keeps it.
   Future<adminaxisv1user.ResetUserPasswordResponse> resetUserPassword(
     adminaxisv1user.ResetUserPasswordRequest input, {
     connect.Headers? headers,

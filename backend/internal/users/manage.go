@@ -212,10 +212,15 @@ func (s *Service) ResetUserPassword(ctx context.Context, req *adminaxisv1.ResetU
 	if err := s.checkPassword(ctx, req.GetPassword()); err != nil {
 		return nil, err
 	}
-	if err := s.manager().SetPassword(ctx, u.Username, req.GetPassword(), true); err != nil {
+	permanent := req.GetPermanent()
+	if err := s.manager().SetPassword(ctx, u.Username, req.GetPassword(), !permanent); err != nil {
 		return nil, s.dirError(ctx, "reset password", u.Username, err)
 	}
-	s.record(ctx, "user.reset_password", u.Username, "hasło tymczasowe")
+	kind := "hasło tymczasowe"
+	if permanent {
+		kind = "hasło stałe (wpisane przez osobę)"
+	}
+	s.record(ctx, "user.reset_password", u.Username, kind)
 	return &adminaxisv1.ResetUserPasswordResponse{}, nil
 }
 

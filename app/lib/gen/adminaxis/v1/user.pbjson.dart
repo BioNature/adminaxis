@@ -288,14 +288,15 @@ const ResetUserPasswordRequest$json = {
   '2': [
     {'1': 'username', '3': 1, '4': 1, '5': 9, '10': 'username'},
     {'1': 'password', '3': 2, '4': 1, '5': 9, '10': 'password'},
+    {'1': 'permanent', '3': 3, '4': 1, '5': 8, '10': 'permanent'},
   ],
 };
 
 /// Descriptor for `ResetUserPasswordRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List resetUserPasswordRequestDescriptor =
-    $convert.base64Decode(
-        'ChhSZXNldFVzZXJQYXNzd29yZFJlcXVlc3QSGgoIdXNlcm5hbWUYASABKAlSCHVzZXJuYW1lEh'
-        'oKCHBhc3N3b3JkGAIgASgJUghwYXNzd29yZA==');
+final $typed_data.Uint8List resetUserPasswordRequestDescriptor = $convert.base64Decode(
+    'ChhSZXNldFVzZXJQYXNzd29yZFJlcXVlc3QSGgoIdXNlcm5hbWUYASABKAlSCHVzZXJuYW1lEh'
+    'oKCHBhc3N3b3JkGAIgASgJUghwYXNzd29yZBIcCglwZXJtYW5lbnQYAyABKAhSCXBlcm1hbmVu'
+    'dA==');
 
 @$core.Deprecated('Use resetUserPasswordResponseDescriptor instead')
 const ResetUserPasswordResponse$json = {

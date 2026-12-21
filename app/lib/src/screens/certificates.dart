@@ -702,9 +702,7 @@ class _SetupTabState extends State<_SetupTab> {
               ),
             ),
             const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            AaButtonBar(
               children: [
                 AaButton(
                   label: 'Sprawdź i uruchom',

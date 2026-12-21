@@ -12,7 +12,7 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   user.proto            UserService: ListUsers, GetUser, CreateUser, UpdateUserRoles
   directory.proto       DirectoryService: wybór trybu bazy użytkowników
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
-app/                  Flutter: panel webowy (logowanie, menu, Moje konto, Użytkownicy: konta (zakładanie, zmiana, hasło tymczasowe, wyłączanie, usuwanie) i role, źródło kont / AD) – cienki klient API
+app/                  Flutter: panel webowy (logowanie, menu, Moje konto, Użytkownicy: konta (zakładanie, zmiana, hasło tymczasowe lub stałe, wyłączanie, usuwanie) i role, źródło kont / AD) – cienki klient API
   lib/gen/              wygenerowane przez `buf generate` – nie edytować
   fonts/                Sora i Chakra Petch (SIL OFL 1.1), hostowane lokalnie
 scripts/build-panel.sh  buduje panel i kładzie go w backend/internal/webui/dist
@@ -150,6 +150,7 @@ adminaxis users create --given-name Jan --surname Kowalski --email jan@firma.pl 
 adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania
 adminaxis users edit jan --title Księgowy    # zmiana danych osoby
 adminaxis users reset-password jan  # hasło tymczasowe (zmiana przy pierwszym logowaniu)
+adminaxis users reset-password --permanent jan  # hasło stałe, wpisuje je sama osoba
 adminaxis users disable jan         # wyłączenie; usunięcie: users remove jan (tylko wyłączone)
 adminaxis profile show              # moje konto; profile set-mobile, profile password
 adminaxis profile request --surname Kowalska   # zgłoszenie zmiany; zatwierdza: users approve NR

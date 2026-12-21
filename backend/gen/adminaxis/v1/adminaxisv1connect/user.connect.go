@@ -163,8 +163,10 @@ type UserServiceClient interface {
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
 	// UpdateUser changes the details named in update_mask.
 	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
-	// ResetUserPassword sets a new temporary password: the person must change
-	// it at the next login to AdminAxis.
+	// ResetUserPassword sets a new password. By default it is temporary: the
+	// person must change it at the next login to AdminAxis. With permanent
+	// the person (standing next to the administrator) types their own
+	// password and keeps it.
 	ResetUserPassword(context.Context, *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error)
 	// DisableUser blocks logging in without deleting the account.
 	DisableUser(context.Context, *v1.DisableUserRequest) (*v1.DisableUserResponse, error)
@@ -206,8 +208,10 @@ type UserServiceHandler interface {
 	UpdateUserRoles(context.Context, *v1.UpdateUserRolesRequest) (*v1.UpdateUserRolesResponse, error)
 	// UpdateUser changes the details named in update_mask.
 	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
-	// ResetUserPassword sets a new temporary password: the person must change
-	// it at the next login to AdminAxis.
+	// ResetUserPassword sets a new password. By default it is temporary: the
+	// person must change it at the next login to AdminAxis. With permanent
+	// the person (standing next to the administrator) types their own
+	// password and keeps it.
 	ResetUserPassword(context.Context, *v1.ResetUserPasswordRequest) (*v1.ResetUserPasswordResponse, error)
 	// DisableUser blocks logging in without deleting the account.
 	DisableUser(context.Context, *v1.DisableUserRequest) (*v1.DisableUserResponse, error)

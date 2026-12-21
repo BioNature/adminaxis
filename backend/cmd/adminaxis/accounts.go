@@ -151,29 +151,43 @@ Przykład: users edit jan.kowalski --title "Główny księgowy" --mobile "+48 60
 }
 
 func newUsersResetPasswordCmd() *cobra.Command {
-	return &cobra.Command{
+	var permanent bool
+	cmd := &cobra.Command{
 		Use:   "reset-password LOGIN",
-		Short: "Nadaje hasło tymczasowe (osoba zmieni je przy logowaniu)",
+		Short: "Nadaje hasło tymczasowe albo (--permanent) stałe",
 		Long: `Ustawia nowe hasło tymczasowe. Przy następnym logowaniu do AdminAxis
 osoba musi ustawić własne (w trybie AD także przy logowaniu do Windows).
-Przekaż jej to hasło bezpiecznie.`,
+Przekaż jej to hasło bezpiecznie.
+
+Z --permanent hasło jest stałe: wpisuje je sama osoba, której dotyczy konto
+(stoi obok), i nie musi go potem zmieniać.`,
 		Args: exactArg("login", "users reset-password jan.kowalski"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, ac, uc, err := loggedInClients()
 			if err != nil {
 				return err
 			}
+			if permanent {
+				fmt.Printf("Niech hasło wpisze osoba, której dotyczy konto %s.\n", args[0])
+			}
 			pw, err := readPolicyPassword(cmd.Context(), ac, args[0])
 			if err != nil {
 				return err
 			}
-			if _, err := uc.ResetUserPassword(cmd.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: args[0], Password: pw}); err != nil {
+			req := &adminaxisv1.ResetUserPasswordRequest{Username: args[0], Password: pw, Permanent: permanent}
+			if _, err := uc.ResetUserPassword(cmd.Context(), req); err != nil {
 				return explain(err)
 			}
-			fmt.Printf("Nadano hasło tymczasowe kontu %s – zmieni je przy najbliższym logowaniu.\n", args[0])
+			if permanent {
+				fmt.Printf("Ustawiono hasło stałe kontu %s.\n", args[0])
+			} else {
+				fmt.Printf("Nadano hasło tymczasowe kontu %s – zmieni je przy najbliższym logowaniu.\n", args[0])
+			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&permanent, "permanent", false, "hasło stałe, wpisane przez samą osobę (bez zmiany przy logowaniu)")
+	return cmd
 }
 
 func newUsersDisableCmd(disable bool) *cobra.Command {

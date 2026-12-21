@@ -32,8 +32,10 @@ service UserService {
   rpc UpdateUserRoles(UpdateUserRolesRequest) returns (UpdateUserRolesResponse);
   // UpdateUser changes the details named in update_mask.
   rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
-  // ResetUserPassword sets a new temporary password: the person must change
-  // it at the next login to AdminAxis.
+  // ResetUserPassword sets a new password. By default it is temporary: the
+  // person must change it at the next login to AdminAxis. With permanent
+  // the person (standing next to the administrator) types their own
+  // password and keeps it.
   rpc ResetUserPassword(ResetUserPasswordRequest) returns (ResetUserPasswordResponse);
   // DisableUser blocks logging in without deleting the account.
   rpc DisableUser(DisableUserRequest) returns (DisableUserResponse);
@@ -177,8 +179,11 @@ message UpdateUserResponse {
 
 message ResetUserPasswordRequest {
   string username = 1;
-  // The temporary password.
+  // The new password.
   string password = 2;
+  // The password is the person's own: no change is required at the next
+  // login (in Active Directory pwdLastSet is not reset to 0).
+  bool permanent = 3;
 }
 
 message ResetUserPasswordResponse {}

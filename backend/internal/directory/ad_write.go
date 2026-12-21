@@ -276,8 +276,12 @@ func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool)
 	}
 	req := ldap.NewModifyRequest(e.DN, nil)
 	req.Replace("unicodePwd", []string{encodePassword(pw)})
+	// 0: change at the next logon; -1: the password counts as set now
+	// (also clears an earlier "must change" flag).
 	if temporary {
 		req.Replace("pwdLastSet", []string{"0"})
+	} else {
+		req.Replace("pwdLastSet", []string{"-1"})
 	}
 	return adWriteError("reset password", conn.Modify(req))
 }

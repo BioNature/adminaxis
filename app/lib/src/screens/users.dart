@@ -337,10 +337,22 @@ class _AccountsTabState extends State<_AccountsTab> {
           LayoutBuilder(
             builder: (context, box) {
               final search = AaField(label: 'Szukaj (login, nazwisko, stanowisko, rola)', controller: _search);
-              final actions = [
+              // Next to the field the button starts with the cut, tucked
+              // under the field's; at the start of a line it is straight.
+              List<Widget> actions({required bool afterField}) => [
                 if (_mayCreate) ...[
-                  AaButton(label: 'Nowe konto', onPressed: _creating ? null : _startCreating),
-                  const SizedBox(width: 8),
+                  if (afterField)
+                    Transform.translate(
+                      offset: const Offset(-14, 0),
+                      child: AaButton(
+                        label: 'Nowe konto',
+                        leadingCut: true,
+                        onPressed: _creating ? null : _startCreating,
+                      ),
+                    )
+                  else
+                    AaButton(label: 'Nowe konto', onPressed: _creating ? null : _startCreating),
+                  SizedBox(width: afterField ? 0 : 8),
                 ],
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
@@ -360,7 +372,7 @@ class _AccountsTabState extends State<_AccountsTab> {
                   children: [
                     search,
                     const SizedBox(height: 12),
-                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: actions),
+                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: actions(afterField: false)),
                   ],
                 );
               }
@@ -370,8 +382,8 @@ class _AccountsTabState extends State<_AccountsTab> {
                   Expanded(
                     child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: search),
                   ),
-                  const SizedBox(width: 12),
-                  ...actions,
+                  SizedBox(width: _mayCreate ? AaButton.gapFor(false) : 12),
+                  ...actions(afterField: true),
                 ],
               );
             },
@@ -727,9 +739,7 @@ class _UserDetailState extends State<_UserDetail> {
           if (_ok != null) ...[const SizedBox(height: 12), SelectionArea(child: AaSuccess(_ok!))],
           if (_action == _Action.none) ...[
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            AaButtonBar(
               children: [
                 if (mayEdit && !u.accountZero && widget.roles != null)
                   AaButton(
@@ -776,8 +786,7 @@ class _UserDetailState extends State<_UserDetail> {
         style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
       ),
       const SizedBox(height: 10),
-      Wrap(
-        spacing: 10,
+      AaButtonBar(
         runSpacing: 10,
         children: [
           if (edit)
@@ -793,6 +802,13 @@ class _UserDetailState extends State<_UserDetail> {
               kind: AaButtonKind.secondary,
               compact: true,
               onPressed: busy || why != null ? null : () => start(_Action.reset),
+            ),
+          if (reset)
+            AaButton(
+              label: 'Hasło stałe',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: busy || why != null ? null : () => start(_Action.permanent),
             ),
           if (disable)
             AaButton(
@@ -820,10 +836,12 @@ class _UserDetailState extends State<_UserDetail> {
       out.add(Text(notes.join(' · '), style: AaText.label(p)));
     }
     switch (_action) {
-      case _Action.reset:
+      case _Action.reset || _Action.permanent:
         out.add(const SizedBox(height: 12));
         out.add(
           ResetPasswordForm(
+            key: ValueKey(_action),
+            permanent: _action == _Action.permanent,
             api: widget.api,
             user: u,
             onSessionExpired: widget.onSessionExpired,
@@ -1001,7 +1019,7 @@ String _date(DateTime d) {
   return '${two(d.day)}.${two(d.month)}.${d.year}';
 }
 
-enum _Action { none, edit, reset, disable, delete }
+enum _Action { none, edit, reset, permanent, disable, delete }
 
 /// A question before an operation: the text, the confirming button and
 /// "Anuluj".
@@ -1035,8 +1053,7 @@ class _Confirm extends StatelessWidget {
         children: [
           Text(text, style: AaText.body(p)),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
+          AaButtonBar(
             runSpacing: 10,
             children: [
               AaButton(

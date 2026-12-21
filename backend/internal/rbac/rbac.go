@@ -54,7 +54,7 @@ var Modules = []Module{
 		{UsersView, "Przeglądanie kont"},
 		{UsersCreate, "Zakładanie kont"},
 		{UsersEdit, "Zmiana danych osób (imię, nazwisko, e-mail, telefon, stanowisko…)"},
-		{UsersPassword, "Reset hasła (hasło tymczasowe)"},
+		{UsersPassword, "Reset hasła (tymczasowe albo stałe)"},
 		{UsersDisable, "Wyłączanie, włączanie i odblokowywanie kont"},
 		{UsersDelete, "Usuwanie kont (wcześniej wyłączonych)"},
 		{UsersApprove, "Zatwierdzanie zgłoszeń zmian danych (imię, nazwisko, stanowisko)"},

@@ -224,9 +224,7 @@ class _SourceChoiceState extends State<_SourceChoice> {
         title: 'Wbudowany katalog',
         text: 'Konta zakłada się w AdminAxis (katalog OpenLDAP na tym serwerze). Dla firm bez domeny Windows.',
         action: _confirmInternal
-            ? Wrap(
-                spacing: 12,
-                runSpacing: 12,
+            ? AaButtonBar(
                 children: [
                   AaButton(label: 'Potwierdzam', busyLabel: 'Zapisywanie…', busy: _busy, onPressed: _chooseInternal),
                   AaButton(
@@ -862,9 +860,7 @@ class _AdFormState extends State<_AdForm> {
             ),
           ],
           const SizedBox(height: 28),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          AaButtonBar(
             children: [
               AaButton(
                 label: 'Sprawdź połączenie',

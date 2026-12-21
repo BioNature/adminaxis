@@ -127,7 +127,11 @@ class _Details {
 
 /// Temporary password: typed twice or generated; the rules of the domain
 /// are shown. A generated password is shown so it can be passed on.
+/// [permanent]: the person types their own password (nothing generated).
 class _TempPassword {
+  _TempPassword({this.permanent = false});
+
+  final bool permanent;
   final first = TextEditingController();
   final second = TextEditingController();
   String? generated;
@@ -146,7 +150,7 @@ class _TempPassword {
   /// What is wrong with the typed password (null: fine as far as the panel
   /// can tell; the domain checks the rest).
   String? problem(GetPasswordPolicyResponse? policy) {
-    if (first.text.isEmpty) return 'Podaj hasło tymczasowe albo je wygeneruj.';
+    if (first.text.isEmpty) return permanent ? 'Podaj hasło.' : 'Podaj hasło tymczasowe albo je wygeneruj.';
     if (first.text != second.text) return 'Hasła się różnią.';
     final min = policy?.minLength ?? 12;
     if (first.text.length < min) return 'Hasło musi mieć co najmniej $min znaków.';
@@ -168,7 +172,7 @@ class _TempPassword {
       const SizedBox(height: 14),
       _Pair(
         AaField(
-          label: 'Hasło tymczasowe *',
+          label: permanent ? 'Hasło *' : 'Hasło tymczasowe *',
           controller: first,
           obscure: true,
           autofillHints: const [],
@@ -182,37 +186,45 @@ class _TempPassword {
           error: errors.contains('password2'),
         ),
       ),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 14,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          AaButton(
-            label: 'Wygeneruj hasło',
-            kind: AaButtonKind.secondary,
-            compact: true,
-            onPressed: () {
-              generate();
-              changed();
-            },
-          ),
-          if (generated != null && first.text == generated)
-            SelectableText.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: 'Hasło do przekazania: ', style: AaText.label(p)),
-                  TextSpan(
-                    text: generated,
-                    style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
-                  ),
-                ],
-              ),
+      if (permanent) ...[
+        const SizedBox(height: 10),
+        Text(
+          'Hasło wpisuje osoba, której dotyczy konto – nie musi go potem zmieniać.',
+          style: AaText.label(p).copyWith(fontSize: 12),
+        ),
+      ] else ...[
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 14,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AaButton(
+              label: 'Wygeneruj hasło',
+              kind: AaButtonKind.secondary,
+              compact: true,
+              onPressed: () {
+                generate();
+                changed();
+              },
             ),
-        ],
-      ),
-      const SizedBox(height: 6),
-      Text('Osoba ustawi własne hasło przy pierwszym logowaniu.', style: AaText.label(p).copyWith(fontSize: 12)),
+            if (generated != null && first.text == generated)
+              SelectableText.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Hasło do przekazania: ', style: AaText.label(p)),
+                    TextSpan(
+                      text: generated,
+                      style: AaText.value(p).copyWith(fontWeight: FontWeight.w600, color: p.head),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text('Osoba ustawi własne hasło przy pierwszym logowaniu.', style: AaText.label(p).copyWith(fontSize: 12)),
+      ],
     ];
   }
 }
@@ -479,9 +491,7 @@ class _NewUserPanelState extends State<NewUserPanel> {
           Text('* pole obowiązkowe', style: AaText.label(p).copyWith(fontSize: 12)),
           if (_error != null) ...[const SizedBox(height: 14), AaError(_error!)],
           const SizedBox(height: 20),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          AaButtonBar(
             children: [
               AaButton(label: 'Utwórz konto', busyLabel: 'Tworzenie…', busy: _busy, onPressed: _busy ? null : _create),
               AaButton(label: 'Anuluj', kind: AaButtonKind.secondary, onPressed: _busy ? null : widget.onCancel),
@@ -585,9 +595,7 @@ class _EditUserFormState extends State<EditUserForm> {
       ..._d.widgets(),
       if (_error != null) ...[const SizedBox(height: 14), AaError(_error!)],
       const SizedBox(height: 18),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
+      AaButtonBar(
         children: [
           AaButton(label: 'Zapisz dane', busyLabel: 'Zapisywanie…', busy: _busy, onPressed: _busy ? null : _save),
           AaButton(label: 'Anuluj', kind: AaButtonKind.secondary, onPressed: _busy ? null : widget.onCancel),
@@ -597,7 +605,9 @@ class _EditUserFormState extends State<EditUserForm> {
   );
 }
 
-/// "Resetuj hasło": UserService.ResetUserPassword (a temporary password).
+/// "Hasło tymczasowe" / "Hasło stałe": UserService.ResetUserPassword. A
+/// permanent password is typed by the person standing next to the
+/// administrator and need not be changed.
 class ResetPasswordForm extends StatefulWidget {
   const ResetPasswordForm({
     super.key,
@@ -606,7 +616,10 @@ class ResetPasswordForm extends StatefulWidget {
     required this.onSessionExpired,
     required this.onDone,
     required this.onCancel,
+    this.permanent = false,
   });
+
+  final bool permanent;
 
   final Api api;
   final User user;
@@ -621,7 +634,7 @@ class ResetPasswordForm extends StatefulWidget {
 }
 
 class _ResetPasswordFormState extends State<ResetPasswordForm> {
-  final _pw = _TempPassword();
+  late final _pw = _TempPassword(permanent: widget.permanent);
   GetPasswordPolicyResponse? _policy;
   bool _busy = false;
   bool _showErrors = false;
@@ -661,10 +674,12 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
     });
     try {
       await widget.api.users.resetUserPassword(
-        ResetUserPasswordRequest(username: widget.user.username, password: _pw.first.text),
+        ResetUserPasswordRequest(username: widget.user.username, password: _pw.first.text, permanent: widget.permanent),
       );
       widget.onDone(
-        _pw.generated != null && _pw.first.text == _pw.generated
+        widget.permanent
+            ? 'Ustawiono hasło stałe.'
+            : _pw.generated != null && _pw.first.text == _pw.generated
             ? 'Ustawiono hasło tymczasowe do przekazania: ${_pw.generated}'
             : 'Ustawiono hasło tymczasowe.',
       );
@@ -682,13 +697,11 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const FormHeading('Nowe hasło tymczasowe'),
+      FormHeading(widget.permanent ? 'Nowe hasło stałe' : 'Nowe hasło tymczasowe'),
       ..._pw.widgets(context, _policy, () => setState(() {}), errors: _showErrors ? _pw.missing : const {}),
       if (_error != null) ...[const SizedBox(height: 14), AaError(_error!)],
       const SizedBox(height: 18),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
+      AaButtonBar(
         children: [
           AaButton(label: 'Ustaw hasło', busyLabel: 'Zapisywanie…', busy: _busy, onPressed: _busy ? null : _reset),
           AaButton(label: 'Anuluj', kind: AaButtonKind.secondary, onPressed: _busy ? null : widget.onCancel),

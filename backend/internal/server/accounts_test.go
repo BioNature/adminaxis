@@ -52,6 +52,24 @@ func TestAccountManagement(t *testing.T) {
 	activate(t, ts, "ewa", "ewa-temporary-1", "ewa-password-123")
 	login(t, ts, "ewa", "ewa-password-123")
 
+	// A permanent password (typed by the person): no change required, also
+	// after a temporary one.
+	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-temporary-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-own-password-1", Permanent: true}); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := jan.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "ewa"}); err != nil || g.GetUser().GetPasswordMustChange() {
+		t.Fatalf("after a permanent password: %v, %v", g, err)
+	}
+	login(t, ts, "ewa", "ewa-own-password-1")
+	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "short", Permanent: true})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-password-123", Permanent: true}); err != nil {
+		t.Fatal(err)
+	}
+
 	// Delete needs a disabled account; a disabled account cannot log in.
 	_, err = jan.DeleteUser(t.Context(), &adminaxisv1.DeleteUserRequest{Username: "ewa"})
 	wantCode(t, err, connect.CodeFailedPrecondition)

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -127,6 +129,10 @@ enum AaButtonKind { primary, secondary }
 
 /// Button with the slanted right end. Primary: #2563EB, hover #1D4ED8
 /// (150 ms), white Chakra Petch 700 capitals aligned left (§3).
+///
+/// The left edge is straight when the button starts a line; next to a field
+/// or another button it starts with the cut ([leadingCut]), parallel to the
+/// neighbour's (owner's decision, 21.12.2026). [AaButtonBar] decides it.
 class AaButton extends StatefulWidget {
   const AaButton({
     super.key,
@@ -137,7 +143,17 @@ class AaButton extends StatefulWidget {
     this.busyLabel,
     this.expand = false,
     this.compact = false,
+    this.leadingCut = false,
   });
+
+  /// Horizontal gap between the parallel cuts of neighbours.
+  static double gapFor(bool compact) => compact ? 6 : 8;
+
+  /// How far a button starting with the cut moves left under its
+  /// neighbour's cut, so the gap between the two slants is [gapFor].
+  static double overlapFor(bool compact) => cutFor(compact) - gapFor(compact);
+
+  static double cutFor(bool compact) => compact ? 10.5 : 14;
 
   final String label;
   final VoidCallback? onPressed;
@@ -146,9 +162,116 @@ class AaButton extends StatefulWidget {
   final String? busyLabel;
   final bool expand;
   final bool compact;
+  final bool leadingCut;
+
+  String get shownText => busy ? (busyLabel ?? label) : label;
+
+  EdgeInsets get _padding {
+    final base = compact ? 14.0 : 20.0;
+    return EdgeInsets.only(left: leadingCut ? base + cutFor(compact) / 2 : base, right: compact ? 26 : 34);
+  }
+
+  TextStyle _style(Color fg) => AaText.button(fg).copyWith(fontSize: compact ? 12 : 14);
+
+  /// The width the button takes (not [expand]ed), for laying out a bar.
+  double naturalWidth(TextScaler scaler, {bool? leadingCut}) {
+    final b = leadingCut == null || leadingCut == this.leadingCut
+        ? this
+        : AaButton(
+            label: label,
+            onPressed: onPressed,
+            busy: busy,
+            busyLabel: busyLabel,
+            compact: compact,
+            leadingCut: leadingCut,
+          );
+    final tp = TextPainter(
+      text: TextSpan(text: b.shownText.toUpperCase(), style: b._style(Colors.white)),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final w = tp.width + b._padding.horizontal;
+    tp.dispose();
+    return w.ceilToDouble();
+  }
+
+  AaButton _withLeadingCut(bool v) => v == leadingCut
+      ? this
+      : AaButton(
+          key: key,
+          label: label,
+          onPressed: onPressed,
+          kind: kind,
+          busy: busy,
+          busyLabel: busyLabel,
+          expand: expand,
+          compact: compact,
+          leadingCut: v,
+        );
 
   @override
   State<AaButton> createState() => _AaButtonState();
+}
+
+/// A row of buttons that wraps like [Wrap]: the first button of each line
+/// has a straight left edge, the next ones start with the cut, tucked under
+/// the previous button's cut. [leadingCut]: the bar follows a cut element
+/// (e.g. a field) on the same line, so its first button starts cut too.
+class AaButtonBar extends StatelessWidget {
+  const AaButtonBar({super.key, required this.children, this.runSpacing = 12, this.leadingCut = false});
+
+  final List<AaButton> children;
+  final double runSpacing;
+  final bool leadingCut;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Each line: (button, left, width).
+        final lines = <List<(AaButton, double, double)>>[];
+        var x = 0.0;
+        for (final b in children) {
+          if (lines.isNotEmpty) {
+            final w = b.naturalWidth(scaler, leadingCut: true);
+            final at = x - AaButton.overlapFor(b.compact);
+            if (at + w <= box.maxWidth) {
+              lines.last.add((b._withLeadingCut(true), at, w));
+              x = at + w;
+              continue;
+            }
+          }
+          final cut = lines.isEmpty && leadingCut;
+          final w = math.min(b.naturalWidth(scaler, leadingCut: cut), box.maxWidth);
+          lines.add([(b._withLeadingCut(cut), 0, w)]);
+          x = w;
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, line) in lines.indexed) ...[if (i > 0) SizedBox(height: runSpacing), _line(line)],
+          ],
+        );
+      },
+    );
+  }
+
+  /// Positioned by hand: neighbours overlap by the cut. The later button is
+  /// on top, but its clip lets taps on the empty triangle through.
+  static Widget _line(List<(AaButton, double, double)> line) {
+    final height = line.any((e) => !e.$1.compact) ? 48.0 : 36.0;
+    final (_, lastAt, lastW) = line.last;
+    return SizedBox(
+      width: lastAt + lastW,
+      height: height,
+      child: Stack(
+        children: [for (final (b, at, w) in line) Positioned(left: at, bottom: 0, width: w, child: b)],
+      ),
+    );
+  }
 }
 
 class _AaButtonState extends State<AaButton> {
@@ -162,11 +285,12 @@ class _AaButtonState extends State<AaButton> {
     final p = AaTheme.of(context);
     final primary = widget.kind == AaButtonKind.primary;
     final height = widget.compact ? 36.0 : 48.0;
-    final cut = widget.compact ? 10.5 : 14.0;
+    final cut = AaButton.cutFor(widget.compact);
+    final lead = widget.leadingCut ? cut : 0.0;
     Color bg = primary ? (_hover && _enabled ? AaPalette.primaryHover : AaPalette.primary) : p.segOffBg;
     if (!primary && _hover && _enabled) bg = p.line;
     final fg = primary ? Colors.white : p.body;
-    final text = widget.busy ? (widget.busyLabel ?? widget.label) : widget.label;
+    final text = widget.shownText;
 
     return Semantics(
       button: true,
@@ -182,25 +306,22 @@ class _AaButtonState extends State<AaButton> {
         child: GestureDetector(
           onTap: _enabled ? widget.onPressed : null,
           child: CustomPaint(
-            foregroundPainter: SlantFocusPainter(visible: _focus, color: p.acc, cutRight: cut),
+            foregroundPainter: SlantFocusPainter(visible: _focus, color: p.acc, cutLeft: lead, cutRight: cut),
             child: Opacity(
               opacity: _enabled || widget.busy ? 1 : 0.5,
               child: ClipPath(
-                clipper: SlantClipper(cutRight: cut),
+                clipper: SlantClipper(cutLeft: lead, cutRight: cut),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   height: height,
                   width: widget.expand ? double.infinity : null,
                   color: bg,
-                  padding: EdgeInsets.only(left: widget.compact ? 14 : 20, right: widget.compact ? 26 : 34),
+                  padding: widget._padding,
                   // Full width only when asked; otherwise as wide as the text.
                   child: Align(
                     alignment: Alignment.centerLeft,
                     widthFactor: widget.expand ? null : 1,
-                    child: Text(
-                      text.toUpperCase(),
-                      style: AaText.button(fg).copyWith(fontSize: widget.compact ? 12 : 14),
-                    ),
+                    child: Text(text.toUpperCase(), style: widget._style(fg)),
                   ),
                 ),
               ),
