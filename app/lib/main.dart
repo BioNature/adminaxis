@@ -5,12 +5,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'gen/adminaxis/v1/auth.pb.dart';
 import 'src/widgets/motion.dart';
 import 'src/api.dart';
+import 'src/http_io.dart' if (dart.library.js_interop) 'src/http_web.dart' as http;
 import 'src/session.dart';
 import 'src/screens/certificates.dart';
 import 'src/screens/account.dart';
 import 'src/screens/users.dart';
 import 'src/screens/login.dart';
+import 'src/screens/mail.dart';
 import 'src/screens/menu.dart';
+import 'src/screens/password_reset.dart';
 import 'src/screens/set_password.dart';
 import 'src/screens/sms.dart';
 import 'src/theme.dart';
@@ -18,21 +21,26 @@ import 'src/widgets/chrome.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Read before Flutter takes over the address bar.
+  final resetToken = http.takeResetToken();
   final prefs = await SharedPreferences.getInstance();
-  runApp(PanelApp(api: Api(), prefs: prefs));
+  runApp(PanelApp(api: Api(), prefs: prefs, resetToken: resetToken));
 }
 
-enum _Stage { starting, login, setPassword, home }
+enum _Stage { starting, login, setPassword, forgotPassword, resetLink, home }
 
-enum _Page { menu, account, directory, sms, certificates }
+enum _Page { menu, account, directory, sms, certificates, mail }
 
 /// The whole panel. It keeps only what the screens share: the theme, who is
 /// logged in, and which screen is shown. Everything else is the API's.
 class PanelApp extends StatefulWidget {
-  const PanelApp({super.key, required this.api, required this.prefs});
+  const PanelApp({super.key, required this.api, required this.prefs, this.resetToken});
 
   final Api api;
   final SharedPreferences prefs;
+
+  /// Opened from a password reset e-mail (…/#reset=TOKEN).
+  final String? resetToken;
 
   @override
   State<PanelApp> createState() => _PanelAppState();
@@ -46,6 +54,8 @@ class _PanelAppState extends State<PanelApp> {
   _Page _page = _Page.menu;
   Me? _me;
   String? _notice; // shown on the login screen (e.g. session expired)
+  String? _success; // good news on the login screen (a new password)
+  String _loginUser = ''; // login typed in before, e.g. after a new password
   (String, String)? _temporary; // login + temporary password
 
   @override
@@ -56,7 +66,11 @@ class _PanelAppState extends State<PanelApp> {
     _dark = saved == null
         ? WidgetsBinding.instance.platformDispatcher.platformBrightness != Brightness.light
         : saved == 'dark';
-    _resume();
+    if (widget.resetToken != null) {
+      _stage = _Stage.resetLink;
+    } else {
+      _resume();
+    }
   }
 
   /// An open session (cookie) survives a page reload.
@@ -104,6 +118,14 @@ class _PanelAppState extends State<PanelApp> {
     _me = null;
     _temporary = null;
     _notice = notice;
+    _success = null;
+    _stage = _Stage.login;
+  });
+
+  void _passwordSet(String user) => setState(() {
+    _notice = null;
+    _success = 'Ustawiono nowe hasło. Zaloguj się nim.';
+    _loginUser = user;
     _stage = _Stage.login;
   });
 
@@ -140,8 +162,32 @@ class _PanelAppState extends State<PanelApp> {
           dark: _dark,
           onTheme: _setTheme,
           notice: _notice,
+          success: _success,
+          initialUser: _loginUser,
           onLoggedIn: _loggedIn,
           onPasswordChangeRequired: _needsNewPassword,
+          onForgotPassword: (user) => setState(() {
+            _loginUser = user;
+            _stage = _Stage.forgotPassword;
+          }),
+        );
+      case _Stage.forgotPassword:
+        return ForgotPasswordScreen(
+          api: widget.api,
+          dark: _dark,
+          onTheme: _setTheme,
+          initialUser: _loginUser,
+          onDone: _passwordSet,
+          onCancel: () => _toLogin(null),
+        );
+      case _Stage.resetLink:
+        return ResetLinkScreen(
+          api: widget.api,
+          dark: _dark,
+          onTheme: _setTheme,
+          token: widget.resetToken!,
+          onDone: _passwordSet,
+          onCancel: () => _toLogin(null),
         );
       case _Stage.setPassword:
         final (user, password) = _temporary!;
@@ -179,6 +225,13 @@ class _PanelAppState extends State<PanelApp> {
                       onOpenDirectory: () => setState(() => _page = _Page.directory),
                       onOpenSms: () => setState(() => _page = _Page.sms),
                       onOpenCertificates: () => setState(() => _page = _Page.certificates),
+                      onOpenMail: () => setState(() => _page = _Page.mail),
+                    ),
+                    _Page.mail => MailScreen(
+                      key: const ValueKey(_Page.mail),
+                      api: widget.api,
+                      onSessionExpired: _sessionExpired,
+                      onBack: () => setState(() => _page = _Page.menu),
                     ),
                     _Page.certificates => CertificatesScreen(
                       key: const ValueKey(_Page.certificates),

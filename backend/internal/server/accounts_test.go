@@ -39,36 +39,19 @@ func TestAccountManagement(t *testing.T) {
 	_, err = jan.UpdateUser(t.Context(), &adminaxisv1.UpdateUserRequest{Username: "ewa", User: &adminaxisv1.User{Mobile: "abc"}, UpdateMask: mask("mobile")})
 	wantCode(t, err, connect.CodeInvalidArgument)
 
-	// Reset: a temporary password, changed by ewa at the next login.
-	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "short"})
-	wantCode(t, err, connect.CodeInvalidArgument)
-	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-temporary-1"}); err != nil {
-		t.Fatal(err)
-	}
-	_, err = authClient.ChangePassword(t.Context(), &adminaxisv1.ChangePasswordRequest{Username: "ewa", CurrentPassword: "wrong-password-1", NewPassword: "ewa-password-123"})
-	wantCode(t, err, connect.CodeUnauthenticated)
-	_, err = authClient.ChangePassword(t.Context(), &adminaxisv1.ChangePasswordRequest{Username: "ewa", CurrentPassword: "ewa-temporary-1", NewPassword: "short"})
-	wantCode(t, err, connect.CodeInvalidArgument)
-	activate(t, ts, "ewa", "ewa-temporary-1", "ewa-password-123")
-	login(t, ts, "ewa", "ewa-password-123")
-
-	// A permanent password (typed by the person): no change required, also
-	// after a temporary one.
-	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-temporary-2"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-own-password-1", Permanent: true}); err != nil {
-		t.Fatal(err)
-	}
-	if g, err := jan.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "ewa"}); err != nil || g.GetUser().GetPasswordMustChange() {
-		t.Fatalf("after a permanent password: %v, %v", g, err)
-	}
-	login(t, ts, "ewa", "ewa-own-password-1")
+	// Reset: no temporary passwords from an administrator any more (links
+	// by e-mail instead); a permanent password typed by the person.
+	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-temporary-1"})
+	wantCode(t, err, connect.CodeFailedPrecondition)
 	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "short", Permanent: true})
 	wantCode(t, err, connect.CodeInvalidArgument)
 	if _, err := jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ewa", Password: "ewa-password-123", Permanent: true}); err != nil {
 		t.Fatal(err)
 	}
+	if g, err := jan.GetUser(t.Context(), &adminaxisv1.GetUserRequest{Username: "ewa"}); err != nil || g.GetUser().GetPasswordMustChange() {
+		t.Fatalf("after a permanent password: %v, %v", g, err)
+	}
+	login(t, ts, "ewa", "ewa-password-123")
 
 	// Delete needs a disabled account; a disabled account cannot log in.
 	_, err = jan.DeleteUser(t.Context(), &adminaxisv1.DeleteUserRequest{Username: "ewa"})
@@ -96,11 +79,11 @@ func TestAccountManagement(t *testing.T) {
 	// AAAdmin holders (SuperAdmin only), not people with more permissions.
 	_, err = jan.DisableUser(t.Context(), &adminaxisv1.DisableUserRequest{Username: "jan"})
 	wantCode(t, err, connect.CodeFailedPrecondition)
-	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: adminUser, Password: "new-password-123"})
+	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: adminUser, Password: "new-password-123", Permanent: true})
 	wantCode(t, err, connect.CodePermissionDenied)
 	_, err = jan.DisableUser(t.Context(), &adminaxisv1.DisableUserRequest{Username: "piotr"})
 	wantCode(t, err, connect.CodePermissionDenied)
-	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ola", Password: "new-password-123"})
+	_, err = jan.ResetUserPassword(t.Context(), &adminaxisv1.ResetUserPasswordRequest{Username: "ola", Password: "new-password-123", Permanent: true})
 	wantCode(t, err, connect.CodePermissionDenied)
 
 	// A permission is needed for each operation.

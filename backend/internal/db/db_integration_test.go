@@ -17,8 +17,10 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
+	"github.com/BioNature/adminaxis/backend/internal/mail"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
 	"github.com/BioNature/adminaxis/backend/internal/pki"
+	"github.com/BioNature/adminaxis/backend/internal/pwreset"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/sms"
 )
@@ -175,6 +177,7 @@ CREATE DATABASE adminaxis OWNER adminaxis;`)
 	testAccounts(t, pool)
 	testChangeRequests(t, pool)
 	testSMS(t, pool)
+	testMailAndResets(t, pool)
 
 	// Wrong CA or wrong password: refused; never a fallback without TLS.
 	other, _ := pki.EnsureCA(filepath.Join(t.TempDir(), "other"))
@@ -400,5 +403,77 @@ func testSMS(t *testing.T, pool *pgxpool.Pool) {
 	}
 	if older, _ := st.ListMessages(ctx, msgs[1].ID, 10); len(older) != 1 || older[0].Text != "pierwszy" || !older[0].Deliveries[0].Sent {
 		t.Fatalf("older = %+v", older)
+	}
+}
+
+func testMailAndResets(t *testing.T, pool *pgxpool.Pool) {
+	ctx := t.Context()
+	m := db.NewMail(pool)
+	if _, err := m.Get(ctx); !errors.Is(err, mail.ErrNotFound) {
+		t.Fatalf("no mail settings: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	s := mail.Settings{Host: "poczta.firma.lan", Port: 587, Security: mail.StartTLS, Username: "adminaxis",
+		PasswordSealed: []byte{1, 2}, FromAddress: "adminaxis@firma.lan", FromName: "AdminAxis",
+		PanelURL: "https://panel.firma.lan", ConfiguredBy: "admin", ConfiguredAt: now}
+	if err := m.Put(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	s.Port, s.Security, s.Username, s.PasswordSealed = 25, mail.None, "", nil
+	if err := m.Put(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.Get(ctx)
+	if err != nil || got.Port != 25 || got.Security != mail.None || got.Username != "" || len(got.PasswordSealed) != 0 ||
+		got.PanelURL != s.PanelURL || !got.ConfiguredAt.Equal(now) {
+		t.Fatalf("mail = %+v, %v", got, err)
+	}
+
+	r := db.NewPasswordResets(pool)
+	link, err := r.Add(ctx, pwreset.Reset{Username: "Jan", Method: pwreset.Email, TokenHash: []byte("t1"),
+		CreatedBy: "admin", CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	if err != nil || link.ID == 0 || link.CodeHash != nil || !link.UsedAt.IsZero() {
+		t.Fatalf("Add link = %+v, %v", link, err)
+	}
+	code, err := r.Add(ctx, pwreset.Reset{Username: "jan", Method: pwreset.SMS, CodeHash: []byte("c1"),
+		ClientAddr: "192.0.2.1", CreatedAt: now, ExpiresAt: now.Add(10 * time.Minute)})
+	if err != nil || code.TokenHash != nil {
+		t.Fatalf("Add code = %+v, %v", code, err)
+	}
+	if n, _ := r.Count(ctx, "JAN", pwreset.SMS, now.Add(-time.Minute)); n != 1 {
+		t.Errorf("Count = %d", n)
+	}
+	if l, err := r.LatestSMS(ctx, "jan"); err != nil || l.ID != code.ID {
+		t.Fatalf("LatestSMS = %+v, %v", l, err)
+	}
+	code.Attempts, code.TokenHash, code.VerifiedAt = 2, []byte("t2"), now
+	if err := r.Save(ctx, code); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := r.ByToken(ctx, []byte("t2")); err != nil || g.Attempts != 2 || !g.VerifiedAt.Equal(now) {
+		t.Fatalf("ByToken = %+v, %v", g, err)
+	}
+	if ok, err := r.Claim(ctx, link.ID, now); !ok || err != nil {
+		t.Fatalf("Claim = %v, %v", ok, err)
+	}
+	if ok, _ := r.Claim(ctx, link.ID, now); ok {
+		t.Error("second Claim succeeded")
+	}
+	if err := r.Release(ctx, link.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Revoke(ctx, "JAN", now); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"t1", "t2"} {
+		if g, _ := r.ByToken(ctx, []byte(h)); g.UsedAt.IsZero() {
+			t.Errorf("%s not revoked", h)
+		}
+	}
+	if _, err := r.LatestSMS(ctx, "jan"); !errors.Is(err, pwreset.ErrNotFound) {
+		t.Errorf("LatestSMS after revoke: %v", err)
+	}
+	if _, err := r.ByToken(ctx, []byte("brak")); !errors.Is(err, pwreset.ErrNotFound) {
+		t.Errorf("ByToken unknown: %v", err)
 	}
 }

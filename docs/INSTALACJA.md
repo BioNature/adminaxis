@@ -4,7 +4,7 @@ Instrukcja dla osoby, która zna Proxmoxa z poziomu GUI. Maszynę wirtualną (VM
 
 **Na hoście Proxmox nic nie trzeba zmieniać** – żadnych modułów jądra ani ręcznej konfiguracji. Wszystko dzieje się wewnątrz VM.
 
-> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” oraz „Użytkownicy”: listę kont z zakładaniem, zmianą danych, hasłem tymczasowym, wyłączaniem i usuwaniem kont oraz nadawaniem ról, a także wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
+> **Stan projektu (grudzień 2026):** instalujesz rdzeń – klaster k3s, Control Plane z API, wewnętrzny OpenLDAP z kontem 0 (`admin`) i bazę PostgreSQL. Konta osób mogą być w wewnętrznym katalogu albo w Active Directory. Administracja odbywa się poleceniem `adminaxis` w terminalu; **panel webowy** (`https://ADRES:8443/`) ma na razie logowanie, „Moje konto” oraz „Użytkownicy”: listę kont z zakładaniem, zmianą danych, resetem hasła (link e-mailem lub hasło stałe), wyłączaniem i usuwaniem kont oraz nadawaniem ról, a także wybór źródła kont (w tym podłączenie Active Directory). step-ca i moduły dojdą w kolejnych wersjach.
 
 ---
 
@@ -215,7 +215,7 @@ Grupy AA… bez definicji roli (nic nie dają): AAUser – rola: roles create NA
 **Kontroler bez certyfikatu – LDAP bez szyfrowania.** Świeży kontroler domeny bez usługi certyfikatów (AD CS) nie ma certyfikatu, więc LDAPS na nim nie działa. Wtedy w formularzu zaznacz „Kontroler nie ma certyfikatu – połącz bez szyfrowania (LDAP)” (w konsoli: `--plain-ldap`); kroku z certyfikatem CA nie ma, port domyślny to 389. Skutki:
 
 - hasło konta serwisowego i hasła osób przy logowaniu idą przez sieć **jawnym tekstem** – każdy, kto podsłuchuje sieć między AdminAxis a kontrolerem, może je odczytać;
-- domena nie przyjmuje haseł przez takie połączenie: **zakładanie kont, hasło tymczasowe i zmiana własnego hasła w AdminAxis nie działają** (zmiany danych, wyłączanie, usuwanie i role – działają). Osoba z hasłem do zmiany zmienia je w Windows (Ctrl+Alt+Del);
+- domena nie przyjmuje haseł przez takie połączenie: **zakładanie kont, ustawianie haseł (link, kod SMS, hasło stałe) i zmiana własnego hasła w AdminAxis nie działają** (zmiany danych, wyłączanie, usuwanie i role – działają). Osoba z hasłem do zmiany zmienia je w Windows (Ctrl+Alt+Del);
 - kafelek **Użytkownicy** w menu ma pomarańczowy znak ostrzeżenia, a „Źródło kont” i `directory-services status` pokazują ostrzeżenie;
 - kontroler z wymaganym podpisywaniem LDAP (domyślne na nowych kontrolerach Windows Server 2025) odrzuci takie połączenie – test powie to wprost.
 
@@ -254,13 +254,13 @@ Działa w trybie 1 (wewnętrzny OpenLDAP) i w trybie 2 (AD, po skrypcie delegacj
 | `directory-services login-pattern [--order given\|surname] [--given-letters N] [--surname-letters N] [--separator .] [--digits 1\|2] [--first-number 1\|2] [--extend-given] [--test]` | pokazuje albo ustawia wzorzec loginów nowych kont (panel: Użytkownicy → Źródło kont) | SuperAdmin |
 | `directory-services email-pattern [--on [--domain firma.pl] \| --off]` | adresy e-mail nowych kont: automatycznie login@domena (domyślnie domena AD) albo wpisywane; przy włączonych `users create` nie wymaga `--email` | SuperAdmin |
 | `users edit jan --title Księgowy --mobile "+48 600 100 200"` | zmienia podane pola (`""` czyści pole) | `users.edit` |
-| `users reset-password jan` | nadaje hasło tymczasowe | `users.reset_password` |
-| `users reset-password --permanent jan` | hasło stałe – wpisuje je sama osoba (stoi obok), bez zmiany przy logowaniu | `users.reset_password` |
+| `users send-reset-link jan` | wysyła na e-mail z danych konta link do ustawienia nowego hasła (ważny godzinę, działa raz; wymaga poczty – niżej „Poczta i reset hasła”) | `users.reset_password` |
+| `users reset-password jan` | hasło stałe – wpisuje je sama osoba (stoi obok), bez zmiany przy logowaniu | `users.reset_password` |
 | `users disable jan` / `users enable jan` | wyłącza / włącza (i odblokowuje) konto | `users.disable` |
 | `users remove jan` | usuwa **wcześniej wyłączone** konto, po ponownym wpisaniu loginu | `users.delete` |
 
 - Przed wpisaniem hasła konsola pokazuje **wymagania hasła** (w AD – zasady domeny: długość, złożoność, historia).
-- Hasło ustawione przez administratora (przy zakładaniu i resecie) jest **tymczasowe**: przy pierwszym logowaniu osoba ustawia własne.
+- Hasło nowego konta jest **tymczasowe**: przy pierwszym logowaniu osoba ustawia własne. Przy resecie hasła tymczasowego nie ma (od v0.24): osoba dostaje link e-mailem albo sama wpisuje hasło stałe.
 - Nowe konto bez `--role` dostaje rolę **`AAUser`** (samoobsługa). Konto tylko widoczne, bez logowania: `--no-role`.
 
 ### Samoobsługa (rola `AAUser`)
@@ -322,6 +322,28 @@ Moduł wysyła SMS-y przez Twoją bramkę (np. router LTE) skryptem w Pythonie �
 - **Wysyłanie** (uprawnienie `sms.send`): panel → SMS → Wyślij albo `sms send -m "Treść" -u LOGIN -p NUMER`. Odbiorcy to osoby z numerem komórki w katalogu (`sms contacts`) i dowolne numery.
 - **Historia** (uprawnienie `sms.history`): panel → SMS → Historia albo `sms history`. Każda wysyłka trafia też do dziennika zdarzeń.
 - Skrypt działa w osobnym kontenerze bez dostępu do AdminAxis i bazy. Instalator wdraża go sam; ręcznie: `sudo adminaxis sms deploy`.
+
+### Poczta i reset hasła
+
+Osoba może sama ustawić nowe hasło na dwa sposoby:
+
+- **Link e-mailem** – administrator (uprawnienie `users.reset_password`) klika w panelu „Wyślij link do hasła” w szczegółach osoby albo wpisuje `users send-reset-link LOGIN`. Link przychodzi na adres e-mail z danych konta, działa **raz, przez godzinę**; nowy link unieważnia poprzedni. Do czasu ustawienia nowego hasła działa stare.
+- **Kod SMS z ekranu logowania** – „Nie pamiętam hasła”, login, kod z SMS-a (ważny 10 minut, 5 prób) i nowe hasło. Działa, gdy moduł SMS jest aktywny, a konto ma numer komórki. **Nie dotyczy administratorów** (konto 0, rola `AAAdmin`, administratorzy domeny i konta chronione w AD) – oni ustawiają hasło u innego administratora. Odpowiedź ekranu jest zawsze taka sama, więc nie zdradza, czy konto istnieje. Bez panelu: `password-reset sms LOGIN`.
+
+Ograniczenia: najwyżej 3 SMS-y na godzinę (i 1 na minutę) na konto, 5 linków na godzinę na konto, limity prób z jednego adresu IP. Każdy link, kod i ustawione hasło trafia do dziennika zdarzeń. Nowe hasło musi spełniać zasady haseł domeny.
+
+**Poczta – tylko konto 0:** panel → Poczta albo w konsoli:
+
+```bash
+adminaxis mail set --host smtp.firma.pl --port 587 --security starttls --login adminaxis@firma.pl \
+  --from adminaxis@firma.pl --panel-url https://ADRES-SERWERA:8443   # zapyta o hasło
+adminaxis mail test TWOJ-ADRES
+adminaxis mail status
+```
+
+- Szyfrowanie: `starttls` (zwykle port 587), `tls` (465) albo `none` (25, tylko przekaźnik w sieci firmy bez logowania – logowanie bez szyfrowania jest odrzucane). Certyfikat serwera poczty musi być zaufany (systemowe urzędy albo certyfikat główny firmy).
+- Przed zapisem AdminAxis łączy się z serwerem i loguje, nic nie wysyłając; błąd połączenia, szyfrowania albo logowania nie zmienia zapisanych ustawień. Hasło jest zapisane zaszyfrowane; `--keep-password` zostawia poprzednie.
+- `--panel-url` to adres panelu w linkach (`https://…`) – taki, pod którym osoby otwierają panel.
 
 ### Certyfikaty (urząd certyfikacji firmy)
 
@@ -536,6 +558,7 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.10.0 (**zarządzanie kontami**) | ✅ skrypt delegacji na kontrolerze – `directory-services status`: „Zapis kont: tak”; w AD: założenie konta w jednostce `Ludzie` z rolą, słabe hasło i nieistniejąca OU – czytelne błędy, zmiana stanowiska/komórki/e-maila, pierwsze logowanie z wymuszoną zmianą hasła, reset hasła (stare nie działa), wyłączenie (logowanie odrzucone), włączenie, usunięcie tylko wyłączonego; konto serwisowe i Administrator spoza gałęzi niedostępne; własne konto i konto 0 chronione; tryb 1: to samo w wewnętrznym OpenLDAP (stan „wyłączone” i „hasło tymczasowe” w bazie AdminAxis) |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.11.0 (**samoobsługa, `AAUser`**) | ✅ migracja: istniejąca własna rola `AAUser` stała się wbudowaną z `self.edit_mobile`; nowe konto bez `--role` dostaje `AAUser`, z `--no-role` – bez roli; osoba z `AAUser` po pierwszym logowaniu widzi `profile`, zmienia komórkę (zły numer – błąd), nie ma narzędzi administratora; zmiana własnego hasła tego samego dnia – komunikat o zasadach domeny (minimalny wiek hasła), złe obecne hasło – „nieprawidłowy login lub hasło”; po resecie przez administratora zmiana działa |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.12.0 (**zgłoszenia zmian**) | ✅ osoba z `AAUser` zgłasza zmianę nazwiska i stanowiska z uzasadnieniem; drugie zgłoszenie, nieistniejące i „bez zmian” – czytelne błędy; administrator po zalogowaniu widzi liczbę czekających, zatwierdza – w AD zmienia się nazwisko, stanowisko, nazwa wyświetlana i nazwa obiektu; odrzucenie z powodem i wycofanie widoczne w `profile requests` |
+| VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.24.0 (**link do hasła i kod SMS**) | ✅ poczta: STARTTLS do serwera bez TLS, zły port – czytelne błędy, nic nie zapisane; wiadomość testowa; „Wyślij link do hasła” w panelu – e-mail z linkiem, ekran „Ustaw nowe hasło” z zasadami domeny, hasło łamiące zasady odrzucone (link działa dalej), poprawne ustawione i logowanie działa, drugie użycie linku odrzucone; „Nie pamiętam hasła” na ekranie logowania – SMS z kodem przez bramkę, nowe hasło i logowanie; dla osoby z `AAAdmin` SMS nie wychodzi, odpowiedź ta sama; `users reset-password` ustawia już tylko hasło stałe |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.23.1 (**hasło stałe**) | ✅ `users reset-password --permanent` i przycisk „Hasło stałe” w panelu: konto z hasłem tymczasowym traci ten stan (w AD `pwdLastSet` ≠ 0), logowanie nowym hasłem bez wymuszonej zmiany; przyciski obok pola lub innego przycisku zaczynają się ścięciem, pierwszy w linii – prostą krawędzią (także po zawinięciu) |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.22.0 (**LDAP bez szyfrowania**) | ✅ test i zapis połączenia `--plain-ldap` (port 389) z kontrolerem; logowanie osoby z AD przez LDAP; zmiana danych konta działa; zakładanie konta i hasło tymczasowe odrzucone z komunikatem „wymagają LDAPS”; zły port – „kontroler nie odpowiada”; ostrzeżenie w `directory-services status`, w „Źródło kont” i znacznik na kafelku Użytkownicy (komputer i telefon); powrót na LDAPS zostawia zapisany certyfikat CA i usuwa ostrzeżenie |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.23.0 (**urząd certyfikacji, step-ca**) | ✅ inicjalizacja w panelu kontem 0: domena z AD, pobranie zaszyfrowanego klucza głównego; zły plik i złe hasło – czytelne błędy, „Zacznij od nowa”; po potwierdzeniu step-ca w k3s (bez dostępu do sieci, system plików tylko do odczytu) i certyfikat panelu z urzędu (90 dni, nazwy DNS i adresy IP serwera, weryfikacja względem certyfikatu głównego); klucza głównego nie ma nigdzie na serwerze; zepsuty step-ca naprawia `ca deploy`; `ca status`, `ca root` i `/ca.crt` bez logowania; pobranie certyfikatu i instrukcje w panelu (komputer i telefon) |

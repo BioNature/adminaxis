@@ -261,6 +261,22 @@ func (d *AD) rename(conn *ldap.Conn, dn, cn, username string) {
 	}
 }
 
+// Protected: the account is outside what the service account may change
+// (adminCount=1 – domain administrators and other protected groups – or
+// the service account itself).
+func (d *AD) Protected(_ context.Context, username string) (bool, error) {
+	conn, err := d.service()
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	_, err = d.writable(conn, username)
+	if errors.Is(err, ErrProtected) {
+		return true, nil
+	}
+	return false, err
+}
+
 func (d *AD) SetPassword(_ context.Context, username, pw string, temporary bool) error {
 	if d.cfg.Plain {
 		return ErrNeedsEncryption // AD sets unicodePwd only over an encrypted connection

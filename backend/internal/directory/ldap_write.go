@@ -113,3 +113,7 @@ func (d *LDAP) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 }
 
 func (d *LDAP) Containers(context.Context) ([]string, error) { return nil, nil }
+
+func (d *LDAP) Protected(_ context.Context, username string) (bool, error) {
+	return d.protected(username), nil
+}

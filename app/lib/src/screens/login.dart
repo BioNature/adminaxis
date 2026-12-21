@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../gen/adminaxis/v1/auth.pb.dart';
+import '../../gen/adminaxis/v1/password_reset.pb.dart';
 import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
@@ -155,6 +156,9 @@ class LoginScreen extends StatefulWidget {
     required this.onLoggedIn,
     required this.onPasswordChangeRequired,
     this.notice,
+    this.success,
+    this.initialUser = '',
+    this.onForgotPassword,
   });
 
   final Api api;
@@ -164,15 +168,36 @@ class LoginScreen extends StatefulWidget {
   final void Function(String user, String password) onPasswordChangeRequired;
   final String? notice;
 
+  /// Good news (e.g. a new password was set), shown in green.
+  final String? success;
+  final String initialUser;
+
+  /// "Nie pamiętam hasła" with the typed login; shown only when resetting by
+  /// SMS code works (PasswordResetService.GetPasswordResetOptions).
+  final ValueChanged<String>? onForgotPassword;
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _user = TextEditingController();
+  late final _user = TextEditingController(text: widget.initialUser);
   final _password = TextEditingController();
   late String? _error = widget.notice;
+  late String? _success = widget.success;
   bool _busy = false;
+  bool _smsReset = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onForgotPassword != null) {
+      widget.api.passwordReset.getPasswordResetOptions(GetPasswordResetOptionsRequest()).then((o) {
+        if (mounted) setState(() => _smsReset = o.smsAvailable);
+      }, onError: (_) {});
+    }
+  }
+
   Me? _done; // logged in: the screen is leaving
 
   @override
@@ -192,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() {
       _busy = true;
-      _error = null;
+      _error = _success = null;
     });
     try {
       final res = await widget.api.auth.login(LoginRequest(username: user, password: password));
@@ -232,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
             AaField(
               label: 'Użytkownik',
               controller: _user,
-              autofocus: true,
+              autofocus: widget.initialUser.isEmpty,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => _submit(),
@@ -242,12 +267,23 @@ class _LoginScreenState extends State<LoginScreen> {
               label: 'Hasło',
               controller: _password,
               obscure: true,
+              autofocus: widget.initialUser.isNotEmpty,
               autofillHints: const [AutofillHints.password],
               onSubmitted: (_) => _submit(),
             ),
+            if (_success != null) ...[const SizedBox(height: 20), AaSuccess(_success!)],
             if (_error != null) ...[const SizedBox(height: 20), AaError(_error!)],
             const SizedBox(height: 28),
             AaButton(label: 'Zaloguj', busyLabel: 'Logowanie…', busy: _busy, expand: true, onPressed: _submit),
+            if (_smsReset) ...[
+              const SizedBox(height: 12),
+              AaButton(
+                label: 'Nie pamiętam hasła',
+                kind: AaButtonKind.secondary,
+                expand: true,
+                onPressed: _busy ? null : () => widget.onForgotPassword!(_user.text.trim()),
+              ),
+            ],
           ],
         ),
       ),

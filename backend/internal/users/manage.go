@@ -204,7 +204,19 @@ func (s *Service) UpdateUser(ctx context.Context, req *adminaxisv1.UpdateUserReq
 	return &adminaxisv1.UpdateUserResponse{User: out}, nil
 }
 
+// Target checks that the caller may change the account (not account 0,
+// not one's own, role and permission rules) and returns it.
+func (s *Service) Target(ctx context.Context, username string) (directory.User, error) {
+	return s.target(ctx, username, false)
+}
+
 func (s *Service) ResetUserPassword(ctx context.Context, req *adminaxisv1.ResetUserPasswordRequest) (*adminaxisv1.ResetUserPasswordResponse, error) {
+	// Owner's decision (21.12.2026): no temporary passwords from an
+	// administrator any more; the person gets a link by e-mail instead.
+	if !req.GetPermanent() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			"temporary passwords were replaced by links sent by e-mail; a password set here must be the person's own (permanent)")
+	}
 	u, err := s.target(ctx, req.GetUsername(), false)
 	if err != nil {
 		return nil, err
@@ -212,15 +224,10 @@ func (s *Service) ResetUserPassword(ctx context.Context, req *adminaxisv1.ResetU
 	if err := s.checkPassword(ctx, req.GetPassword()); err != nil {
 		return nil, err
 	}
-	permanent := req.GetPermanent()
-	if err := s.manager().SetPassword(ctx, u.Username, req.GetPassword(), !permanent); err != nil {
+	if err := s.manager().SetPassword(ctx, u.Username, req.GetPassword(), false); err != nil {
 		return nil, s.dirError(ctx, "reset password", u.Username, err)
 	}
-	kind := "hasło tymczasowe"
-	if permanent {
-		kind = "hasło stałe (wpisane przez osobę)"
-	}
-	s.record(ctx, "user.reset_password", u.Username, kind)
+	s.record(ctx, "user.reset_password", u.Username, "hasło stałe (wpisane przez osobę)")
 	return &adminaxisv1.ResetUserPasswordResponse{}, nil
 }
 

@@ -188,6 +188,13 @@ func (s *Stateful) PasswordPolicy(ctx context.Context) (PasswordPolicy, error) {
 
 func (s *Stateful) Containers(ctx context.Context) ([]string, error) { return nil, nil }
 
+func (s *Stateful) Protected(ctx context.Context, username string) (bool, error) {
+	if s.zero(username) {
+		return true, nil
+	}
+	return s.inner().Protected(ctx, username)
+}
+
 // GroupNames passes through when the wrapped directory lists groups.
 func (s *Stateful) GroupNames(ctx context.Context) ([]string, error) {
 	if gl, ok := s.Directory.(GroupLister); ok {

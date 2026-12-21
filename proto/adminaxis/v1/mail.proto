@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// MailService is the outgoing mail of AdminAxis: the company's SMTP server
+// through which it sends e-mails (links to set a new password). Account 0
+// only.
+service MailService {
+  // GetMailSettings returns the settings (never the password).
+  rpc GetMailSettings(GetMailSettingsRequest) returns (GetMailSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // UpdateMailSettings saves the settings after connecting to the server
+  // and logging in (nothing is sent): a server that cannot be reached or a
+  // wrong password is reported and nothing is saved.
+  rpc UpdateMailSettings(UpdateMailSettingsRequest) returns (UpdateMailSettingsResponse);
+  // SendTestMail sends a short test e-mail with the saved settings.
+  rpc SendTestMail(SendTestMailRequest) returns (SendTestMailResponse);
+}
+
+// MailSecurity is how the connection to the SMTP server is encrypted.
+enum MailSecurity {
+  MAIL_SECURITY_UNSPECIFIED = 0;
+  // STARTTLS after connecting, usually port 587.
+  MAIL_SECURITY_STARTTLS = 1;
+  // TLS from the start, usually port 465.
+  MAIL_SECURITY_TLS = 2;
+  // No encryption, usually port 25: only a relay in the company network
+  // that needs no login.
+  MAIL_SECURITY_NONE = 3;
+}
+
+message MailSettings {
+  // SMTP server name or address.
+  string host = 1;
+  int32 port = 2;
+  MailSecurity security = 3;
+  // Login to the SMTP server; empty: no login.
+  string username = 4;
+  // Output only. A password is saved.
+  bool password_set = 5;
+  // Sender address, e.g. adminaxis@firma.pl.
+  string from_address = 6;
+  // Sender name shown by mail programs, e.g. "AdminAxis".
+  string from_name = 7;
+  // The panel address used in links, e.g. https://adminaxis.firma.lan:8443
+  // (the people must be able to open it).
+  string panel_url = 8;
+  // Output only.
+  string configured_by = 9;
+  // Output only.
+  google.protobuf.Timestamp configure_time = 10;
+}
+
+message GetMailSettingsRequest {}
+
+message GetMailSettingsResponse {
+  // Settings have been saved.
+  bool configured = 1;
+  MailSettings settings = 2;
+}
+
+message UpdateMailSettingsRequest {
+  MailSettings settings = 1;
+  // The SMTP password; empty with keep_password keeps the saved one.
+  string password = 2;
+  bool keep_password = 3;
+}
+
+message UpdateMailSettingsResponse {
+  MailSettings settings = 1;
+}
+
+message SendTestMailRequest {
+  // Recipient address.
+  string to = 1;
+}
+
+message SendTestMailResponse {}

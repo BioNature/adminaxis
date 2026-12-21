@@ -1131,8 +1131,8 @@ class ResetUserPasswordRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearPassword() => $_clearField(2);
 
-  /// The password is the person's own: no change is required at the next
-  /// login (in Active Directory pwdLastSet is not reset to 0).
+  /// Must be true: the password is the person's own, no change is required
+  /// at the next login (in Active Directory pwdLastSet is not reset to 0).
   @$pb.TagNumber(3)
   $core.bool get permanent => $_getBF(2);
   @$pb.TagNumber(3)
@@ -2105,10 +2105,10 @@ class UserServiceApi {
       _client.invoke<UpdateUserResponse>(
           ctx, 'UserService', 'UpdateUser', request, UpdateUserResponse());
 
-  /// ResetUserPassword sets a new password. By default it is temporary: the
-  /// person must change it at the next login to AdminAxis. With permanent
-  /// the person (standing next to the administrator) types their own
-  /// password and keeps it.
+  /// ResetUserPassword sets a permanent password typed by the person
+  /// standing next to the administrator (permanent must be true). Temporary
+  /// passwords set by an administrator were replaced by links e-mailed to
+  /// the person (PasswordResetService.SendPasswordResetLink, 21.12.2026).
   $async.Future<ResetUserPasswordResponse> resetUserPassword(
           $pb.ClientContext? ctx, ResetUserPasswordRequest request) =>
       _client.invoke<ResetUserPasswordResponse>(ctx, 'UserService',

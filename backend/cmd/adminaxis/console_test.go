@@ -43,10 +43,10 @@ func TestCompleter(t *testing.T) {
 		wantHead string
 		want     []string
 	}{
-		{"", "", []string{"ca ", "db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "profile ", "roles ", "sms ", "users ", "version ", "whoami "}},
+		{"", "", []string{"ca ", "db ", "directory-services ", "end ", "exit ", "help ", "ldap ", "login ", "logout ", "mail ", "password-reset ", "profile ", "roles ", "sms ", "users ", "version ", "whoami "}},
 		{"ldap r", "ldap ", []string{"repair ", "reset-admin-password "}},
 		{"us", "", []string{"users "}},
-		{"users ", "users ", []string{"approve ", "create ", "disable ", "edit ", "enable ", "list ", "ous ", "reject ", "remove ", "requests ", "reset-password ", "set-roles ", "show ", "suggest-login "}},
+		{"users ", "users ", []string{"approve ", "create ", "disable ", "edit ", "enable ", "list ", "ous ", "reject ", "remove ", "requests ", "reset-password ", "send-reset-link ", "set-roles ", "show ", "suggest-login "}},
 		{"users l", "users ", []string{"list "}},
 		{"directory-services setup ", "directory-services setup ", []string{"ad ", "internal "}},
 		{"users create jan --r", "users create jan ", []string{"--role "}},
@@ -83,14 +83,14 @@ func TestConsoleVisibility(t *testing.T) {
 		line string
 		want []string
 	}{
-		{"before login", accessState{}, nil, "", []string{"end ", "exit ", "help ", "login "}},
+		{"before login", accessState{}, nil, "", []string{"end ", "exit ", "help ", "login ", "password-reset "}},
 		{"before login as root: emergency tools", accessState{root: true}, nil, "ldap ", []string{"deploy ", "logs ", "repair ", "reset-admin-password ", "status "}},
-		{"group adminaxis, not logged in: only login", accessState{operator: true}, nil, "", []string{"end ", "exit ", "help ", "login "}},
+		{"group adminaxis, not logged in: only login", accessState{operator: true}, nil, "", []string{"end ", "exit ", "help ", "login ", "password-reset "}},
 		{"group adminaxis + account 0: repairs, no deploy", accessState{loggedIn: true, accountZero: true, operator: true}, nil, "ldap ", []string{"logs ", "repair ", "reset-admin-password ", "status "}},
 		{"account 0 outside the server: status and logs only", accessState{loggedIn: true, accountZero: true}, nil, "db ", []string{"logs ", "status "}},
 		{"group adminaxis + AAAdmin: no repairs", accessState{loggedIn: true, operator: true, perms: []string{"system.view"}}, nil, "ldap ", []string{"logs ", "status "}},
-		{"viewer (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "profile ", "users ", "version ", "whoami "}},
-		{"AAUser: own profile only", accessState{loggedIn: true, perms: []string{"self.edit_mobile"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "profile ", "version ", "whoami "}},
+		{"viewer (users.view)", accessState{loggedIn: true, perms: []string{"users.view"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "password-reset ", "profile ", "users ", "version ", "whoami "}},
+		{"AAUser: own profile only", accessState{loggedIn: true, perms: []string{"self.edit_mobile"}}, nil, "", []string{"directory-services ", "end ", "exit ", "help ", "login ", "logout ", "password-reset ", "profile ", "version ", "whoami "}},
 		{"AAUser in profile", accessState{loggedIn: true, perms: []string{"self.edit_mobile", "self.request_changes"}}, []string{"profile"}, "", []string{"cancel ", "end ", "exit ", "help ", "password ", "request ", "requests ", "set-mobile ", "show "}},
 		{"no self.edit_mobile: no set-mobile", accessState{loggedIn: true}, []string{"profile"}, "", []string{"cancel ", "end ", "exit ", "help ", "password ", "requests ", "show "}},
 		{"viewer in users", accessState{loggedIn: true, perms: []string{"users.view"}}, []string{"users"}, "", []string{"end ", "exit ", "help ", "list ", "show "}},

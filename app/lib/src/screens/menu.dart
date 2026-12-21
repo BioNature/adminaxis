@@ -26,6 +26,7 @@ class MenuScreen extends StatefulWidget {
     required this.onOpenDirectory,
     required this.onOpenSms,
     required this.onOpenCertificates,
+    required this.onOpenMail,
   });
 
   final Api api;
@@ -34,6 +35,7 @@ class MenuScreen extends StatefulWidget {
   final VoidCallback onOpenDirectory;
   final VoidCallback onOpenSms;
   final VoidCallback onOpenCertificates;
+  final VoidCallback onOpenMail;
 
   @override
   State<MenuScreen> createState() => _MenuScreenState();
@@ -79,6 +81,8 @@ class _MenuScreenState extends State<MenuScreen> {
       // The company certificate authority (ca.view); account 0 initializes it.
       if (me.user.accountZero || me.may(Perm.caView))
         ('Certyfikaty', LineIcon.certificate, widget.onOpenCertificates, null),
+      // Outgoing mail (links to set a new password): account 0 only.
+      if (me.user.accountZero) ('Poczta', LineIcon.mail, widget.onOpenMail, null),
     ];
     final p = AaTheme.of(context);
     final side = sidePadding(context);

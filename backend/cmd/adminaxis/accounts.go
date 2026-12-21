@@ -154,40 +154,64 @@ func newUsersResetPasswordCmd() *cobra.Command {
 	var permanent bool
 	cmd := &cobra.Command{
 		Use:   "reset-password LOGIN",
-		Short: "Nadaje hasło tymczasowe albo (--permanent) stałe",
-		Long: `Ustawia nowe hasło tymczasowe. Przy następnym logowaniu do AdminAxis
-osoba musi ustawić własne (w trybie AD także przy logowaniu do Windows).
-Przekaż jej to hasło bezpiecznie.
-
-Z --permanent hasło jest stałe: wpisuje je sama osoba, której dotyczy konto
-(stoi obok), i nie musi go potem zmieniać.`,
+		Short: "Ustawia hasło stałe – wpisuje je sama osoba, która stoi obok",
+		Long: `Ustawia nowe hasło, które wpisuje sama osoba, której dotyczy konto (stoi
+obok); nie musi go potem zmieniać. Gdy osoby nie ma obok, wyślij jej link
+e-mailem: users send-reset-link LOGIN.`,
 		Args: exactArg("login", "users reset-password jan.kowalski"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, ac, uc, err := loggedInClients()
 			if err != nil {
 				return err
 			}
-			if permanent {
-				fmt.Printf("Niech hasło wpisze osoba, której dotyczy konto %s.\n", args[0])
-			}
+			fmt.Printf("Niech hasło wpisze osoba, której dotyczy konto %s.\n", args[0])
 			pw, err := readPolicyPassword(cmd.Context(), ac, args[0])
 			if err != nil {
 				return err
 			}
-			req := &adminaxisv1.ResetUserPasswordRequest{Username: args[0], Password: pw, Permanent: permanent}
+			req := &adminaxisv1.ResetUserPasswordRequest{Username: args[0], Password: pw, Permanent: true}
 			if _, err := uc.ResetUserPassword(cmd.Context(), req); err != nil {
 				return explain(err)
 			}
-			if permanent {
-				fmt.Printf("Ustawiono hasło stałe kontu %s.\n", args[0])
-			} else {
-				fmt.Printf("Nadano hasło tymczasowe kontu %s – zmieni je przy najbliższym logowaniu.\n", args[0])
-			}
+			fmt.Printf("Ustawiono hasło stałe kontu %s.\n", args[0])
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&permanent, "permanent", false, "hasło stałe, wpisane przez samą osobę (bez zmiany przy logowaniu)")
+	// Kept for scripts from v0.23.1; the password is always permanent now.
+	cmd.Flags().BoolVar(&permanent, "permanent", true, "hasło stałe (zawsze)")
+	_ = cmd.Flags().MarkHidden("permanent")
 	return cmd
+}
+
+func newUsersSendResetLinkCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "send-reset-link LOGIN",
+		Short: "Wysyła e-mailem link do ustawienia nowego hasła (ważny godzinę)",
+		Long: `Wysyła na adres e-mail z danych konta link, którym osoba sama ustawia nowe
+hasło. Link działa raz, przez godzinę; nowy link unieważnia poprzedni.
+Wymaga ustawionej poczty wychodzącej (mail set, konto 0).`,
+		Args: exactArg("login", "users send-reset-link jan.kowalski"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := loadConfig()
+			if err != nil {
+				return err
+			}
+			if cfg.Token == "" {
+				return errNotLoggedIn
+			}
+			c, err := newConnectClient(cfg)
+			if err != nil {
+				return err
+			}
+			rc := adminaxisv1connect.NewPasswordResetServiceClient(c)
+			res, err := rc.SendPasswordResetLink(cmd.Context(), &adminaxisv1.SendPasswordResetLinkRequest{Username: args[0]})
+			if err != nil {
+				return explain(err)
+			}
+			fmt.Printf("Wysłano link na adres %s (ważny do %s).\n", res.GetEmail(), when(res.GetExpireTime()))
+			return nil
+		},
+	}
 }
 
 func newUsersDisableCmd(disable bool) *cobra.Command {

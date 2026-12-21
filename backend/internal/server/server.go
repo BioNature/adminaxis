@@ -24,6 +24,8 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/dirsource"
+	"github.com/BioNature/adminaxis/backend/internal/mail"
+	"github.com/BioNature/adminaxis/backend/internal/pwreset"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
 	"github.com/BioNature/adminaxis/backend/internal/secretbox"
@@ -86,6 +88,17 @@ var Policy = auth.Policy{
 	adminaxisv1connect.CertificateServiceInitializeCertificateAuthorityProcedure: auth.SuperAdminOnly,
 	adminaxisv1connect.CertificateServiceConfirmCertificateAuthorityProcedure:    auth.SuperAdminOnly,
 	adminaxisv1connect.CertificateServiceCancelCertificateAuthorityProcedure:     auth.SuperAdminOnly,
+	adminaxisv1connect.MailServiceGetMailSettingsProcedure:                       auth.SuperAdminOnly,
+	adminaxisv1connect.MailServiceUpdateMailSettingsProcedure:                    auth.SuperAdminOnly,
+	adminaxisv1connect.MailServiceSendTestMailProcedure:                          auth.SuperAdminOnly,
+	// Resetting one's password: without a session (the link or the SMS code
+	// proves who it is); sending a link is an administrator's operation.
+	adminaxisv1connect.PasswordResetServiceGetPasswordResetOptionsProcedure: auth.Public,
+	adminaxisv1connect.PasswordResetServiceSendPasswordResetLinkProcedure:   auth.Require(rbac.UsersPassword),
+	adminaxisv1connect.PasswordResetServiceStartSmsPasswordResetProcedure:   auth.Public,
+	adminaxisv1connect.PasswordResetServiceVerifySmsPasswordResetProcedure:  auth.Public,
+	adminaxisv1connect.PasswordResetServiceGetPasswordResetProcedure:        auth.Public,
+	adminaxisv1connect.PasswordResetServiceCompletePasswordResetProcedure:   auth.Public,
 }
 
 // Config configures the API handler.
@@ -114,6 +127,12 @@ type Config struct {
 	SMS sms.Store
 	// SMSRunner runs the SMS script; nil means in the SMS pod in k3s.
 	SMSRunner sms.Runner
+	// Mail keeps the outgoing mail settings; nil means in memory.
+	Mail mail.Store
+	// MailTransport replaces the SMTP conversation (tests); nil: real SMTP.
+	MailTransport *MailTransport
+	// PasswordResets keeps reset links and SMS codes; nil means in memory.
+	PasswordResets pwreset.Store
 	// Secrets encrypts secrets kept in the database (the SMS gateway
 	// password); nil means a key that lives only in memory.
 	Secrets *secretbox.Box
@@ -125,6 +144,12 @@ type Config struct {
 	// Audit records who changed what; nil means in memory.
 	Audit  audit.Log
 	Logger *slog.Logger
+}
+
+// MailTransport replaces the SMTP conversation (tests).
+type MailTransport struct {
+	Send  func(context.Context, mail.Server, mail.Message) error
+	Check func(context.Context, mail.Server) error
 }
 
 // NewHandler returns the http.Handler serving the whole API.
@@ -195,11 +220,28 @@ func NewHandler(cfg Config) http.Handler {
 	}
 	adminaxisv1connect.RegisterSystemServiceHandler(srv, systemsvc.NewService(paths, log))
 	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, internal, admin, log))
-	adminaxisv1connect.RegisterSmsServiceHandler(srv, sms.NewService(cfg.SMS, cfg.SMSRunner, cfg.Secrets, dir, auditLog, log))
+	smsSvc := sms.NewService(cfg.SMS, cfg.SMSRunner, cfg.Secrets, dir, auditLog, log)
+	adminaxisv1connect.RegisterSmsServiceHandler(srv, smsSvc)
 	ca := cfg.CA
 	if ca == nil {
 		ca = stepca.NewMemory()
 	}
+	// Mail trusts the company CA too (an SMTP server with its certificate).
+	caRoot := func() []byte {
+		if st := ca.State(); st.Status == stepca.Active {
+			return []byte(st.RootCertPEM)
+		}
+		return nil
+	}
+	mailSvc := mail.NewService(cfg.Mail, cfg.Secrets, caRoot, auditLog, log)
+	if t := cfg.MailTransport; t != nil {
+		mailSvc.WithTransport(t.Send, t.Check)
+	}
+	adminaxisv1connect.RegisterMailServiceHandler(srv, mailSvc)
+	adminaxisv1connect.RegisterPasswordResetServiceHandler(srv, pwreset.NewService(pwreset.Config{
+		Store: cfg.PasswordResets, Dir: dir, Roles: roles, Target: userSvc.Target,
+		Mail: mailSvc, SMS: smsSvc, Audit: auditLog, Log: log,
+	}))
 	adminaxisv1connect.RegisterCertificateServiceHandler(srv, casvc.NewService(ca, cfg.Settings, cfg.PanelCert, auditLog, log))
 
 	mux := http.NewServeMux()

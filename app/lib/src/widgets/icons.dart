@@ -15,6 +15,7 @@ enum LineIcon {
   warning,
   copy,
   certificate,
+  mail,
 }
 
 class LineIconView extends StatelessWidget {
@@ -75,6 +76,15 @@ class _LineIconPainter extends CustomPainter {
             ..moveTo(22, 21)
             ..lineTo(22, 20)
             ..arcToPoint(const Offset(18, 14.3), radius: const Radius.circular(6), clockwise: false),
+          p,
+        );
+      case LineIcon.mail: // the "Poczta" tile: an envelope
+        canvas.drawRRect(RRect.fromLTRBR(3, 5, 21, 19, const Radius.circular(2)), p);
+        canvas.drawPath(
+          Path()
+            ..moveTo(3.5, 6.5)
+            ..lineTo(12, 13)
+            ..lineTo(20.5, 6.5),
           p,
         );
       case LineIcon.message: // the "SMS" tile: a speech bubble with text lines

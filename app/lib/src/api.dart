@@ -6,6 +6,8 @@ import '../gen/adminaxis/v1/auth.connect.client.dart';
 import '../gen/adminaxis/v1/change_request.connect.client.dart';
 import '../gen/adminaxis/v1/certificate.connect.client.dart';
 import '../gen/adminaxis/v1/directory.connect.client.dart';
+import '../gen/adminaxis/v1/mail.connect.client.dart';
+import '../gen/adminaxis/v1/password_reset.connect.client.dart';
 import '../gen/adminaxis/v1/role.connect.client.dart';
 import '../gen/adminaxis/v1/sms.connect.client.dart';
 import '../gen/adminaxis/v1/user.connect.client.dart';
@@ -31,6 +33,8 @@ class Api {
   RoleServiceClient get roles => RoleServiceClient(_transport);
   SmsServiceClient get sms => SmsServiceClient(_transport);
   CertificateServiceClient get certificates => CertificateServiceClient(_transport);
+  MailServiceClient get mail => MailServiceClient(_transport);
+  PasswordResetServiceClient get passwordReset => PasswordResetServiceClient(_transport);
 }
 
 /// Server message for a temporary password (Login → failed_precondition).
@@ -82,8 +86,11 @@ String explain(Object e, {bool passwordChange = false}) {
         case 'role store unavailable':
         case 'change request store unavailable':
         case 'sms store unavailable':
+        case 'password reset store unavailable':
+        case 'mail settings store unavailable':
           return 'Baza danych AdminAxis nie odpowiada. Spróbuj za chwilę.';
       }
+      if (msg == 'sending e-mail failed') return 'Wysłanie e-maila się nie udało. Spróbuj ponownie.';
       return 'Brak połączenia z serwerem AdminAxis. Sprawdź sieć i spróbuj ponownie.';
     case Code.unknown:
     case Code.internal:
@@ -107,6 +114,65 @@ String? _translate(String msg) {
 }
 
 final _messages = <(RegExp, String)>[
+  // Password reset (PasswordResetService) and outgoing mail (MailService).
+  (
+    RegExp(r'^temporary passwords were replaced by links sent by e-mail.*'),
+    'Haseł tymczasowych już nie ma – wyślij link do hasła albo ustaw hasło stałe, które wpisze sama osoba.',
+  ),
+  (
+    RegExp(r'^outgoing mail is not set up.*'),
+    'Poczta wychodząca nie jest ustawiona – robi to konto 0 (kafelek Poczta).',
+  ),
+  (
+    RegExp(r'^the account has no e-mail address: fill it in first$'),
+    'Konto nie ma adresu e-mail – najpierw go uzupełnij.',
+  ),
+  (RegExp(r'^the account is disabled: enable it first$'), 'Konto jest wyłączone – najpierw je włącz.'),
+  (
+    RegExp(r'^AdminAxis may not change the password of this account$'),
+    'AdminAxis nie może zmieniać hasła tego konta (np. administratora domeny).',
+  ),
+  (
+    RegExp(r'^at most (\d+) links an hour for one account.*'),
+    r'Najwyżej $1 linków na godzinę dla jednego konta – spróbuj później.',
+  ),
+  (RegExp(r'^too many attempts; try again later$'), 'Za dużo prób. Spróbuj później.'),
+  (RegExp(r'^password reset by SMS is not available$'), 'Ustawienie hasła kodem SMS nie jest teraz dostępne.'),
+  (RegExp(r'^wrong or expired code$'), 'Zły albo nieważny kod.'),
+  (RegExp(r'^username and code are required$'), 'Wpisz login i kod.'),
+  (
+    RegExp(r'^the link has expired or was already used$'),
+    'Link wygasł albo został już użyty. Poproś administratora o nowy.',
+  ),
+  (RegExp(r'^choose the encryption: .*'), 'Wybierz szyfrowanie.'),
+  (RegExp(r'^SMTP server must be a name or an address.*'), 'Serwer SMTP to nazwa albo adres, np. smtp.firma.pl.'),
+  (RegExp(r'^port must be between 1 and 65535$'), 'Port musi być liczbą od 1 do 65535.'),
+  (RegExp(r'^sender address is not valid.*'), 'Nieprawidłowy adres nadawcy, np. adminaxis@firma.pl.'),
+  (RegExp(r'^sender name or login is too long.*'), 'Nazwa nadawcy albo login są za długie.'),
+  (
+    RegExp(r'^a login needs an encrypted connection.*'),
+    'Logowanie wymaga szyfrowanego połączenia (STARTTLS albo TLS).',
+  ),
+  (RegExp(r'^SMTP password is required with a login$'), 'Wpisz hasło do serwera SMTP.'),
+  (
+    RegExp(r'^the saved SMTP password cannot be decrypted.*'),
+    'Nie da się odszyfrować zapisanego hasła SMTP – wpisz je ponownie.',
+  ),
+  (RegExp(r'^panel address must look like .*'), 'Adres panelu musi wyglądać tak: https://adminaxis.firma.lan:8443.'),
+  (
+    RegExp(r'^cannot connect to the SMTP server.*'),
+    'Nie można połączyć się z serwerem SMTP. Sprawdź nazwę, port i szyfrowanie.',
+  ),
+  (
+    RegExp(r'^encrypted connection with the SMTP server failed.*'),
+    'Szyfrowane połączenie z serwerem SMTP się nie udało. Sprawdź szyfrowanie i certyfikat serwera.',
+  ),
+  (RegExp(r'^the SMTP server refused the login.*'), 'Serwer SMTP odrzucił logowanie. Sprawdź login i hasło.'),
+  (
+    RegExp(r'^the SMTP server refused the message.*'),
+    'Serwer SMTP odrzucił wiadomość. Sprawdź adres nadawcy i odbiorcy.',
+  ),
+  (RegExp(r'^recipient address is not valid$'), 'Nieprawidłowy adres odbiorcy.'),
   // SMS module (SmsService).
   (RegExp(r'^sms test failed: (.*)'), r'Testowy SMS nie został wysłany: $1'),
   (RegExp(r'^gateway address is required$'), 'Podaj adres bramki.'),

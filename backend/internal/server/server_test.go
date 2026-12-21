@@ -40,6 +40,12 @@ func newTestServer(t *testing.T, extra ...directory.User) *httptest.Server {
 
 func newServer(t *testing.T, configured bool, extra ...directory.User) *httptest.Server {
 	t.Helper()
+	return newServerWith(t, configured, nil, extra...)
+}
+
+// newServerWith is newServer with a chance to change the configuration.
+func newServerWith(t *testing.T, configured bool, tweak func(*server.Config), extra ...directory.User) *httptest.Server {
+	t.Helper()
 	hash, err := password.Hash(adminPass)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +63,11 @@ func newServer(t *testing.T, configured bool, extra ...directory.User) *httptest
 		}
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ts := httptest.NewUnstartedServer(server.NewHandler(server.Config{Directory: dir, Settings: settings, Logger: log}))
+	cfg := server.Config{Directory: dir, Settings: settings, Logger: log}
+	if tweak != nil {
+		tweak(&cfg)
+	}
+	ts := httptest.NewUnstartedServer(server.NewHandler(cfg))
 	ts.EnableHTTP2 = true
 	ts.StartTLS()
 	t.Cleanup(ts.Close)

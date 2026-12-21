@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../gen/adminaxis/v1/directory.pb.dart';
+import '../../gen/adminaxis/v1/password_reset.pb.dart';
 import '../../gen/adminaxis/v1/role.pb.dart';
 import '../../gen/adminaxis/v1/user.pb.dart';
 import '../accounts_util.dart';
@@ -648,6 +649,17 @@ class _UserDetailState extends State<_UserDetail> {
   String? _error, _ok;
   _Action _action = _Action.none;
 
+  /// Outgoing mail is set up, so links can be sent (null: not known yet).
+  bool? _mailReady;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.passwordReset.getPasswordResetOptions(GetPasswordResetOptionsRequest()).then((o) {
+      if (mounted) setState(() => _mailReady = o.emailAvailable);
+    }, onError: (_) {});
+  }
+
   @override
   void didUpdateWidget(_UserDetail old) {
     super.didUpdateWidget(old);
@@ -770,6 +782,12 @@ class _UserDetailState extends State<_UserDetail> {
     final whyData = cannotChange(widget.me, u, selfAllowed: true);
     final why = cannotChange(widget.me, u);
     final busy = _saving || _action != _Action.none;
+    final whyNoLink = switch (_mailReady) {
+      false => 'link do hasła: poczta wychodząca nie jest ustawiona (konto 0, kafelek Poczta)',
+      _ when u.email.isEmpty => 'link do hasła: konto nie ma adresu e-mail',
+      _ when u.disabled => 'link do hasła: konto jest wyłączone',
+      _ => null,
+    };
 
     void start(_Action a) {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -798,10 +816,10 @@ class _UserDetailState extends State<_UserDetail> {
             ),
           if (reset)
             AaButton(
-              label: 'Hasło tymczasowe',
+              label: 'Wyślij link do hasła',
               kind: AaButtonKind.secondary,
               compact: true,
-              onPressed: busy || why != null ? null : () => start(_Action.reset),
+              onPressed: busy || why != null || whyNoLink != null ? null : () => start(_Action.link),
             ),
           if (reset)
             AaButton(
@@ -829,6 +847,7 @@ class _UserDetailState extends State<_UserDetail> {
     ];
     final notes = [
       if (why != null && (reset || disable || delete || (edit && whyData != null))) whyData ?? why,
+      if (why == null && reset && whyNoLink != null) whyNoLink,
       if (why == null && delete && !u.disabled) 'usunąć można tylko wyłączone konto',
     ];
     if (notes.isNotEmpty) {
@@ -836,12 +855,25 @@ class _UserDetailState extends State<_UserDetail> {
       out.add(Text(notes.join(' · '), style: AaText.label(p)));
     }
     switch (_action) {
-      case _Action.reset || _Action.permanent:
+      case _Action.link:
+        out.add(const SizedBox(height: 12));
+        out.add(
+          _Confirm(
+            text:
+                'Wysłać na adres ${u.email} link do ustawienia nowego hasła? Link działa raz, przez godzinę; '
+                'wcześniej wysłany link przestanie działać. Obecne hasło działa, dopóki osoba nie ustawi nowego.',
+            label: 'Wyślij link',
+            busy: _saving,
+            onConfirm: _sendLink,
+            onCancel: () => setState(() => _action = _Action.none),
+          ),
+        );
+      case _Action.permanent:
         out.add(const SizedBox(height: 12));
         out.add(
           ResetPasswordForm(
             key: ValueKey(_action),
-            permanent: _action == _Action.permanent,
+            permanent: true,
             api: widget.api,
             user: u,
             onSessionExpired: widget.onSessionExpired,
@@ -915,6 +947,20 @@ class _UserDetailState extends State<_UserDetail> {
       _ok = disabled ? 'Wyłączono konto.' : 'Włączono konto.';
     });
     widget.onUpdated(u);
+  });
+
+  Future<void> _sendLink() => _run(() async {
+    final res = await widget.api.passwordReset.sendPasswordResetLink(
+      SendPasswordResetLinkRequest(username: widget.user.username),
+    );
+    if (!mounted) return;
+    final until = res.expireTime.toDateTime().toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    setState(() {
+      _saving = false;
+      _action = _Action.none;
+      _ok = 'Wysłano link na adres ${res.email} (ważny do ${two(until.hour)}:${two(until.minute)}).';
+    });
   });
 
   Future<void> _delete() => _run(() async {
@@ -1019,7 +1065,7 @@ String _date(DateTime d) {
   return '${two(d.day)}.${two(d.month)}.${d.year}';
 }
 
-enum _Action { none, edit, reset, permanent, disable, delete }
+enum _Action { none, edit, link, permanent, disable, delete }
 
 /// A question before an operation: the text, the confirming button and
 /// "Anuluj".

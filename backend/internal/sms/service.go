@@ -510,3 +510,42 @@ func (s *Service) ListSentSms(ctx context.Context, req *adminaxisv1.ListSentSmsR
 	}
 	return res, nil
 }
+
+// --- messages from AdminAxis itself ------------------------------------------
+
+// Active tells whether the module is initialized.
+func (s *Service) Active(ctx context.Context) bool {
+	_, err := s.store.GetSetup(ctx, Active)
+	return err == nil
+}
+
+// SendSystem sends a message from AdminAxis itself (e.g. a password reset
+// code) to one person's number. The history keeps historyText instead of
+// the text, so codes are not shown there. It reports whether the gateway
+// sent it.
+func (s *Service) SendSystem(ctx context.Context, phone, username, displayName, text, historyText string) (bool, error) {
+	active, err := s.store.GetSetup(ctx, Active)
+	if errors.Is(err, ErrNotFound) {
+		return false, connect.NewError(connect.CodeFailedPrecondition, "the sms module is not initialized")
+	}
+	if err != nil {
+		return false, s.unavailable(ctx, err)
+	}
+	phone, err = NormalizePhone(phone)
+	if err != nil {
+		return false, connect.NewError(connect.CodeInvalidArgument, "mobile number is not valid")
+	}
+	g, err := s.gatewayOf(ctx, active)
+	if err != nil {
+		return false, err
+	}
+	results, err := s.run(ctx, g, text, []string{phone}, sendTimeout(1))
+	if err != nil {
+		return false, err
+	}
+	d := Delivery{Phone: phone, Username: username, DisplayName: displayName, Sent: results[0].Sent, Error: results[0].Error}
+	if _, err := s.store.AddMessage(context.WithoutCancel(ctx), Message{SentAt: s.now(), Sender: "AdminAxis", Text: historyText, Deliveries: []Delivery{d}}); err != nil {
+		s.log.ErrorContext(ctx, "sms history record failed", "err", err)
+	}
+	return d.Sent, nil
+}

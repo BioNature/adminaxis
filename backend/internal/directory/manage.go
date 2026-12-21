@@ -31,6 +31,10 @@ type Manager interface {
 	// Containers lists where accounts can be created, as paths from the
 	// start branch ("Kadry/Płace"); nil when the directory has no choice.
 	Containers(ctx context.Context) ([]string, error)
+	// Protected tells whether AdminAxis may not change the account (account
+	// 0, domain administrators, the service account): SetPassword and the
+	// other changes would return ErrProtected.
+	Protected(ctx context.Context, username string) (bool, error)
 }
 
 // Changes are new values of user fields, keyed by the API field names.
@@ -124,7 +128,8 @@ func (notManaged) DeleteUser(context.Context, string) error                     
 func (notManaged) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 	return PasswordPolicy{}, ErrNotManaged
 }
-func (notManaged) Containers(context.Context) ([]string, error) { return nil, ErrNotManaged }
+func (notManaged) Containers(context.Context) ([]string, error)    { return nil, ErrNotManaged }
+func (notManaged) Protected(context.Context, string) (bool, error) { return false, ErrNotManaged }
 
 // --- wrappers ----------------------------------------------------------------
 
@@ -166,6 +171,12 @@ func (c *Combined) PasswordPolicy(ctx context.Context) (PasswordPolicy, error) {
 func (c *Combined) Containers(ctx context.Context) ([]string, error) {
 	return AsManager(c.people).Containers(ctx)
 }
+func (c *Combined) Protected(ctx context.Context, u string) (bool, error) {
+	if c.isZero(u) {
+		return true, nil
+	}
+	return AsManager(c.people).Protected(ctx, u)
+}
 
 // Cached forgets a person after a change, so the next read shows it.
 func (c *Cached) forget(username string) {
@@ -199,6 +210,9 @@ func (c *Cached) PasswordPolicy(ctx context.Context) (PasswordPolicy, error) {
 func (c *Cached) Containers(ctx context.Context) ([]string, error) {
 	return AsManager(c.Directory).Containers(ctx)
 }
+func (c *Cached) Protected(ctx context.Context, u string) (bool, error) {
+	return AsManager(c.Directory).Protected(ctx, u)
+}
 func (c *Cached) SetGroups(ctx context.Context, u string, groups []string) error {
 	defer c.forget(u)
 	return c.Directory.SetGroups(ctx, u, groups)
@@ -225,6 +239,9 @@ func (s *Switchable) PasswordPolicy(ctx context.Context) (PasswordPolicy, error)
 func (s *Switchable) Containers(ctx context.Context) ([]string, error) {
 	return AsManager(s.get()).Containers(ctx)
 }
+func (s *Switchable) Protected(ctx context.Context, u string) (bool, error) {
+	return AsManager(s.get()).Protected(ctx, u)
+}
 
 func (u unavailable) UpdateUser(context.Context, string, Changes) error            { return u.err }
 func (u unavailable) SetPassword(context.Context, string, string, bool) error      { return u.err }
@@ -234,7 +251,8 @@ func (u unavailable) DeleteUser(context.Context, string) error                  
 func (u unavailable) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 	return PasswordPolicy{}, u.err
 }
-func (u unavailable) Containers(context.Context) ([]string, error) { return nil, u.err }
+func (u unavailable) Containers(context.Context) ([]string, error)    { return nil, u.err }
+func (u unavailable) Protected(context.Context, string) (bool, error) { return false, u.err }
 
 // --- Memory -------------------------------------------------------------------
 
@@ -317,6 +335,16 @@ func (m *Memory) PasswordPolicy(context.Context) (PasswordPolicy, error) {
 }
 
 func (m *Memory) Containers(context.Context) ([]string, error) { return nil, nil }
+
+func (m *Memory) Protected(_ context.Context, username string) (bool, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	u, ok := m.users[username]
+	if !ok {
+		return false, ErrNotFound
+	}
+	return u.AccountZero, nil
+}
 
 const minPasswordLength = password.MinLength
 

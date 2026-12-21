@@ -66,10 +66,10 @@ abstract final class UserService {
     adminaxisv1user.UpdateUserResponse.new,
   );
 
-  /// ResetUserPassword sets a new password. By default it is temporary: the
-  /// person must change it at the next login to AdminAxis. With permanent
-  /// the person (standing next to the administrator) types their own
-  /// password and keeps it.
+  /// ResetUserPassword sets a permanent password typed by the person
+  /// standing next to the administrator (permanent must be true). Temporary
+  /// passwords set by an administrator were replaced by links e-mailed to
+  /// the person (PasswordResetService.SendPasswordResetLink, 21.12.2026).
   static const resetUserPassword = connect.Spec(
     '/$name/ResetUserPassword',
     connect.StreamType.unary,

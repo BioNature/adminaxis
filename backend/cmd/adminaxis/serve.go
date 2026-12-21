@@ -21,8 +21,10 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/dirsettings"
 	"github.com/BioNature/adminaxis/backend/internal/ldapsys"
+	"github.com/BioNature/adminaxis/backend/internal/mail"
 	"github.com/BioNature/adminaxis/backend/internal/password"
 	"github.com/BioNature/adminaxis/backend/internal/pgsys"
+	"github.com/BioNature/adminaxis/backend/internal/pwreset"
 	"github.com/BioNature/adminaxis/backend/internal/rbac"
 	"github.com/BioNature/adminaxis/backend/internal/secretbox"
 	"github.com/BioNature/adminaxis/backend/internal/server"
@@ -108,7 +110,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			defer closeDB()
 			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, AdminUser: admin,
 				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit, ChangeRequests: stores.requests,
-				SMS: stores.sms, Secrets: box, CA: ca, PanelCert: panel,
+				SMS: stores.sms, Mail: stores.mail, PasswordResets: stores.resets, Secrets: box, CA: ca, PanelCert: panel,
 				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
 			return server.Serve(cmd.Context(), addr, handler, getCert, log)
 		},
@@ -282,6 +284,8 @@ type dbStores struct {
 	audit    audit.Log
 	requests changereq.Store
 	sms      sms.Store
+	mail     mail.Store
+	resets   pwreset.Store
 }
 
 func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *slog.Logger) (dbStores, func(), error) {
@@ -321,5 +325,5 @@ func openDatabase(ctx context.Context, dbConfig string, ttl time.Duration, log *
 	log.Info("using PostgreSQL", "addr", cfg.Addr, "schema", db.LatestVersion())
 	return dbStores{sessions: db.NewSessions(pool, ttl), roles: db.NewRoles(pool),
 		states: db.NewAccountStates(pool), audit: db.NewAudit(pool), requests: db.NewChangeRequests(pool),
-		sms: db.NewSMS(pool)}, pool.Close, nil
+		sms: db.NewSMS(pool), mail: db.NewMail(pool), resets: db.NewPasswordResets(pool)}, pool.Close, nil
 }

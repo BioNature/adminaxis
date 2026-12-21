@@ -11,8 +11,10 @@ proto/adminaxis/v1/   kontrakt API (Protobuf, pisany ręcznie)
   auth.proto            AuthService: Login, Logout, WhoAmI
   user.proto            UserService: ListUsers, GetUser, CreateUser, UpdateUserRoles
   directory.proto       DirectoryService: wybór trybu bazy użytkowników
+  mail.proto            MailService: serwer SMTP (konto 0), wiadomość testowa
+  password_reset.proto  PasswordResetService: link e-mailem, kod SMS, nowe hasło bez logowania
 buf.yaml, buf.gen.yaml  konfiguracja Buf (lint, generowanie kodu)
-app/                  Flutter: panel webowy (logowanie, menu, Moje konto, Użytkownicy: konta (zakładanie, zmiana, hasło tymczasowe lub stałe, wyłączanie, usuwanie) i role, źródło kont / AD) – cienki klient API
+app/                  Flutter: panel webowy (logowanie, menu, Moje konto, Użytkownicy: konta (zakładanie, zmiana, link do hasła e-mailem lub hasło stałe, wyłączanie, usuwanie) i role, źródło kont / AD) – cienki klient API
   lib/gen/              wygenerowane przez `buf generate` – nie edytować
   fonts/                Sora i Chakra Petch (SIL OFL 1.1), hostowane lokalnie
 scripts/build-panel.sh  buduje panel i kładzie go w backend/internal/webui/dist
@@ -35,6 +37,8 @@ backend/              Go: jedna binarka `adminaxis` (serwer + CLI + wbudowany pa
   internal/casvc/       CertificateService (inicjalizacja urzędu, certyfikat główny)
   internal/tlscert/     certyfikat HTTPS Control Plane: samopodpisany, potem z urzędu firmy (odnawiany)
   internal/password/    hashowanie haseł (argon2id)
+  internal/mail/        poczta wychodząca (SMTP: STARTTLS, TLS, bez szyfrowania), MailService
+  internal/pwreset/     reset hasła przez osobę: link e-mailem (1 h), kod SMS (10 min), limity
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
 images/openldap/      obraz OpenLDAP (Alpine), budowany przy każdym wydaniu
@@ -149,8 +153,10 @@ adminaxis users list
 adminaxis users create --given-name Jan --surname Kowalski --email jan@firma.pl --role AAAdmin   # login według wzorca
 adminaxis users set-roles jan       # odebranie ról: konto widoczne, bez logowania
 adminaxis users edit jan --title Księgowy    # zmiana danych osoby
-adminaxis users reset-password jan  # hasło tymczasowe (zmiana przy pierwszym logowaniu)
-adminaxis users reset-password --permanent jan  # hasło stałe, wpisuje je sama osoba
+adminaxis users send-reset-link jan # link e-mailem: osoba sama ustawia nowe hasło (ważny 1 h)
+adminaxis users reset-password jan  # hasło stałe, wpisuje je sama osoba (stoi obok)
+adminaxis mail set --host smtp.firma.pl --from adminaxis@firma.pl --panel-url https://ADRES-SERWERA:8443   # konto 0
+adminaxis password-reset sms jan    # bez logowania: kod SMS na komórkę z danych konta, potem nowe hasło
 adminaxis users disable jan         # wyłączenie; usunięcie: users remove jan (tylko wyłączone)
 adminaxis profile show              # moje konto; profile set-mobile, profile password
 adminaxis profile request --surname Kowalska   # zgłoszenie zmiany; zatwierdza: users approve NR
@@ -230,7 +236,7 @@ curl --cacert $CA -X POST $URL/adminaxis.v1.AuthService/Logout \
 - Hasła: argon2id (64 MiB, 3 przebiegi, 4 wątki).
 - Sesja: losowy 256-bitowy token; w bazie PostgreSQL trzymany jest tylko jego skrót SHA-256, więc sesje przetrwają restart usługi i serwera. Ważność 12 h (`--session-ttl`). Bez bazy (praca deweloperska) sesje są w pamięci.
 - Token przyjmowany z nagłówka `Authorization: Bearer` (CLI) albo z ciasteczka `adminaxis_session` (`HttpOnly`, `Secure`, `SameSite=Strict`) dla panelu webowego.
-- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; bez wymaganego uprawnienia (tabela `Policy` w `backend/internal/server/server.go`): `permission_denied`. `ConfigureDirectory` – tylko SuperAdmin. Przy każdym wywołaniu grupy są czytane z katalogu na nowo, a definicje ról z pamięci podręcznej odświeżanej po każdej zmianie, więc odebranie albo usunięcie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczny jest tylko `Login`.
+- Interceptor sprawdza każde wywołanie, zanim serwer odczyta treść żądania. Bez sesji: `unauthenticated`; bez wymaganego uprawnienia (tabela `Policy` w `backend/internal/server/server.go`): `permission_denied`. `ConfigureDirectory` – tylko SuperAdmin. Przy każdym wywołaniu grupy są czytane z katalogu na nowo, a definicje ról z pamięci podręcznej odświeżanej po każdej zmianie, więc odebranie albo usunięcie roli działa natychmiast. Nowa metoda domyślnie wymaga sesji – publiczne są tylko `Login` i metody `PasswordResetService` potrzebne osobie bez hasła (link, kod SMS); każda z nich ma własne limity.
 - `Login` i `WhoAmI` zwracają listę uprawnień, żeby klienci mogli ukryć niedostępne funkcje (to wygoda – serwer sprawdza każde wywołanie).
 
 ## Panel webowy

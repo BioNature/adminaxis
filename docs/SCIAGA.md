@@ -76,15 +76,15 @@ directory-services login-pattern --given-letters 1 --separator "" --test   # pod
 directory-services email-pattern --on         # adresy e-mail login@domena AD (--domain firma.pl – inna); --off – ręcznie
 users set-roles ewa                           # odebranie wszystkich ról
 users edit jan --title "Główny księgowy" --mobile "+48 600 100 201"   # zmiana danych ("" czyści pole)
-users reset-password jan                      # hasło tymczasowe
-users reset-password --permanent jan          # hasło stałe (wpisuje sama osoba)
+users send-reset-link jan                     # link e-mailem do ustawienia hasła (1 h; wymaga poczty, 8c)
+users reset-password jan                      # hasło stałe (wpisuje sama osoba, stoi obok)
 users disable jan                             # wyłączenie (odwracalne)
 users enable jan                              # włączenie i odblokowanie
 users remove jan                              # usunięcie wyłączonego konta (pyta o login)
 users ous                                     # jednostki AD do --ou przy zakładaniu (tryb 2)
 ```
 
-Przed hasłem konsola pokazuje wymagania (w AD – zasady domeny). Hasło nowego konta i po resecie jest **tymczasowe**: przy pierwszym `login` osoba od razu ustawia własne.
+Przed hasłem konsola pokazuje wymagania (w AD – zasady domeny). Hasło nowego konta jest **tymczasowe**: przy pierwszym `login` osoba od razu ustawia własne. Hasła tymczasowego przy resecie już nie ma – zamiast niego jest link e-mailem albo hasło stałe.
 
 ## 4b. Moje konto (samoobsługa)
 
@@ -135,6 +135,8 @@ whoami                                        # Twoje role i uprawnienia
 | Samoobsługa | `users create kasia`, `login -u kasia` (zmiana hasła tymczasowego), `profile show`, `profile set-mobile "+48 600 100 200"`, `users list` | dane i nowa komórka; `users` niedostępne |
 | Zgłoszenie zmiany | jako `kasia`: `profile request --surname Kowalska`; jako admin: `users requests`, `users approve NR`, `users show kasia` | nowe nazwisko i nazwa; `profile requests` u kasi: „zatwierdzone (admin)” |
 | Hasło tymczasowe | `users create test --role AAAdmin`, potem `login -u test` | prośba o nowe hasło, potem logowanie |
+| Link do hasła | `users send-reset-link jan`; link z e-maila otworzyć w przeglądarce (albo `password-reset link LINK`) | nowe hasło działa; drugi raz ten sam link – „link wygasł albo został już użyty” |
+| Kod SMS | wyloguj się, `password-reset sms jan` (osoba z komórką, bez roli administratora) | SMS z kodem, nowe hasło działa; dla administratora SMS nie przychodzi, a odpowiedź jest taka sama |
 | Usuwanie tylko wyłączonych | `users remove test`, potem `users disable test`, `users remove test` | najpierw błąd „jest włączone”, potem usunięte |
 | Walidacja | `users create Jan` (zła wielkość liter), `users create ola` bez imienia/nazwiska/e-maila, `users create ola --role AAMagic`, krótkie hasło, `roles create Kierownicy` | czytelne błędy po polsku |
 | Restart serwera | `sudo systemctl restart adminaxis`, potem `whoami` | sesja działa dalej (sesje są w bazie danych), tryb zapamiętany |
@@ -202,7 +204,7 @@ Do sprawdzenia:
 - kafelek **Użytkownicy** – widzi go konto 0 i każdy z uprawnieniem „Przeglądanie kont” (`users.view`):
   - zakładka **Konta**: lista z wyszukiwaniem, stany (wyłączone, hasło tymczasowe, bez roli); kliknięcie osoby – jej dane i role; pola wyboru ról i „Zapisz role” (uprawnienie `users.set_roles`); AAAdmin nadaje i odbiera tylko konto 0 (u innych pole jest zablokowane z wyjaśnieniem); zmianę widać w konsoli: `users list`;
   - **Nowe konto** (uprawnienie `users.create`): pola z gwiazdką (imię, nazwisko, e-mail, login, hasło i jego powtórzenie) są obowiązkowe – bez nich komunikat „Wypełnij pola obowiązkowe.” i czerwone obramowanie pustych pól; nazwa wyświetlana wypełnia się sama (wyszarzone „Imię Nazwisko”, z zachowaniem wielkości liter), a przy automatycznych adresach e-mail także adres (wyszarzone login@domena); login podpowiada serwer według wzorca loginów (zajęty – z numerem i wyjaśnieniem pod polem; w AD sprawdzany w całej domenie), w AD wybór jednostki (OU), hasło tymczasowe wpisane albo „Wygeneruj hasło” (pokazuje je do przekazania), role – konto pojawia się na liście; sprawdzenie: `users show LOGIN`, logowanie tym kontem prosi o własne hasło;
-  - w szczegółach osoby sekcja **Konto**: „Zmień dane” (`users.edit`), „Hasło tymczasowe” i „Hasło stałe” – wpisuje je osoba stojąca obok, bez zmiany przy logowaniu (`users.reset_password`), „Wyłącz” / „Włącz” (`users.disable`, z potwierdzeniem) i „Usuń” (`users.delete`, tylko wyłączone konto, z potwierdzeniem); przyciski są nieaktywne z wyjaśnieniem przy koncie 0, własnym koncie, kontach z AAAdmin (dla innych niż konto 0) i osobach z uprawnieniami, których nie masz; konta chronione (administratorzy domeny, konto serwisowe) odrzuca serwer z czytelnym komunikatem;
+  - w szczegółach osoby sekcja **Konto**: „Zmień dane” (`users.edit`), „Wyślij link do hasła” (e-mail z linkiem ważnym godzinę; przycisk nieaktywny z wyjaśnieniem, gdy konto nie ma e-maila albo poczta nie jest ustawiona) i „Hasło stałe” – wpisuje je osoba stojąca obok, bez zmiany przy logowaniu (`users.reset_password`), „Wyłącz” / „Włącz” (`users.disable`, z potwierdzeniem) i „Usuń” (`users.delete`, tylko wyłączone konto, z potwierdzeniem); przyciski są nieaktywne z wyjaśnieniem przy koncie 0, własnym koncie, kontach z AAAdmin (dla innych niż konto 0) i osobach z uprawnieniami, których nie masz; konta chronione (administratorzy domeny, konto serwisowe) odrzuca serwer z czytelnym komunikatem;
   - zakładka **Źródło kont** (tylko konto 0 – `admin`): panel **Adresy e-mail** – „wpisywane ręcznie” albo „tworzone automatycznie: login@domena” (domyślnie domena AD z gałęzi startowej; w kreatorze AD krok 6); panel **Wzorzec loginów** – „Zmień wzorzec”: kolejność, ile liter z imienia i nazwiska, znak między nimi, numer przy powtórce (jedna/dwie cyfry, od 1 albo 2), „najpierw więcej liter imienia”; przykłady zmieniają się od razu, zapis dopiero przyciskiem (sprawdzenie: `directory-services status`, `users suggest-login Jan Kowalski`); przy pierwszym podłączaniu AD wzorzec jest krokiem 5 kreatora; przy nieskonfigurowanej bazie wybór źródła kont – Active Directory albo wbudowany katalog (wbudowany wymaga potwierdzenia); formularz AD: bez pliku CA test kończy się komunikatem o niezaufanym CA, z plikiem (`.cer` albo `.crt`) – wynik testu; zmiana pola po teście blokuje zapis do ponownego testu; po zapisie stan połączenia i „Zmień ustawienia”.
 
 ## 8a. SMS
@@ -219,6 +221,19 @@ adminaxis sms history
 ```
 
 Do sprawdzenia w panelu (kafelek **SMS**): przed inicjalizacją jest tylko zakładka **Inicjalizacja** (konto 0; inni widzą „Moduł nieaktywny”), po wpisaniu kodu – **Wyślij**, **Historia** i **Konfiguracja**. Zakładka **Wyślij** (wybór osób, „Inne numery”, licznik znaków i części SMS-a, wynik dla każdego numeru), **Historia** („wysłano 2 z 3”, powody błędów), **Inicjalizacja** / **Konfiguracja** (tylko konto 0: zły kod zmniejsza liczbę prób, „Przerwij”, „Zainicjalizuj ponownie” z zachowaniem skryptu i hasła). Konto bez `sms.send` i `sms.history` nie widzi kafelka.
+
+## 8c. Poczta i reset hasła przez osobę
+
+```
+adminaxis mail status                       # konto 0
+adminaxis mail set --host smtp.firma.pl --port 587 --security starttls --login adminaxis@firma.pl \
+  --from adminaxis@firma.pl --panel-url https://ADRES-SERWERA:8443   # zapyta o hasło; przed zapisem łączy się i loguje
+adminaxis mail test TWOJ-ADRES              # wiadomość testowa
+adminaxis users send-reset-link LOGIN       # link do ustawienia hasła
+adminaxis password-reset sms LOGIN          # bez logowania: kod SMS i nowe hasło
+```
+
+Do sprawdzenia w panelu: kafelek **Poczta** (tylko konto 0) – zły port, złe szyfrowanie i złe hasło dają czytelny błąd, nic się nie zapisuje; „Wiadomość testowa” dochodzi. W **Użytkownicy** → osoba → „Wyślij link do hasła” → potwierdzenie → „Wysłano link na adres … (ważny do …)”. Link z e-maila otwiera ekran „Ustaw nowe hasło” z wymaganiami domeny; po zapisie – logowanie z wpisanym loginem; drugie otwarcie linku – „link wygasł”. Na ekranie logowania (gdy moduł SMS działa) jest „Nie pamiętam hasła”: login → „Wyślij kod SMS” → kod i nowe hasło 2×. Administratorzy (konto 0, AAAdmin, administratorzy domeny) tej drogi nie mają.
 
 ## 8b. Certyfikaty (urząd certyfikacji, step-ca)
 

@@ -808,8 +808,8 @@ type ResetUserPasswordRequest struct {
 	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
 	// The new password.
 	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
-	// The password is the person's own: no change is required at the next
-	// login (in Active Directory pwdLastSet is not reset to 0).
+	// Must be true: the password is the person's own, no change is required
+	// at the next login (in Active Directory pwdLastSet is not reset to 0).
 	Permanent     bool `protobuf:"varint,3,opt,name=permanent,proto3" json:"permanent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
