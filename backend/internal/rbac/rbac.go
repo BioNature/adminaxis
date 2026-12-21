@@ -31,6 +31,8 @@ const (
 	// Permissions of the SMS module (initializing it is SuperAdmin's).
 	SMSSend    = "sms.send"
 	SMSHistory = "sms.history"
+	// The company certificate authority (initializing it is SuperAdmin's).
+	CAView = "ca.view"
 )
 
 // Permission is one operation of a module.
@@ -67,6 +69,9 @@ var Modules = []Module{
 	{ID: "sms", Title: "SMS", Permissions: []Permission{
 		{SMSSend, "Wysyłanie SMS-ów (do osób z katalogu i na wpisane numery)"},
 		{SMSHistory, "Przeglądanie historii wysłanych SMS-ów"},
+	}},
+	{ID: "ca", Title: "Certyfikaty", Permissions: []Permission{
+		{CAView, "Podgląd urzędu certyfikacji i pobieranie certyfikatu głównego"},
 	}},
 	{ID: "system", Title: "System", Permissions: []Permission{
 		{SystemView, "Stan i logi usług (katalog, baza danych)"},

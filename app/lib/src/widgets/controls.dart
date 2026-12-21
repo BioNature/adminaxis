@@ -434,10 +434,20 @@ class AaTabs extends StatelessWidget {
 /// Label and value side by side (label column [labelWidth]); when the panel
 /// is too narrow for both, the label goes above the value.
 class AaInfoRow extends StatelessWidget {
-  const AaInfoRow({super.key, required this.label, required this.value, this.labelWidth = 160, this.gap = 10});
+  const AaInfoRow({
+    super.key,
+    required this.label,
+    this.value = '',
+    this.valueWidget,
+    this.labelWidth = 160,
+    this.gap = 10,
+  });
 
   final String label;
   final String value;
+
+  /// Shown instead of value (e.g. a coloured state).
+  final Widget? valueWidget;
   final double labelWidth;
   final double gap;
 
@@ -445,7 +455,7 @@ class AaInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AaTheme.of(context);
     final l = Text(label, style: AaText.label(p).copyWith(height: 1.6));
-    final v = SelectableText(value, style: AaText.value(p));
+    final v = valueWidget ?? SelectableText(value, style: AaText.value(p));
     return Padding(
       padding: EdgeInsets.only(bottom: gap),
       child: LayoutBuilder(

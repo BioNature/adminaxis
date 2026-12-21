@@ -69,6 +69,13 @@ var commandAccess = map[string]string{
 	"sms status":   "perm:sms.send|perm:sms.history|super",
 	"sms deploy":   "root",
 
+	"ca status":  "perm:ca.view",
+	"ca root":    "perm:ca.view",
+	"ca init":    "super",
+	"ca confirm": "super",
+	"ca cancel":  "super",
+	"ca deploy":  "root",
+
 	"ldap status":               "perm:system.view|root",
 	"ldap logs":                 "perm:system.view|root",
 	"ldap repair":               "super+operator|root",

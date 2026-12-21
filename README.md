@@ -30,12 +30,16 @@ backend/              Go: jedna binarka `adminaxis` (serwer + CLI + wbudowany pa
   internal/pgsys/       wdrażanie i naprawa PostgreSQL w k3s (manifesty, konfiguracja)
   internal/db/          połączenie z bazą, migracje schematu (internal/db/migrations), sesje
   internal/k3s/         wspólne narzędzia kubectl / k3s
-  internal/pki/         tymczasowe wewnętrzne CA (do czasu step-ca)
+  internal/pki/         wewnętrzne CA dla połączeń w klastrze (OpenLDAP, PostgreSQL)
+  internal/stepca/      urząd certyfikacji firmy: certyfikat główny i pośredni, wdrożenie step-ca w k3s, wystawianie
+  internal/casvc/       CertificateService (inicjalizacja urzędu, certyfikat główny)
+  internal/tlscert/     certyfikat HTTPS Control Plane: samopodpisany, potem z urzędu firmy (odnawiany)
   internal/password/    hashowanie haseł (argon2id)
   gen/                  wygenerowane przez `buf generate` – nie edytować
 app/lib/gen/          wygenerowany klient Dart dla przyszłej aplikacji Flutter
 images/openldap/      obraz OpenLDAP (Alpine), budowany przy każdym wydaniu
 images/postgres/      wersja oficjalnego obrazu PostgreSQL dołączanego do wydań
+images/step-ca/       wersja oficjalnego obrazu step-ca dołączanego do wydań
 scripts/install.sh    instalator: k3s + AdminAxis w VM albo na serwerze
 docs/INSTALACJA.md    instrukcja instalacji
 ```
@@ -95,7 +99,7 @@ ADMINAXIS_ADMIN_PASSWORD='twoje-haslo' ./adminaxis serve
 ```
 
 - Nasłuchuje na `:8443` (HTTPS). Zmiana: `--addr`.
-- Bez `--tls-cert`/`--tls-key` tworzy przy pierwszym uruchomieniu **certyfikat deweloperski** w `~/.config/adminaxis/dev-tls/` (docelowo certyfikat wyda step-ca).
+- Bez `--tls-cert`/`--tls-key` tworzy przy pierwszym uruchomieniu **certyfikat samopodpisany** w `~/.config/adminaxis/dev-tls/`. Gdy urząd certyfikacji firmy jest aktywny, wymienia go na certyfikat od step-ca (90 dni, odnawiany po 2/3 ważności); obok leży wtedy `ca.pem` – certyfikat główny firmy.
 - Na serwerze (po `scripts/install.sh`) użytkownicy są w **wewnętrznym OpenLDAP w k3s** – `serve` czyta połączenie z `/etc/adminaxis/ldap.json` (`--ldap-config`), które tworzy instalator (`adminaxis ldap deploy`: tworzy OpenLDAP, jeśli go nie ma, aktualizuje po zmianie wersji, a działającego nie rusza).
 - Bez tej konfiguracji (praca deweloperska) użytkownicy są **w pamięci** i znikają po restarcie. Konto 0 ma login `admin` (zmiana: `--admin-user`). Bez zmiennej `ADMINAXIS_ADMIN_PASSWORD` hasło jest losowane i wypisywane raz w terminalu.
 - `--debug` loguje każde wywołanie API.
@@ -163,7 +167,7 @@ adminaxis help                      # lista poleceń
 W skryptach i potokach samo `adminaxis` nie otwiera konsoli, tylko wypisuje pomoc; konsolę można wymusić poleceniem `adminaxis console` (wtedy czyta polecenia ze standardowego wejścia).
 
 Sesja jest zapisywana w `~/.config/adminaxis/cli.json` (uprawnienia 600).
-Na tej samej maszynie co serwer `login` sam ufa certyfikatowi deweloperskiemu.
+Na tej samej maszynie co serwer `login` sam ufa certyfikatowi serwera (a z aktywnym urzędem certyfikacji – certyfikatowi głównemu firmy, `ca.pem` obok).
 
 ## API przez curl (JSON)
 

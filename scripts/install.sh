@@ -46,6 +46,7 @@ BINARY_URL=""
 LDAP_IMAGE_FILE=""
 PG_IMAGE_FILE=""
 SMS_IMAGE_FILE=""
+CA_IMAGE_FILE=""
 UNINSTALL=0
 UNINSTALL_K3S=0
 SKIP_K3S=0
@@ -80,6 +81,7 @@ Użycie: install.sh [opcje]
   --openldap-image PLIK  lokalny obraz OpenLDAP (wymagany z --binary/--binary-url)
   --postgres-image PLIK  lokalny obraz PostgreSQL (wymagany z --binary/--binary-url)
   --sms-image PLIK    lokalny obraz modułu SMS (wymagany z --binary/--binary-url)
+  --step-ca-image PLIK  lokalny obraz step-ca (wymagany z --binary/--binary-url)
   --force             kontynuuj mimo ostrzeżeń o nieobsługiwanym systemie
   --uninstall         usuń AdminAxis (k3s zostaje)
   --uninstall-all     usuń AdminAxis i k3s ze wszystkimi danymi klastra
@@ -145,6 +147,7 @@ while [[ $# -gt 0 ]]; do
 		--openldap-image) LDAP_IMAGE_FILE="${2:?brak wartości dla --openldap-image}"; shift 2 ;;
 		--postgres-image) PG_IMAGE_FILE="${2:?brak wartości dla --postgres-image}"; shift 2 ;;
 		--sms-image) SMS_IMAGE_FILE="${2:?brak wartości dla --sms-image}"; shift 2 ;;
+		--step-ca-image) CA_IMAGE_FILE="${2:?brak wartości dla --step-ca-image}"; shift 2 ;;
 		--force) FORCE=1; shift ;;
 		--uninstall) UNINSTALL=1; shift ;;
 		--uninstall-all) UNINSTALL=1; UNINSTALL_K3S=1; shift ;;
@@ -173,9 +176,9 @@ if [[ $UNINSTALL -eq 1 ]]; then
 		# z /etc/adminaxis i tak nie dałoby się ich użyć.
 		/usr/local/bin/k3s kubectl delete namespace adminaxis-system --ignore-not-found --wait=true --timeout=120s >/dev/null 2>&1 ||
 			warn "nie udało się usunąć przestrzeni nazw adminaxis-system z k3s"
-		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E '^localhost/adminaxis-(openldap|postgres|sms):' |
+		/usr/local/bin/k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E '^localhost/adminaxis-(openldap|postgres|sms|step-ca):' |
 			xargs -r /usr/local/bin/k3s ctr -n k8s.io images rm >/dev/null 2>&1 || true
-		ok "usunięto wewnętrzny OpenLDAP, bazę danych i moduł SMS z k3s (razem z danymi)"
+		ok "usunięto wewnętrzny OpenLDAP, bazę danych, moduł SMS i step-ca z k3s (razem z danymi)"
 	fi
 	rm -f "$UNIT_FILE" "$INSTALL_BIN" /etc/profile.d/adminaxis.sh "$SUDOERS_FILE"
 	groupdel "$OPERATOR_GROUP" 2>/dev/null || true
@@ -424,6 +427,7 @@ ASSET="adminaxis-linux-${ARCH}"
 LDAP_ASSET="adminaxis-openldap-linux-${ARCH}.tar"
 PG_ASSET="adminaxis-postgres-linux-${ARCH}.tar.gz"
 SMS_ASSET="adminaxis-sms-linux-${ARCH}.tar.gz"
+CA_ASSET="adminaxis-step-ca-linux-${ARCH}.tar.gz"
 
 gh_api() { # gh_api ŚCIEŻKA [nagłówek Accept] -> stdout
 	curl -fsSL --retry 3 -H "Authorization: Bearer ${GITHUB_TOKEN}" \
@@ -453,6 +457,11 @@ if [[ -n "$BINARY_FILE" || -n "$BINARY_URL" ]]; then
 		cp "$SMS_IMAGE_FILE" "$tmp/$SMS_ASSET"
 		ok "lokalny obraz modułu SMS: $SMS_IMAGE_FILE"
 	fi
+	if [[ -n "$CA_IMAGE_FILE" ]]; then
+		[[ -f "$CA_IMAGE_FILE" ]] || die "nie ma pliku $CA_IMAGE_FILE"
+		cp "$CA_IMAGE_FILE" "$tmp/$CA_ASSET"
+		ok "lokalny obraz step-ca: $CA_IMAGE_FILE"
+	fi
 else
 	if [[ "$ADMINAXIS_VERSION" == latest ]]; then rel_path="latest"; else rel_path="tags/${ADMINAXIS_VERSION}"; fi
 	if [[ -n "${GITHUB_TOKEN:-}" ]]; then
@@ -460,10 +469,11 @@ else
 		gh_api "/repos/${REPO}/releases/${rel_path}" >"$tmp/release.json" ||
 			die "nie mogę odczytać wydania $ADMINAXIS_VERSION z github.com/$REPO (sprawdź GITHUB_TOKEN)"
 		tag="$(jq -r .tag_name "$tmp/release.json")"
-		for name in "$ASSET" "$LDAP_ASSET" "$PG_ASSET" "$SMS_ASSET" SHA256SUMS; do
+		for name in "$ASSET" "$LDAP_ASSET" "$PG_ASSET" "$SMS_ASSET" "$CA_ASSET" SHA256SUMS; do
 			id="$(jq -r --arg n "$name" '.assets[] | select(.name == $n) | .id' "$tmp/release.json")"
 			if [[ -z "$id" && "$name" == "$PG_ASSET" ]]; then continue; fi  # wydania sprzed v0.5.0
 			if [[ -z "$id" && "$name" == "$SMS_ASSET" ]]; then continue; fi # wydania sprzed modułu SMS
+			if [[ -z "$id" && "$name" == "$CA_ASSET" ]]; then continue; fi  # wydania sprzed step-ca
 			[[ -n "$id" ]] || die "wydanie $tag nie zawiera pliku $name"
 			gh_api "/repos/${REPO}/releases/assets/${id}" application/octet-stream >"$tmp/$name"
 		done
@@ -487,10 +497,16 @@ else
 			curl -fsSL --retry 3 "$base/$SMS_ASSET" -o "$tmp/$SMS_ASSET" ||
 				die "nie mogę pobrać $base/$SMS_ASSET – sprawdź połączenie z internetem"
 		fi
+		# Obraz step-ca jest w wydaniach od v0.23.0.
+		if grep -q " ${CA_ASSET}\$" "$tmp/SHA256SUMS"; then
+			curl -fsSL --retry 3 "$base/$CA_ASSET" -o "$tmp/$CA_ASSET" ||
+				die "nie mogę pobrać $base/$CA_ASSET – sprawdź połączenie z internetem"
+		fi
 	fi
 	names=("$ASSET" "$LDAP_ASSET")
 	[[ -f "$tmp/$PG_ASSET" ]] && names+=("$PG_ASSET")
 	[[ -f "$tmp/$SMS_ASSET" ]] && names+=("$SMS_ASSET")
+	[[ -f "$tmp/$CA_ASSET" ]] && names+=("$CA_ASSET")
 	for name in "${names[@]}"; do
 		(cd "$tmp" && grep " ${name}\$" SHA256SUMS | sha256sum -c --quiet -) ||
 			die "suma kontrolna SHA-256 pliku $name się nie zgadza – plik uszkodzony albo podmieniony"
@@ -513,6 +529,13 @@ if "$tmp/adminaxis" sms deploy --help >/dev/null 2>&1; then
 	WITH_SMS=1
 	[[ -f "$tmp/$SMS_ASSET" ]] ||
 		die "brak obrazu modułu SMS – z --binary/--binary-url podaj też --sms-image PLIK"
+fi
+# Wersje od v0.23.0 mają urząd certyfikacji (polecenie "ca deploy") i potrzebują obrazu step-ca.
+WITH_CA=0
+if "$tmp/adminaxis" ca deploy --help >/dev/null 2>&1; then
+	WITH_CA=1
+	[[ -f "$tmp/$CA_ASSET" ]] ||
+		die "brak obrazu step-ca – z --binary/--binary-url podaj też --step-ca-image PLIK"
 fi
 was_running=0
 systemctl is-active --quiet adminaxis 2>/dev/null && was_running=1
@@ -637,6 +660,18 @@ if [[ $WITH_SMS -eq 1 ]]; then
 		ok "kontener modułu SMS działa – moduł inicjalizuje konto 0 w panelu (SMS) albo: adminaxis sms setup"
 	else
 		warn "kontener modułu SMS nie wystartował – AdminAxis działa bez SMS-ów; ponów: sudo adminaxis sms deploy --image-archive PLIK"
+	fi
+fi
+
+if [[ $WITH_CA -eq 1 ]]; then
+	step "Urząd certyfikacji (step-ca w k3s)"
+	# Importuje obraz; aktywny urząd aktualizuje, nieaktywnego nie tworzy
+	# (inicjalizuje go konto 0). Błąd nie przerywa instalacji: panel działa
+	# wtedy z dotychczasowym certyfikatem.
+	if "$INSTALL_BIN" ca deploy --image-archive "$tmp/$CA_ASSET" 2>&1 | sed 's/^/    /'; then
+		ok "obraz step-ca gotowy"
+	else
+		warn "step-ca nie wystartował – ponów: sudo adminaxis ca deploy --image-archive PLIK (diagnoza: sudo k3s kubectl -n adminaxis-system logs statefulset/step-ca)"
 	fi
 fi
 

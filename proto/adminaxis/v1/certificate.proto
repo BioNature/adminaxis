@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package adminaxis.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1;adminaxisv1";
+
+// CertificateService is the company certificate authority (step-ca in k3s):
+// a root CA whose private key is kept offline by the administrator and an
+// intermediate CA that issues certificates for names in the company domain.
+//
+// Initializing is account 0's and takes two steps:
+// InitializeCertificateAuthority creates both CAs and hands over the root
+// key (encrypted with the administrator's password) once; the server does
+// not keep it. ConfirmCertificateAuthority takes the saved file back with
+// its password: only when it matches does the CA start working, so the key
+// is not lost on the first day.
+service CertificateService {
+  // GetCertificateAuthority returns the state of the CA and its root
+  // certificate (to install on computers). Any signed-in person.
+  rpc GetCertificateAuthority(GetCertificateAuthorityRequest) returns (GetCertificateAuthorityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // InitializeCertificateAuthority creates the root and the intermediate
+  // CA (SuperAdmin only). Allowed until the CA is active; a pending
+  // initialization is replaced.
+  rpc InitializeCertificateAuthority(InitializeCertificateAuthorityRequest) returns (InitializeCertificateAuthorityResponse);
+  // ConfirmCertificateAuthority checks the saved root key and starts the
+  // CA: step-ca is deployed and the Control Plane gets its HTTPS
+  // certificate from it (SuperAdmin only).
+  rpc ConfirmCertificateAuthority(ConfirmCertificateAuthorityRequest) returns (ConfirmCertificateAuthorityResponse);
+  // CancelCertificateAuthority drops a pending initialization (SuperAdmin
+  // only). An active CA cannot be removed here.
+  rpc CancelCertificateAuthority(CancelCertificateAuthorityRequest) returns (CancelCertificateAuthorityResponse);
+}
+
+enum CertificateAuthorityState {
+  CERTIFICATE_AUTHORITY_STATE_UNSPECIFIED = 0;
+  // No CA yet.
+  CERTIFICATE_AUTHORITY_STATE_NOT_INITIALIZED = 1;
+  // Created; waiting for the saved root key to be confirmed.
+  CERTIFICATE_AUTHORITY_STATE_PENDING_BACKUP = 2;
+  // Working.
+  CERTIFICATE_AUTHORITY_STATE_ACTIVE = 3;
+}
+
+message CertificateAuthority {
+  CertificateAuthorityState state = 1;
+  // The company domain the CA issues names in, e.g. "firma.lan" (pending
+  // or active).
+  string domain = 2;
+  // The domain to initialize with: the Active Directory domain in mode 2
+  // (then no other is accepted), empty otherwise.
+  string directory_domain = 3;
+  // Pending or active: the root certificate (PEM), its SHA-256 fingerprint
+  // (hex, upper case) and validity.
+  string root_cert_pem = 4;
+  string root_fingerprint = 5;
+  google.protobuf.Timestamp root_expire_time = 6;
+  google.protobuf.Timestamp intermediate_expire_time = 7;
+  // Who initialized it and when; when it was confirmed.
+  string initialized_by = 8;
+  google.protobuf.Timestamp initialize_time = 9;
+  google.protobuf.Timestamp activate_time = 10;
+  // Active: empty while step-ca answers, otherwise what is wrong.
+  string service_error = 11;
+  // The Control Plane's own HTTPS certificate (the panel's).
+  ServerCertificate panel_certificate = 12;
+}
+
+// ServerCertificate describes a certificate a server presents.
+message ServerCertificate {
+  repeated string dns_names = 1;
+  repeated string ip_addresses = 2;
+  google.protobuf.Timestamp expire_time = 3;
+  // Issued by this CA (false: the temporary self-signed one).
+  bool issued_by_authority = 4;
+  // The last attempt to get or renew it failed: why. Empty otherwise.
+  string error = 5;
+}
+
+message GetCertificateAuthorityRequest {}
+
+message GetCertificateAuthorityResponse {
+  CertificateAuthority authority = 1;
+}
+
+message InitializeCertificateAuthorityRequest {
+  // The company domain, e.g. "firma.lan". In mode 2 it must be the Active
+  // Directory domain; empty takes it.
+  string domain = 1;
+  // Encrypts the root key that is handed over; at least 12 characters.
+  // Never stored.
+  string root_key_password = 2;
+}
+
+message InitializeCertificateAuthorityResponse {
+  CertificateAuthority authority = 1;
+  // The root private key, PEM, encrypted with root_key_password (PKCS#8,
+  // AES-256). Given only here: save it offline.
+  string root_key_pem = 2;
+  // Suggested file name, e.g. "firma.lan-root-ca.key".
+  string root_key_file_name = 3;
+}
+
+message ConfirmCertificateAuthorityRequest {
+  // The saved root key file and its password.
+  string root_key_pem = 1;
+  string root_key_password = 2;
+}
+
+message ConfirmCertificateAuthorityResponse {
+  CertificateAuthority authority = 1;
+}
+
+message CancelCertificateAuthorityRequest {}
+
+message CancelCertificateAuthorityResponse {
+  CertificateAuthority authority = 1;
+}

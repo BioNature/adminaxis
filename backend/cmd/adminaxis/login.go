@@ -11,7 +11,7 @@ import (
 
 	adminaxisv1 "github.com/BioNature/adminaxis/backend/gen/adminaxis/v1"
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
-	"github.com/BioNature/adminaxis/backend/internal/server"
+	"github.com/BioNature/adminaxis/backend/internal/tlscert"
 )
 
 func newLoginCmd() *cobra.Command {
@@ -78,7 +78,7 @@ func doLogin(ctx context.Context, serverURL, caCert, username, pw string) error 
 func resolveCACert(caCert string) string {
 	if caCert == "" {
 		for _, dir := range []string{defaultDevCertDir(), systemDevCertDir} {
-			p := filepath.Join(dir, server.DevCertFile)
+			p := filepath.Join(dir, tlscert.DevCertFile)
 			if _, err := os.Stat(p); err == nil {
 				caCert = p
 				break

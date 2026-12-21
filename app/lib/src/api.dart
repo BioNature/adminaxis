@@ -4,6 +4,7 @@ import 'package:connectrpc/protocol/connect.dart' as protocol;
 
 import '../gen/adminaxis/v1/auth.connect.client.dart';
 import '../gen/adminaxis/v1/change_request.connect.client.dart';
+import '../gen/adminaxis/v1/certificate.connect.client.dart';
 import '../gen/adminaxis/v1/directory.connect.client.dart';
 import '../gen/adminaxis/v1/role.connect.client.dart';
 import '../gen/adminaxis/v1/sms.connect.client.dart';
@@ -29,6 +30,7 @@ class Api {
   DirectoryServiceClient get directory => DirectoryServiceClient(_transport);
   RoleServiceClient get roles => RoleServiceClient(_transport);
   SmsServiceClient get sms => SmsServiceClient(_transport);
+  CertificateServiceClient get certificates => CertificateServiceClient(_transport);
 }
 
 /// Server message for a temporary password (Login → failed_precondition).
@@ -278,6 +280,35 @@ final _messages = <(RegExp, String)>[
   (
     RegExp(r'^user directory already configured.*'),
     'Baza użytkowników jest już wybrana. Zmiana trybu to osobna migracja.',
+  ),
+  (RegExp(r'^certificate authority is already active$'), 'Urząd certyfikacji już działa.'),
+  (RegExp(r'^domain is not a valid DNS name.*'), 'To nie jest poprawna nazwa domeny, np. firma.lan.'),
+  (RegExp(r'^domain is required$'), 'Podaj domenę firmy, np. firma.lan.'),
+  (
+    RegExp(r"^with Active Directory the domain is the directory's: (.*)"),
+    r'Przy Active Directory domeną urzędu jest domena AD: $1.',
+  ),
+  (
+    RegExp(r'^root key password must have at least (\d+) characters$'),
+    r'Hasło do klucza głównego musi mieć co najmniej $1 znaków.',
+  ),
+  (RegExp(r'^root key password is too long$'), 'Hasło do klucza głównego jest za długie.'),
+  (
+    RegExp(r'^no certificate authority initialization is waiting.*'),
+    'Nic nie czeka na potwierdzenie – zacznij inicjalizację od nowa.',
+  ),
+  (
+    RegExp(r'^the file is not a private key \(PEM\)$'),
+    'Wybrany plik nie jest plikiem klucza prywatnego. Wskaż plik pobrany w kroku 2.',
+  ),
+  (RegExp(r'^wrong password for the root key$'), 'Złe hasło do klucza głównego.'),
+  (
+    RegExp(r'^the file is not the root key of this certificate authority$'),
+    'To nie jest klucz główny tego urzędu certyfikacji (inny plik, np. z wcześniejszej próby?).',
+  ),
+  (
+    RegExp(r'^certificate authority is active, but step-ca could not be started.*'),
+    'Urząd certyfikacji jest aktywny, ale step-ca nie wystartował. Na serwerze: sudo adminaxis ca deploy',
   ),
   (RegExp(r'^username and password are required$'), 'Wpisz login i hasło.'),
   (RegExp(r'^username, current and new password are required$'), 'Wypełnij wszystkie pola.'),

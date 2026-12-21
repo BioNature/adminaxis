@@ -83,12 +83,21 @@ jobs:
               ../images/sms
             gzip -9 ../dist/adminaxis-sms-linux-$arch.tar
           done
+          # Official step-ca image, renamed (the company certificate authority).
+          for arch in amd64 arm64; do
+            docker buildx build --platform linux/$arch --provenance=false --sbom=false \
+              --build-arg SOURCE=$(cat ../images/step-ca/source) \
+              --tag localhost/adminaxis-step-ca:${VERSION} \
+              --output type=docker,dest=../dist/adminaxis-step-ca-linux-$arch.tar \
+              ../images/step-ca
+            gzip -9 ../dist/adminaxis-step-ca-linux-$arch.tar
+          done
           # Every image file must contain its architecture's image.
           for f in ../dist/*.tar ../dist/*.tar.gz; do
             size=$(stat -c %s "$f")
             [ "$size" -gt 1000000 ] || { echo "::error::$f is only $size bytes"; exit 1; }
           done
-          cd ../dist && sha256sum adminaxis-linux-* adminaxis-openldap-linux-* adminaxis-postgres-linux-* adminaxis-sms-linux-* > SHA256SUMS && cat SHA256SUMS
+          cd ../dist && sha256sum adminaxis-linux-* adminaxis-openldap-linux-* adminaxis-postgres-linux-* adminaxis-sms-linux-* adminaxis-step-ca-linux-* > SHA256SUMS && cat SHA256SUMS
 
       - name: Publish release
         env:

@@ -1,7 +1,21 @@
 import 'package:flutter/widgets.dart';
 
 /// Thin outline icons in the style of the mockup (24×24 grid, round caps).
-enum LineIcon { user, users, message, logout, back, forward, refresh, check, close, chevronDown, warning }
+enum LineIcon {
+  user,
+  users,
+  message,
+  logout,
+  back,
+  forward,
+  refresh,
+  check,
+  close,
+  chevronDown,
+  warning,
+  copy,
+  certificate,
+}
 
 class LineIconView extends StatelessWidget {
   const LineIconView(this.icon, {super.key, required this.size, required this.color, this.stroke = 2});
@@ -116,6 +130,36 @@ class _LineIconPainter extends CustomPainter {
             ..lineTo(12, 13)
             ..moveTo(12, 17)
             ..lineTo(12.01, 17),
+          p,
+        );
+      case LineIcon.copy: // two overlapping sheets
+        canvas.drawRRect(RRect.fromLTRBR(9, 9, 22, 22, r2), p);
+        canvas.drawPath(
+          Path()
+            ..moveTo(5, 15)
+            ..lineTo(4, 15)
+            ..arcToPoint(const Offset(2, 13), radius: r2)
+            ..lineTo(2, 4)
+            ..arcToPoint(const Offset(4, 2), radius: r2)
+            ..lineTo(13, 2)
+            ..arcToPoint(const Offset(15, 4), radius: r2)
+            ..lineTo(15, 5),
+          p,
+        );
+      case LineIcon.certificate: // a shield with a tick
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 22)
+            ..cubicTo(12, 22, 20, 18, 20, 12)
+            ..lineTo(20, 5)
+            ..lineTo(12, 2)
+            ..lineTo(4, 5)
+            ..lineTo(4, 12)
+            ..cubicTo(4, 18, 12, 22, 12, 22)
+            ..close()
+            ..moveTo(8.5, 12)
+            ..lineTo(11, 14.5)
+            ..lineTo(15.5, 10),
           p,
         );
       case LineIcon.close:

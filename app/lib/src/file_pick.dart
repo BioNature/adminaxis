@@ -13,6 +13,11 @@ class PickedFile {
 
 Future<PickedFile?> pickFile({String accept = ''}) => impl.pickFile(accept: accept);
 
+/// Hands a file to the person (the browser's download). False when this
+/// client cannot.
+bool saveFile(String name, Uint8List bytes, {String mime = 'application/octet-stream'}) =>
+    impl.saveFile(name, bytes, mime: mime);
+
 /// A certificate file as PEM text. Windows exports DER by default; the
 /// bytes are only wrapped, the server checks that it is a certificate.
 String certificatePem(Uint8List bytes) {

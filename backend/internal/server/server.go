@@ -18,6 +18,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/casvc"
 	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
 	"github.com/BioNature/adminaxis/backend/internal/directorysvc"
@@ -27,6 +28,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/rolesvc"
 	"github.com/BioNature/adminaxis/backend/internal/secretbox"
 	"github.com/BioNature/adminaxis/backend/internal/sms"
+	"github.com/BioNature/adminaxis/backend/internal/stepca"
 	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
 	"github.com/BioNature/adminaxis/backend/internal/systemsvc"
 	"github.com/BioNature/adminaxis/backend/internal/users"
@@ -36,6 +38,11 @@ import (
 // HealthPath answers 200 "ok" while the process is serving. It is a plain
 // HTTP probe for systemd/monitoring, not part of the API.
 const HealthPath = "/healthz"
+
+// RootCertPath serves the company CA's root certificate (PEM) without
+// logging in, to install it on computers (e.g. by a GPO script or curl).
+// It is a public certificate, not part of the API.
+const RootCertPath = "/ca.crt"
 
 // Policy lists what each procedure requires; unlisted ones need only a
 // valid session (AuthService.Logout and WhoAmI, reading directory settings).
@@ -69,12 +76,16 @@ var Policy = auth.Policy{
 	adminaxisv1connect.SystemServiceGetServiceStatusProcedure:            auth.Require(rbac.SystemView),
 	adminaxisv1connect.SystemServiceGetServiceLogsProcedure:              auth.Require(rbac.SystemView),
 	// GetSmsStatus: any SMS permission (checked by the service).
-	adminaxisv1connect.SmsServiceStartSmsSetupProcedure:   auth.SuperAdminOnly,
-	adminaxisv1connect.SmsServiceConfirmSmsSetupProcedure: auth.SuperAdminOnly,
-	adminaxisv1connect.SmsServiceCancelSmsSetupProcedure:  auth.SuperAdminOnly,
-	adminaxisv1connect.SmsServiceListSmsContactsProcedure: auth.Require(rbac.SMSSend),
-	adminaxisv1connect.SmsServiceSendSmsProcedure:         auth.Require(rbac.SMSSend),
-	adminaxisv1connect.SmsServiceListSentSmsProcedure:     auth.Require(rbac.SMSHistory),
+	adminaxisv1connect.SmsServiceStartSmsSetupProcedure:                          auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceConfirmSmsSetupProcedure:                        auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceCancelSmsSetupProcedure:                         auth.SuperAdminOnly,
+	adminaxisv1connect.SmsServiceListSmsContactsProcedure:                        auth.Require(rbac.SMSSend),
+	adminaxisv1connect.SmsServiceSendSmsProcedure:                                auth.Require(rbac.SMSSend),
+	adminaxisv1connect.SmsServiceListSentSmsProcedure:                            auth.Require(rbac.SMSHistory),
+	adminaxisv1connect.CertificateServiceGetCertificateAuthorityProcedure:        auth.Require(rbac.CAView),
+	adminaxisv1connect.CertificateServiceInitializeCertificateAuthorityProcedure: auth.SuperAdminOnly,
+	adminaxisv1connect.CertificateServiceConfirmCertificateAuthorityProcedure:    auth.SuperAdminOnly,
+	adminaxisv1connect.CertificateServiceCancelCertificateAuthorityProcedure:     auth.SuperAdminOnly,
 }
 
 // Config configures the API handler.
@@ -106,6 +117,11 @@ type Config struct {
 	// Secrets encrypts secrets kept in the database (the SMS gateway
 	// password); nil means a key that lives only in memory.
 	Secrets *secretbox.Box
+	// CA is the company certificate authority; nil means one kept in
+	// memory that cannot start step-ca (development and tests).
+	CA *stepca.Authority
+	// PanelCert is the Control Plane's own certificate; may be nil.
+	PanelCert casvc.PanelCert
 	// Audit records who changed what; nil means in memory.
 	Audit  audit.Log
 	Logger *slog.Logger
@@ -180,12 +196,27 @@ func NewHandler(cfg Config) http.Handler {
 	adminaxisv1connect.RegisterSystemServiceHandler(srv, systemsvc.NewService(paths, log))
 	adminaxisv1connect.RegisterDirectoryServiceHandler(srv, directorysvc.NewService(cfg.Settings, roles, dir, internal, admin, log))
 	adminaxisv1connect.RegisterSmsServiceHandler(srv, sms.NewService(cfg.SMS, cfg.SMSRunner, cfg.Secrets, dir, auditLog, log))
+	ca := cfg.CA
+	if ca == nil {
+		ca = stepca.NewMemory()
+	}
+	adminaxisv1connect.RegisterCertificateServiceHandler(srv, casvc.NewService(ca, cfg.Settings, cfg.PanelCert, auditLog, log))
 
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, srv, connecthttp.WithReadMaxBytes(1<<20))
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("GET "+RootCertPath, func(w http.ResponseWriter, _ *http.Request) {
+		st := ca.State()
+		if st.Status != stepca.Active {
+			http.Error(w, "no company certificate authority yet\n", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-pem-file")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+st.Domain+`-root-ca.crt"`)
+		_, _ = w.Write([]byte(st.RootCertPEM))
 	})
 	// Everything else is the web panel; the API paths above are more
 	// specific, so they win.
@@ -195,13 +226,15 @@ func NewHandler(cfg Config) http.Handler {
 
 // Serve listens on addr with TLS (HTTP/2 and HTTP/1.1) until ctx is
 // cancelled, then shuts down gracefully.
-func Serve(ctx context.Context, addr string, handler http.Handler, cert tls.Certificate, log *slog.Logger) error {
+// getCert gives the certificate for each connection, so a renewed one is
+// used without a restart.
+func Serve(ctx context.Context, addr string, handler http.Handler, getCert func(*tls.ClientHelloInfo) (*tls.Certificate, error), log *slog.Logger) error {
 	hs := &http.Server{
 		Addr:    addr,
 		Handler: handler,
 		TLSConfig: &tls.Config{
-			MinVersion:   tls.VersionTLS12,
-			Certificates: []tls.Certificate{cert},
+			MinVersion:     tls.VersionTLS12,
+			GetCertificate: getCert,
 		},
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,

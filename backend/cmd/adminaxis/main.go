@@ -58,7 +58,7 @@ te same polecenia bez przedrostka "adminaxis" (np. users list).`,
 	// Shell completion scripts stay available for bash/zsh users, but are not
 	// listed; in the console Tab completion is built in.
 	root.CompletionOptions.HiddenDefaultCmd = true
-	root.AddCommand(newLoginCmd(), newLogoutCmd(), newWhoAmICmd(), newProfileCmd(), newUsersCmd(), newRolesCmd(), newDirectoryCmd(), newSMSCmd(), newLDAPCmd(), newDBCmd(), newVersionCmd())
+	root.AddCommand(newLoginCmd(), newLogoutCmd(), newWhoAmICmd(), newProfileCmd(), newUsersCmd(), newRolesCmd(), newDirectoryCmd(), newSMSCmd(), newCACmd(), newLDAPCmd(), newDBCmd(), newVersionCmd())
 	if inConsole {
 		root.CompletionOptions.DisableDefaultCmd = true
 		root.Use = ""

@@ -93,3 +93,21 @@ jobs:
           export ADMINAXIS_TEST_POSTGRES_IMAGE=$(cat ../images/postgres/source)
           docker pull "$ADMINAXIS_TEST_POSTGRES_IMAGE"
           ADMINAXIS_TEST_ENGINE=docker go test -count=1 -v -run Postgres ./internal/db/
+
+  step-ca:
+    # Checks the CA material and tokens against the shipped step-ca version.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: step-ca integration test
+        working-directory: backend
+        run: |
+          export ADMINAXIS_TEST_STEPCA_IMAGE=$(cat ../images/step-ca/source)
+          docker pull "$ADMINAXIS_TEST_STEPCA_IMAGE"
+          ADMINAXIS_TEST_ENGINE=docker go test -count=1 -v -run Integration ./internal/stepca/

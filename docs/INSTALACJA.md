@@ -16,7 +16,8 @@ Serwer Proxmox (host) – bez zmian
     ├── k3s – jednowęzłowy Kubernetes (port 6443, tylko lokalnie; wbudowany router HTTP Traefik wyłączony)
     │   ├── OpenLDAP – wewnętrzny katalog użytkowników z kontem 0 (tylko wewnątrz VM)
     │   ├── PostgreSQL – baza danych AdminAxis: sesje, później role i dane modułów (tylko wewnątrz VM)
-    │   └── w przyszłości: step-ca, moduły
+    │   ├── step-ca – urząd certyfikacji firmy (po inicjalizacji przez konto 0)
+    │   └── moduły (np. kontener skryptu SMS)
     └── usługa systemd „adminaxis” – Control Plane (API na porcie 8443, HTTPS)
 ```
 
@@ -321,6 +322,26 @@ Moduł wysyła SMS-y przez Twoją bramkę (np. router LTE) skryptem w Pythonie �
 - **Historia** (uprawnienie `sms.history`): panel → SMS → Historia albo `sms history`. Każda wysyłka trafia też do dziennika zdarzeń.
 - Skrypt działa w osobnym kontenerze bez dostępu do AdminAxis i bazy. Instalator wdraża go sam; ręcznie: `sudo adminaxis sms deploy`.
 
+### Certyfikaty (urząd certyfikacji firmy)
+
+AdminAxis ma własny urząd certyfikacji (**step-ca**). Wystawia on certyfikaty tylko dla nazw w domenie firmy (w trybie Active Directory to domena AD, np. `firma.lan`). Na razie wystawia certyfikat HTTPS panelu. Komputery, które ufają certyfikatowi głównemu firmy, nie pokazują przy panelu ostrzeżeń przeglądarki.
+
+Urząd ma dwa poziomy:
+
+- **Certyfikat główny** (root, ważny 20 lat). Jego klucz prywatny **nie zostaje na serwerze**: dostajesz go raz, zaszyfrowany Twoim hasłem (co najmniej 12 znaków), i przechowujesz offline (pendrive, sejf). Klucz i hasło będą potrzebne do wymiany certyfikatu pośredniego, za ok. 5 lat. Ich utrata oznacza nowy urząd i ponowną instalację certyfikatu głównego na wszystkich komputerach.
+- **Certyfikat pośredni** (ważny 5 lat) zostaje na serwerze (zaszyfrowany) i nim step-ca wystawia certyfikaty.
+
+**Inicjalizacja – tylko konto 0**, w dwóch krokach:
+
+1. Panel → Certyfikaty → Inicjalizacja: wpisz hasło do klucza głównego i kliknij „Utwórz i pobierz klucz główny”. Przeglądarka pobierze plik `DOMENA-root-ca.key`. W konsoli: `ca init --out firma-root-ca.key`.
+2. Skopiuj plik offline, potem wskaż go w panelu („Wybierz plik”) z hasłem i kliknij „Sprawdź i uruchom”. W konsoli: `ca confirm --key firma-root-ca.key`. Urząd zaczyna działać dopiero wtedy, gdy kopia się zgadza. Uruchomienie step-ca trwa do 2 minut.
+
+Po kroku 2 panel w ciągu kilku sekund dostaje certyfikat od urzędu (ważny 90 dni, odnawiany automatycznie). Plik klucza usuń potem z komputera. Do momentu potwierdzenia można zacząć od nowa („Zacznij od nowa”, `ca cancel`).
+
+**Certyfikat główny na komputerach:** panel → Certyfikaty → Certyfikat główny („Pobierz certyfikat” i instrukcje dla Windows, GPO, macOS i Linuksa), `ca root -o firma-root-ca.crt` albo bez logowania: `https://ADRES-SERWERA:8443/ca.crt`. Najwygodniej przez zasady grupy (GPO) na kontrolerze domeny: Konfiguracja komputera > Zasady > Ustawienia systemu Windows > Ustawienia zabezpieczeń > Zasady kluczy publicznych > Zaufane główne urzędy certyfikacji > Importuj. Po instalacji sprawdź odcisk SHA-256 (panel, `ca status`).
+
+Stan: `ca status` (konto 0 albo uprawnienie `ca.view`). Gdy step-ca nie działa: `sudo adminaxis ca deploy`. Wewnętrzne połączenia w klastrze (OpenLDAP, PostgreSQL) mają nadal osobne, wewnętrzne CA – urząd firmy ich nie dotyczy.
+
 ### Konsola w skrócie
 
 | Klawisz / polecenie | Działanie |
@@ -423,11 +444,18 @@ Po restarcie VM AdminAxis czeka na bazę (zwykle ok. 30–40 s od startu systemu
 
 ### Panel webowy
 
-W przeglądarce: `https://<adres-VM>:8443/`. Przeglądarka ostrzeże o certyfikacie (jest na razie samopodpisany, docelowo wyda go step-ca) – można go zaakceptować albo dodać `adminaxis-ca.pem` (niżej) do zaufanych. Logujesz się tym samym loginem i hasłem co w konsoli. Na razie panel ma ekran logowania, zmianę hasła tymczasowego, „Moje konto” i „Użytkownicy” (lista kont, role, źródło kont); zakładanie, zmianę i wyłączanie kont robi się na razie w konsoli.
+W przeglądarce: `https://<adres-VM>:8443/`. Do czasu inicjalizacji urzędu certyfikacji (wyżej, „Certyfikaty”) certyfikat jest samopodpisany i przeglądarka ostrzeże – można go zaakceptować albo dodać `adminaxis-ca.pem` (niżej) do zaufanych. Potem wystarczy zainstalować certyfikat główny firmy. Logujesz się tym samym loginem i hasłem co w konsoli. Na razie panel ma ekran logowania, zmianę hasła tymczasowego, „Moje konto” i „Użytkownicy” (lista kont, role, źródło kont); zakładanie, zmianę i wyłączanie kont robi się na razie w konsoli.
 
 ### Dostęp z innego komputera w sieci
 
-API jest dostępne pod `https://<adres-VM>:8443`. Certyfikat jest na razie samopodpisany (docelowo wyda go step-ca), więc na drugim komputerze trzeba wskazać go ręcznie:
+API jest dostępne pod `https://<adres-VM>:8443`. Na drugim komputerze trzeba wskazać certyfikat, któremu ufać. Z aktywnym urzędem certyfikacji to certyfikat główny firmy:
+
+```bash
+curl -k -o firma-root-ca.crt https://<adres-VM>:8443/ca.crt    # porównaj odcisk SHA-256 z panelem
+adminaxis login --server https://<adres-VM>:8443 --ca-cert firma-root-ca.crt
+```
+
+Bez urzędu certyfikacji – samopodpisany certyfikat serwera:
 
 ```bash
 scp jan@<adres-VM>:/var/lib/adminaxis/tls/cert.pem adminaxis-ca.pem
@@ -508,4 +536,5 @@ Instalator przy błędzie zatrzymuje się i pisze, co poprawić. Pełny przebieg
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.11.0 (**samoobsługa, `AAUser`**) | ✅ migracja: istniejąca własna rola `AAUser` stała się wbudowaną z `self.edit_mobile`; nowe konto bez `--role` dostaje `AAUser`, z `--no-role` – bez roli; osoba z `AAUser` po pierwszym logowaniu widzi `profile`, zmienia komórkę (zły numer – błąd), nie ma narzędzi administratora; zmiana własnego hasła tego samego dnia – komunikat o zasadach domeny (minimalny wiek hasła), złe obecne hasło – „nieprawidłowy login lub hasło”; po resecie przez administratora zmiana działa |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.12.0 (**zgłoszenia zmian**) | ✅ osoba z `AAUser` zgłasza zmianę nazwiska i stanowiska z uzasadnieniem; drugie zgłoszenie, nieistniejące i „bez zmian” – czytelne błędy; administrator po zalogowaniu widzi liczbę czekających, zatwierdza – w AD zmienia się nazwisko, stanowisko, nazwa wyświetlana i nazwa obiektu; odrzucenie z powodem i wycofanie widoczne w `profile requests` |
 | VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.22.0 (**LDAP bez szyfrowania**) | ✅ test i zapis połączenia `--plain-ldap` (port 389) z kontrolerem; logowanie osoby z AD przez LDAP; zmiana danych konta działa; zakładanie konta i hasło tymczasowe odrzucone z komunikatem „wymagają LDAPS”; zły port – „kontroler nie odpowiada”; ostrzeżenie w `directory-services status`, w „Źródło kont” i znacznik na kafelku Użytkownicy (komputer i telefon); powrót na LDAPS zostawia zapisany certyfikat CA i usuwa ostrzeżenie |
+| VM KVM, **Rocky Linux 9.9** + Windows Server 2019 – v0.23.0 (**urząd certyfikacji, step-ca**) | ✅ inicjalizacja w panelu kontem 0: domena z AD, pobranie zaszyfrowanego klucza głównego; zły plik i złe hasło – czytelne błędy, „Zacznij od nowa”; po potwierdzeniu step-ca w k3s (bez dostępu do sieci, system plików tylko do odczytu) i certyfikat panelu z urzędu (90 dni, nazwy DNS i adresy IP serwera, weryfikacja względem certyfikatu głównego); klucza głównego nie ma nigdzie na serwerze; zepsuty step-ca naprawia `ca deploy`; `ca status`, `ca root` i `/ca.crt` bez logowania; pobranie certyfikatu i instrukcje w panelu (komputer i telefon) |
 | VM na **Proxmoxie**, **Rocky Linux 9.9** (czysta instalacja), konto w grupie `wheel` z hasłem do `sudo` | ✅ instalacja v0.3.0 z GitHuba w ok. 2 min (k3s, OpenLDAP, agent QEMU, firewalld – port 8443 otwarty automatycznie); logowanie w VM bez `sudo`; logowanie z innego komputera w sieci z certyfikatem pobranym przez `scp` (odcisk SHA-256 zgodny z podsumowaniem instalatora); `ldap status` bez błędów; restart VM – k3s i AdminAxis działają po ok. 20 s (sesje trzeba odnowić: `adminaxis login`) |

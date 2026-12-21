@@ -31,3 +31,18 @@ Future<PickedFile?> pickFile({String accept = ''}) {
   input.click();
   return done.future;
 }
+
+/// Downloads bytes as a file named name.
+bool saveFile(String name, Uint8List bytes, {String mime = 'application/octet-stream'}) {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime));
+  final url = web.URL.createObjectURL(blob);
+  final a = web.HTMLAnchorElement()
+    ..href = url
+    ..download = name
+    ..style.display = 'none';
+  web.document.body?.append(a);
+  a.click();
+  a.remove();
+  Timer(const Duration(seconds: 30), () => web.URL.revokeObjectURL(url));
+  return true;
+}

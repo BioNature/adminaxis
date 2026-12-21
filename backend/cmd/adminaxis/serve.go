@@ -15,6 +15,7 @@ import (
 
 	"github.com/BioNature/adminaxis/backend/internal/audit"
 	"github.com/BioNature/adminaxis/backend/internal/auth"
+	"github.com/BioNature/adminaxis/backend/internal/casvc"
 	"github.com/BioNature/adminaxis/backend/internal/changereq"
 	"github.com/BioNature/adminaxis/backend/internal/db"
 	"github.com/BioNature/adminaxis/backend/internal/directory"
@@ -26,7 +27,9 @@ import (
 	"github.com/BioNature/adminaxis/backend/internal/secretbox"
 	"github.com/BioNature/adminaxis/backend/internal/server"
 	"github.com/BioNature/adminaxis/backend/internal/sms"
+	"github.com/BioNature/adminaxis/backend/internal/stepca"
 	"github.com/BioNature/adminaxis/backend/internal/sysstatus"
+	"github.com/BioNature/adminaxis/backend/internal/tlscert"
 )
 
 // envAdminPassword sets the password of account 0. When empty, a random
@@ -46,6 +49,7 @@ func newServeCmd() *cobra.Command {
 		dirConfig  string
 		dbConfig   string
 		secretKey  string
+		caState    string
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -71,7 +75,18 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 			}
 			log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 
-			cert, err := loadCert(certFile, keyFile, devCertDir, log)
+			// Secrets (the SMS gateway password, the CA's keys) are
+			// encrypted with a key kept beside the other configuration.
+			box, err := secretbox.LoadOrCreate(secretKey)
+			if err != nil {
+				return err
+			}
+			caStore, err := stepca.OpenStore(caState)
+			if err != nil {
+				return fmt.Errorf("urząd certyfikacji: %w", err)
+			}
+			ca := stepca.New(caStore, box, stepca.ImageRepo+":"+version)
+			getCert, panel, err := certificates(cmd.Context(), certFile, keyFile, devCertDir, ca, log)
 			if err != nil {
 				return err
 			}
@@ -91,19 +106,11 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 				return err
 			}
 			defer closeDB()
-			// Secrets in the database (the SMS gateway password) are
-			// encrypted with a key kept beside the other configuration.
-			box := secretbox.Ephemeral()
-			if stores.sms != nil {
-				if box, err = secretbox.LoadOrCreate(secretKey); err != nil {
-					return err
-				}
-			}
 			handler := server.NewHandler(server.Config{Directory: dir, Settings: settings, SessionTTL: sessionTTL, AdminUser: admin,
 				Sessions: stores.sessions, Roles: stores.roles, AccountStates: stores.states, Audit: stores.audit, ChangeRequests: stores.requests,
-				SMS: stores.sms, Secrets: box,
+				SMS: stores.sms, Secrets: box, CA: ca, PanelCert: panel,
 				Services: &sysstatus.Paths{LDAP: ldapConfig, DB: dbConfig}, Logger: log})
-			return server.Serve(cmd.Context(), addr, handler, cert, log)
+			return server.Serve(cmd.Context(), addr, handler, getCert, log)
 		},
 	}
 	f := cmd.Flags()
@@ -116,6 +123,7 @@ a jeśli jej nie ma, hasło jest losowane i wypisywane raz.`,
 	f.StringVar(&dirConfig, "directory-settings", defaultDirectorySettings(), "wybrany tryb bazy użytkowników")
 	f.StringVar(&dbConfig, "db-config", pgsys.DefaultConfigPath, "konfiguracja bazy danych PostgreSQL")
 	f.StringVar(&secretKey, "secret-key", defaultSecretKey(), "klucz szyfrowania sekretów zapisanych w bazie (tworzony, gdy go nie ma)")
+	f.StringVar(&caState, "ca-state", defaultCAState(), "stan urzędu certyfikacji (step-ca)")
 	f.DurationVar(&sessionTTL, "session-ttl", 12*time.Hour, "czas ważności sesji")
 	f.BoolVar(&debug, "debug", false, "loguj każde wywołanie API")
 	return cmd
@@ -162,19 +170,44 @@ func defaultDevCertDir() string {
 	return filepath.Join(dir, "adminaxis", "dev-tls")
 }
 
-func loadCert(certFile, keyFile, devCertDir string, log *slog.Logger) (tls.Certificate, error) {
+// certificates returns the server's certificate source: the given files,
+// or the managed certificate in devCertDir – self-signed until the company
+// CA is active, then from step-ca, renewed in the background.
+func certificates(ctx context.Context, certFile, keyFile, devCertDir string, ca *stepca.Authority, log *slog.Logger) (func(*tls.ClientHelloInfo) (*tls.Certificate, error), casvc.PanelCert, error) {
 	if certFile != "" || keyFile != "" {
 		if certFile == "" || keyFile == "" {
-			return tls.Certificate{}, fmt.Errorf("podaj razem --tls-cert i --tls-key")
+			return nil, nil, fmt.Errorf("podaj razem --tls-cert i --tls-key")
 		}
-		return tls.LoadX509KeyPair(certFile, keyFile)
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return nil, nil, err
+		}
+		return func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return &cert, nil }, nil, nil
 	}
-	cert, path, err := server.EnsureDevCert(devCertDir)
+	m, err := tlscert.New(devCertDir, ca, log)
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("certyfikat deweloperski: %w", err)
+		return nil, nil, fmt.Errorf("certyfikat serwera: %w", err)
 	}
-	log.Warn("using development TLS certificate", "cert", path)
-	return cert, nil
+	if ca.State().Status == stepca.Active {
+		log.Info("company certificate authority active: the HTTPS certificate comes from step-ca", "dir", devCertDir)
+	} else {
+		log.Warn("using the self-signed TLS certificate (no company certificate authority yet)", "dir", devCertDir)
+	}
+	go m.Run(ctx)
+	return m.GetCertificate, m, nil
+}
+
+// defaultCAState is /etc/adminaxis/certificate-authority.json on a server
+// (root) and the user's config directory during development.
+func defaultCAState() string {
+	if os.Geteuid() == 0 {
+		return stepca.DefaultStatePath
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "certificate-authority.json"
+	}
+	return filepath.Join(dir, "adminaxis", "certificate-authority.json")
 }
 
 // openDirectory uses the internal OpenLDAP when it has been deployed on this

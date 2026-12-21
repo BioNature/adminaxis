@@ -219,6 +219,21 @@ adminaxis sms history
 
 Do sprawdzenia w panelu (kafelek **SMS**): przed inicjalizacją jest tylko zakładka **Inicjalizacja** (konto 0; inni widzą „Moduł nieaktywny”), po wpisaniu kodu – **Wyślij**, **Historia** i **Konfiguracja**. Zakładka **Wyślij** (wybór osób, „Inne numery”, licznik znaków i części SMS-a, wynik dla każdego numeru), **Historia** („wysłano 2 z 3”, powody błędów), **Inicjalizacja** / **Konfiguracja** (tylko konto 0: zły kod zmniejsza liczbę prób, „Przerwij”, „Zainicjalizuj ponownie” z zachowaniem skryptu i hasła). Konto bez `sms.send` i `sms.history` nie widzi kafelka.
 
+## 8b. Certyfikaty (urząd certyfikacji, step-ca)
+
+```bash
+adminaxis ca status                        # stan urzędu, step-ca i certyfikatu panelu
+adminaxis ca init --out firma-root-ca.key  # konto 0: krok 1 – klucz główny do pliku (zapyta o hasło 2×)
+adminaxis ca confirm --key firma-root-ca.key   # krok 2 – sprawdza kopię i uruchamia step-ca
+adminaxis ca cancel                        # porzuca niepotwierdzoną inicjalizację
+adminaxis ca root -o firma-root-ca.crt     # certyfikat główny do zainstalowania na komputerach
+curl -k https://ADRES-SERWERA:8443/ca.crt  # to samo bez logowania
+sudo adminaxis ca deploy                   # naprawa: uruchamia step-ca od nowa
+sudo k3s kubectl -n adminaxis-system get pods step-ca-0   # Running
+```
+
+Do sprawdzenia w panelu (kafelek **Certyfikaty**, konto 0 albo uprawnienie `ca.view`): przed inicjalizacją jest tylko zakładka **Inicjalizacja** (domena z AD, hasło 2×, plik klucza pobiera się sam). Potem: zły plik i złe hasło dają czytelny błąd, działa „Zacznij od nowa”. Po potwierdzeniu: **Certyfikat główny** (pobranie, odcisk, instrukcje) i **Konfiguracja** (stan step-ca, certyfikat panelu „z urzędu certyfikacji”). Po zainstalowaniu certyfikatu głównego i odświeżeniu strony (F5) przeglądarka nie ostrzega przy adresie z nazwą serwera w domenie.
+
 ## 9. Z innego komputera w LAN (opcjonalnie)
 
 Na swoim komputerze (Linux), z binarką `adminaxis` pobraną z GitHub Releases:

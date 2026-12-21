@@ -20,6 +20,7 @@ import (
 	"github.com/BioNature/adminaxis/backend/gen/adminaxis/v1/adminaxisv1connect"
 
 	"github.com/BioNature/adminaxis/backend/internal/fsutil"
+	"github.com/BioNature/adminaxis/backend/internal/tlscert"
 )
 
 // cliConfig is what "adminaxis login" remembers between commands. It holds
@@ -86,6 +87,13 @@ func newConnectClient(cfg cliConfig) (*connect.Client, error) {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pem) {
 			return nil, fmt.Errorf("certyfikat CA %s nie zawiera certyfikatu PEM", cfg.CACert)
+		}
+		// The server's own certificate file (cert.pem): once the company
+		// CA issues it, its root (ca.pem beside it) is the trust anchor.
+		if filepath.Base(cfg.CACert) == tlscert.DevCertFile {
+			if root, err := os.ReadFile(filepath.Join(filepath.Dir(cfg.CACert), tlscert.RootFile)); err == nil {
+				pool.AppendCertsFromPEM(root)
+			}
 		}
 		tlsCfg.RootCAs = pool
 	}
@@ -266,6 +274,17 @@ var serverMessages = []struct {
 	{regexp.MustCompile(`^active directory: start branch must be a DN.*`), `gałąź startowa musi być w postaci DN, np. "OU=Biuro,DC=firma,DC=lan"`},
 	{regexp.MustCompile(`^active directory: service account and its password are required$`), `podaj konto serwisowe (--bind-user) i jego hasło`},
 	{regexp.MustCompile(`^active directory: (.*)`), `Active Directory: $1`},
+	{regexp.MustCompile(`^certificate authority is already active$`), `urząd certyfikacji już działa`},
+	{regexp.MustCompile(`^domain is not a valid DNS name.*`), `to nie jest poprawna nazwa domeny, np. firma.lan`},
+	{regexp.MustCompile(`^domain is required$`), `podaj domenę firmy (--domain), np. firma.lan`},
+	{regexp.MustCompile(`^with Active Directory the domain is the directory's: (.*)`), `przy Active Directory domeną urzędu jest domena AD: $1 (--domain można pominąć)`},
+	{regexp.MustCompile(`^root key password must have at least (\d+) characters$`), `hasło do klucza głównego musi mieć co najmniej $1 znaków`},
+	{regexp.MustCompile(`^root key password is too long$`), `hasło do klucza głównego jest za długie`},
+	{regexp.MustCompile(`^no certificate authority initialization is waiting.*`), `nic nie czeka na potwierdzenie – zacznij od: ca init`},
+	{regexp.MustCompile(`^the file is not a private key \(PEM\)$`), `to nie jest plik klucza prywatnego (PEM) – podaj plik zapisany przez ca init`},
+	{regexp.MustCompile(`^wrong password for the root key$`), `złe hasło do klucza głównego`},
+	{regexp.MustCompile(`^the file is not the root key of this certificate authority$`), `to nie jest klucz główny tego urzędu certyfikacji (inny plik, np. z wcześniejszej próby?)`},
+	{regexp.MustCompile(`^certificate authority is active, but step-ca could not be started.*`), `urząd certyfikacji jest aktywny, ale step-ca nie wystartował – na serwerze: sudo adminaxis ca deploy`},
 	{regexp.MustCompile(`^username and password are required$`), `podaj login i hasło`},
 	{regexp.MustCompile(`^field "(.*)" cannot be changed by yourself$`), `pola "$1" nie zmieniasz sam – imię, nazwisko i stanowisko: profile request`},
 	{regexp.MustCompile(`^field "(.*)" cannot be requested.*`), `zmiany pola "$1" się nie zgłasza – zgłoszenie dotyczy imienia, nazwiska i stanowiska`},
